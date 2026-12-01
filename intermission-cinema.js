@@ -28,6 +28,7 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
  const caption=document.getElementById('cinemaCaption'),title=document.getElementById('raidStageTitle');
  const recruitButton=document.getElementById('cinemaRecruit'),dispatchButton=document.getElementById('cinemaDispatch'),skipButton=document.getElementById('cinemaSkip');
  let owner=null,key='',plan=null,start=0,mode='recruit',lastRaid=null,finishedAt=null,replayStart=0,lastCaption='',filmStart=0,lastResult=null,liveRaidTargets=[],lastHoverGuardId=null;
+ let recruitWarmPending=false,recruitWarmAt=0,recruitWarmGeneration=0;
  function drawTargetReticle(cx,cy,radius,pulse,color='#ff3b3b',dashed=false){
   const r=radius+Math.sin(pulse*6)*2;
   g.save();
@@ -897,6 +898,11 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
   const signature=JSON.stringify([Sim.homeCampaignLevel(state),state.infamy,state.guildIntel?.reports,state.raidSalvage]);
   if(owner!==state||key!==signature){
    owner=state;key=signature;plan=Sim.previewGuildRecruitment(state);start=now;if(!state.raid)mode='recruit';
+   const generation=++recruitWarmGeneration;
+   recruitWarmPending=Boolean(root.CharacterRuntime?.warmHeroes);
+   recruitWarmAt=now;
+   const warming=root.CharacterRuntime?.warmHeroes?.(plan.roster);
+   Promise.resolve(warming).then(()=>{if(generation===recruitWarmGeneration)recruitWarmPending=false;},()=>{if(generation===recruitWarmGeneration)recruitWarmPending=false;});
    const counts={};for(const h of plan.roster){const n=(ranks[h.tier]||'')+(names[h.cls]||h.cls);counts[n]=(counts[n]||0)+1;}
    const planTitle=document.getElementById('cinemaPlanTitle');
    const planText=document.getElementById('cinemaPlanText');
@@ -930,7 +936,11 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
   if(r?.status==='running'){mode='dispatch';finishedAt=null;}
   else if(r&&finishedAt===null)finishedAt=now;
   if(mode==='dispatch'&&r&&r.status!=='running'&&now-filmStart>root.DispatchFilm.build(r).duration+2){mode=r.groupRaid||r.groupGather?'result':'recruit';start=now;}
-  if(skipButton)skipButton.disabled=!r||(r.status!=='running'&&(mode==='recruit'||mode==='result'));
+  if(skipButton){
+   const canSkip=!!r&&(r.status==='running'||mode==='dispatch'||mode==='replay');
+   skipButton.disabled=!canSkip;
+   skipButton.hidden=!canSkip;
+  }
   if(dispatchButton){dispatchButton.disabled=!r||r.status==='running';dispatchButton.setAttribute('aria-pressed',String(mode!=='recruit'));}
   if(recruitButton){recruitButton.disabled=r?.status==='running';recruitButton.setAttribute('aria-pressed',String(mode==='recruit'));}
   if(title){
@@ -938,7 +948,7 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
    title.textContent=mode==='recruit'?`关间纪事 · ${authLabel}`:mode==='replay'?'关间纪事 · 派遣回放':'关间纪事 · 派遣实况';
   }
   const resultText=document.getElementById('raidStatusText');
-  if(resultText)resultText.textContent=r?(mode==='recruit'||mode==='result'?r.summary:'行程动画 · 可随时重播，或继续关间操作。'):'公会仅根据返回战报调整专长；招募阵容会用于下一关。';
+  if(resultText)resultText.textContent=r?(mode==='recruit'||mode==='result'?r.summary:'行程动画 · 可跳过动画，或继续关间操作。'):'公会仅根据返回战报调整专长；招募阵容会用于下一关。';
   const detail=document.getElementById('raidResultDetails'),rows=document.getElementById('raidResultRows');
   if(detail&&rows){
    const visible=!!(r?.groupRaid&&r.status!=='running'&&mode==='result');
@@ -962,7 +972,17 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
    dispatchAudio(r,elapsed,options.audio&&elapsed<root.DispatchFilm.build(r).duration?'preview':'');
    dispatch(r,elapsed);
   }
-  else if(mode==='recruit'){stopAudio();recruitment(reduced?.matches?(plan.authority==='crown'?root.RoyalCeremony.duration:13):Math.min(plan.authority==='crown'?root.RoyalCeremony.duration:13,now-start));}
+   else if(mode==='recruit'){
+    stopAudio();
+    if(recruitWarmPending&&now-recruitWarmAt<8){
+     start=now;
+     backdrop(plan.authority==='crown'?'royal':'guild',0,'caravan',3200,plan.authority,0);
+     board(plan.authority,0);
+     g.save();g.fillStyle='rgba(16,20,30,.78)';g.fillRect(360,136,400,48);
+     g.fillStyle='#f4e1bd';g.font='bold 16px sans-serif';g.textAlign='center';
+     g.fillText(document.documentElement.lang==='en'?'Loading adventurers…':'正在加载冒险者…',560,166);g.restore();
+    }else recruitment(reduced?.matches?(plan.authority==='crown'?root.RoyalCeremony.duration:13):Math.min(plan.authority==='crown'?root.RoyalCeremony.duration:13,now-start));
+   }
   else if(r){
    const film=root.DispatchFilm.build(r);
    const liveGroupRaid=r.groupRaid&&r.status==='running'&&mode==='dispatch';

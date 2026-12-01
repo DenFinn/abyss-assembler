@@ -1752,8 +1752,10 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
   .intermission-grid { grid-template-columns: 1fr; }
 }
 
-.interm-dispatch-tutorial { padding:6px 10px; font-size:14px; line-height:1.5; color:#f3dfb1; background:#29261f; border-left:3px solid #c7a563; }
-.interm-dispatch-tutorial[hidden], #raidTacticBar[hidden] { display:none !important; }
+.interm-dispatch-tutorial { display:flex; align-items:center; gap:12px; padding:6px 10px; font-size:14px; line-height:1.5; color:#f3dfb1; background:#29261f; border-left:3px solid #c7a563; }
+.interm-dispatch-tutorial > span { flex:1; min-width:0; }
+.interm-dispatch-tutorial > button { flex:none; white-space:nowrap; }
+.interm-dispatch-tutorial[hidden], #raidTacticBar[hidden], #cinemaSkip[hidden], #btnNextStage[hidden] { display:none !important; }
 #intermissionModal .cinema-roster-preview { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:3px 12px; padding:5px 12px; background:#1b2431; font-size:14px; line-height:1.4; color:#d5dfef; }
 .cinema-roster-heading { color:#e9c991; font-weight:600; }
 .cinema-roster-member { white-space:nowrap; }
@@ -2211,12 +2213,10 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
             <b id="raidStageTitle">关间纪事</b>
           </div>
           <div class="cinema-controls">
-            <button id="cinemaRecruit" type="button">公会动向</button>
-            <button id="cinemaDispatch" type="button">重播派遣</button>
-            <button id="cinemaSkip" type="button" disabled>跳过动画</button>
+            <button id="cinemaSkip" type="button" hidden disabled>跳过动画</button>
           </div>
         </div>
-        <div id="intermDispatchTutorial" class="interm-dispatch-tutorial" hidden>每关结束后，可派遣魔偶采集资源或外出劫掠。采集获得建材和金币，不增加恶名；劫掠可能获得更多金币，但会提高 Aldren 的恶名，使后续敌人更强、守卫战更难。</div>
+        <div id="intermDispatchTutorial" class="interm-dispatch-tutorial" hidden><span>每关结束后，可派遣魔偶采集资源或外出劫掠。采集获得建材和金币，不增加恶名；劫掠可能获得更多金币，但会提高 Aldren 的恶名，使后续敌人更强、守卫战更难。</span><button id="intermDispatchTutorialAck" type="button">我已知晓</button></div>
         <div class="cinema-stage-wrap">
           <canvas id="raidCanvas" width="1120" height="320" role="img" aria-label="关间纪事动画"></canvas>
         </div>
@@ -2281,7 +2281,6 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
         <h3 class="merchant-shop-title">魔族行商</h3>
         <div class="merchant-toolbar">
           <button id="btnMerchantRefresh" type="button" title="支付50金币，更换全部10件商品。已永久学会的设计图与法术不会重售。">🔄 刷新10件 · 50金币</button>
-          <button id="btnIntermShopBack" type="button" class="primary">← 返回休整</button>
         </div>
       </div>
       <div class="merchant-shop-body">
@@ -2500,35 +2499,35 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
 </div>
 
 <script src="./localization.js?v=20261130-ore-list-v1"></script>
-<script src="./localization-en.js?v=20261201-rc5"></script>
-<script src="./localization-ui-en.js?v=20261129-royal-composite-shock-v2-seize-v1"></script>
+<script src="./localization-en.js?v=20261201-rc5-return-home-v2-roster-damage-v1-grid-v1"></script>
+<script src="./localization-ui-en.js?v=20261129-royal-composite-shock-v2-seize-v1-grid-v1"></script>
 <script src="./localization-mechanics-en.js?v=20261129-compact-trap-text-v1-common-griffin-yeti-v1-mimic-form-damage-v1"></script>
 <script src="./localization-world-en.js?v=20261129-fire-retreat-v1-hold-target-v1"></script>
 <script src="./localization-status-en.js?v=turnback-v1-20261201-south-breach-v1-20261201-weakness-control-v1-adventurer-audit-v2-water-ai-v1-20261130-bag-short-desc-v2"></script>
-<script src="./localization-actions-en.js?v=breach-duty-v1-20261201-20261129-furniture-ruin-rebuild-v1-bomb-v2-ice-rebound-v1-water-environment-v1-seize-v1"></script>
+<script src="./localization-actions-en.js?v=breach-duty-v1-20261201-20261129-furniture-ruin-rebuild-v1-bomb-v2-ice-rebound-v1-water-environment-v1-seize-v1-grid-v1"></script>
 <script src="./localization-expedition-en.js?v=20261128-v1"></script>
 <script src="./localization-story-en.js?v=20261128-direct-chest-v1"></script>
-<script src="./localization-details-en.js?v=20261128-v1"></script>
+<script src="./localization-details-en.js?v=20261201-skill-name-audit-v1"></script>
 <script src="./localization-build-en.js?v=20261128-v1"></script>
 <script src="./localization-field-en.js?v=20261128-v1"></script>
 <script src="./localization-orders-en.js?v=20261128-v1"></script>
-<script src="./localization-cinema-en.js?v=20261128-v1"></script>
+<script src="./localization-cinema-en.js?v=20261201-intermission-ui-v1"></script>
 <script src="./localization-values-en.js?v=20261130-final-ui-v5"></script>
-<script src="./localization-display-en.js?v=hero-familiarity-labels-v1-20261130-inspector-cargo-tabs-v2"></script>
+<script src="./localization-display-en.js?v=hero-familiarity-labels-v1-20261130-inspector-cargo-tabs-v2-grid-v1"></script>
 <script src="./localization-map-en.js?v=20261128-v1"></script>
 <script src="./localization-events-en.js?v=part-note-cleanup-20261201-gold-leg-short-note-20261201-corona-fire-immunity-20261201-gilded-head-immunity-20261201-gilded-shock-immunity-20261201-gold-conduction-notes-v1-20261201-objective-intel-v2-20261201-20261129-gold-leg-water4-v1-scout-locate-only-v1-scout-machine-intel-v1-part-notes-v2"></script>
 <script src="./dungeon_map.js?v=learned-route-v1-owner-last-sighting-v1-wet-route-risk-v2-adaptive-approach-v1-raised-roost-risk-v1-south-breach-v1-20261201-20261130-water-ai-v1-target-preview-v1-hero-belt-v1-golem-floor-v1-vault-loot-v2"></script>
 <script src="./arcane-reflector.js?v=20261124-long-ballistics"></script>
 <script src="./machine-haul.js?v=20261130-haul-v2"></script>
-<script src="./sim.js?v=20261201-rc5-breach-specialist-v1-battle-perf-v5-sight-lab"></script>
+<script src="./sim.js?v=20261201-rc5-breach-specialist-v1-battle-perf-v5-sight-lab-return-home-v1-pit-friendly-trigger-v1-direct-route-v1-repair-pose-v1-yeti-ground-contact-v1-faucet-doorway-v1-bomb-water-v1-bomb-ice-fracture-v1-lava-evap-v1-independent-grid-v1-lava-heat-distance-v2-retreat-progress-v1-owner-piston-v1-natural-thaw-v1"></script>
 <script src="./save.js?v=20261129-prep-pause-v1-three-chests-v1-chest-explore-v2"></script>
 <script src="./glue-visuals.js?v=20261129-elements-v1"></script>
 <script src="./character-motion-clock.js"></script>
 <script src="./character-action-catalog.js"></script>
 <script src="./character-runtime-data.js?v=20261127-aldren-directions-v1"></script>
 <script src="./character-runtime.js?v=20261127-aldren-directions-v1-haul-v2"></script>
-<script src="./combat-vfx.js?v=20261201-rc5-water-arc-cache-v3-silhouette"></script>
-<script src="./sprites.js?v=20261130-slot-unify-v4-common-griffin-yeti-v1"></script>
+<script src="./combat-vfx.js?v=20261201-rc5-water-arc-cache-v3-silhouette-ice-fracture-v2-natural-thaw-v1"></script>
+<script src="./sprites.js?v=20261130-slot-unify-v4-common-griffin-yeti-v1-hover-pose-v1-upright-flight-v2"></script>
 <script src="./prep-scout-art.js?v=20261129-limited-counterplay-v1-scout-hazard-v1"></script>
 <script src="./raid-target-art.js?v=objective-intel-v2-20261201-20261128-arrival-tag-v1"></script>
 <script src="./audio.js?v=20261123-slot-reels-v1"></script>
@@ -2545,13 +2544,13 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
 <script src="./investiture-motion-data.js?v=20261124-royal-v11"></script><script src="./investiture-motion.js?v=20261124-royal-v11"></script>
 <script src="./royal-ceremony.js?v=20261124-royal-v11"></script>
 <script src="./cinema-world.js?v=20261124-treasury-defense-v6"></script><script src="./dispatch-film.js?v=20261124-gather-v1-gather-team-v2-gather-speed-skip-v3-combat-audio-v1"></script>
-<script src="./intermission-cinema.js?v=20261128-roster-preview-v1"></script>
+<script src="./intermission-cinema.js?v=20261201-intermission-ui-v1"></script>
 <script src="./hero-inspector.js?v=20261201-rc5"></script>
 <script src="./unit-inspector.js?v=20261130-inspector-cargo-tabs-v2"></script>
 <script src="./spin-reward-ui.js?v=20261124-prize-icons-tooltip-localized-v2-common-griffin-yeti-v1"></script>
 <script src="./enemy-edge-indicators.js?v=20261201-enemy-hud-v2"></script>
 <script src="./trap-test-mode.js?v=20261127-corona-no-set-v1"></script>
 <script src="./estate-build-art.js?v=20261129-faucet-pause-ux-v1"></script>
-<script src="./main.js?v=20261201-rc5-render-cache-v11-worker-protocol"></script>
+<script src="./main.js?v=20261201-rc5-render-cache-v11-worker-protocol-intermission-ui-v1-return-home-v2-move-label-v1-independent-grid-v1-test-toolbar-v1-floor-layer-v1"></script>
 </body>
 </html>

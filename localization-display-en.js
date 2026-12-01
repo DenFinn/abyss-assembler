@@ -565,7 +565,7 @@ GameI18n.add({
   "格/秒": "tiles/s",
   "含增幅火炬柱(攻击间隔缩短12%)": "Torch Pillar (12% shorter attack interval)",
   " · 🕯 含增幅火炬柱(攻击间隔缩短12%)": " · 🕯 Torch Pillar (12% shorter attack interval)",
-  "进水会短路，导致全场断电。": "Water can short it out and cut power to the entire dungeon.",
+  "进水时该发电机停止供电，干燥后恢复。": "Stops supplying power while flooded; resumes when dry.",
   "点击立刻为魔偶开启【{{0}}】": "Activate {{0}} on this golem.",
   "点击任意位置、冒险者或家具": "Select the ground, an adventurer or furniture",
   "重量{{0}} / 承重{{1}}": "Weight {{0}} / Support {{1}}",

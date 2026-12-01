@@ -98,7 +98,7 @@
 关间纪事 · {{0}}|Between Stages · {{0}}
 关间纪事 · 派遣回放|Between Stages · Expedition Replay
 关间纪事 · 派遣实况|Between Stages · Expedition Live
-行程动画 · 可随时重播，或继续关间操作。|Replay the journey anytime, or continue preparing.
+行程动画 · 可跳过动画，或继续关间操作。|Skip the scene or continue preparing.
 公会仅根据返回战报调整专长；招募阵容会用于下一关。|The guild adapts specialties from returned reports. These recruits fight next stage.
 战死|Destroyed
 未归|Missing

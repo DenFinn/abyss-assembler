@@ -7564,7 +7564,23 @@
     // A dragon's centre of mass rotates around the torso, not its feet.
     // The head leads, legs trail. During climbs it raises its nose;
     // in a diving pass the body pitches further forward.
-    const flightLean=dragonBody&&monster.flightState!=="falling"?flight*clamp(.58+.34*clamp(flightSpeed/70,0,1)-.0055*climb+(monster.pendingStrike?.breathActive?.19:0),.26,1.30):0;
+    // A stationary dragon hovers upright; pitch belongs to active flight,
+    // climbing or a diving attack, not simply having lift.
+    let view = resolveModularView(battle?.view || monster.view, Boolean(battle?.back));
+    // In the overhead battlefield, actual travel (not the previous aim/facing)
+    // determines whether the head is seen from the front, back or side.
+    const airX = battle?.flightDir ?? pose?.airDirX ?? 0;
+    const airY = pose?.airDirY ?? 0;
+    const directionalFlight = isAirborne && monster.flightState !== "falling" && battle?.flightDir == null && Number.isFinite(pose?.airDirY) && flightSpeed > 2 && Math.hypot(airX,airY) > .01;
+    if (directionalFlight && Math.abs(airY) >= Math.abs(airX)) view = airY < 0 ? "back" : "front";
+    else if (directionalFlight) view = airX < 0 ? "side_left" : "side_right";
+    const isBack = view === "back";
+    const isSide = view === "side_right" || view === "side_left" || view === "side";
+    // Scripted side-on cutscenes supply flightDir without a world direction.
+    const scriptedSideFlight = !battle?.view && !monster.view && !battle?.back && Number.isFinite(battle?.flightDir);
+    const horizontalFlight = (isSide || scriptedSideFlight) && flightSpeed > 2 ? clamp(Math.abs(airX),0,1) : 0;
+    const dragonMotion=clamp(flightSpeed/70,0,1);
+    const flightLean=dragonBody&&monster.flightState!=="falling"?horizontalFlight*flight*clamp(.72*dragonMotion-.003*climb+(monster.flightState==="dive"?.24:0)+(monster.pendingStrike?.breathActive?.19:0),-.24,1.10):0;
     const winding = monster.pendingStrike;
     const windingWheel = wheel && winding?.kind === "wheel";
     const rushing = wheel && monster.wheelRush;
@@ -7581,10 +7597,10 @@
       : wheel && Math.abs(wheelDirection)>.08 ? Math.sign(wheelDirection) : monster.facing||1;
     // Hovering is a valid combat posture. Only actual movement or a
     // close-range dive pitches a non-dragon flyer forward.
-    const signedAirMotion=clamp(flightSpeed/110,0,1)*clamp((battle?.flightDir??pose?.airDirX??facing)*facing,-1,1);
+    const signedAirMotion=clamp(flightSpeed/110,0,1)*(directionalFlight ? Math.abs(airX) : clamp((battle?.flightDir??pose?.airDirX??facing)*facing,-1,1));
     const diving=monster.flightState==="dive"||monster.wingMeleeSortie?.phase==="approach"||monster.batSortie?.phase==="approach"||!!monster.maidenSwoop;
     const aiming=firingRail||breathing||((monster.bodyId==="crossbow"||monster.bodyId==="goblin")&&(flightSpeed<8||eventStrength(attack,visualTime,.38)>0));
-    const wingLean=monster.flightState!=="falling"&&(batWing||rotorWing)?flight*(aiming?0:clamp(signedAirMotion*(batWing?.36:.17)+(diving?(batWing?.20:.14):0)-climb*.0018,-.28,.62)):0;
+    const wingLean=monster.flightState!=="falling"&&(batWing||rotorWing)?horizontalFlight*flight*(aiming?0:clamp(signedAirMotion*(batWing?.36:.17)+(diving?(batWing?.20:.14):0)-climb*.0018,-.28,.62)):0;
     const effort = isAirborne ? 0 : clamp((pose?.speed || 0) / 65, 0, 1);
     const travel = pose?.travel || 0;
     const gait = travel / (monster.legId === "dragon_leg" || monster.legId === "gold_dragon_leg" ? 9
@@ -7706,9 +7722,6 @@
       }
       g.restore();
     }
-    const view = resolveModularView(battle?.view || monster.view, Boolean(battle?.back));
-    const isBack = view === "back";
-    const isSide = view === "side_right" || view === "side_left" || view === "side";
     const sideDir = view === "side_right" ? 1 : view === "side_left" ? -1 : (facing < 0 ? -1 : 1);
     const dirSign = isSide ? sideDir : 1;
     const royalRecoilX = (monster.bodyId==="royal_body"||monster.royalWeapon) && hitPart ? -hitSize*4*scale*(isSide ? sideDir : 1) : 0;
@@ -7717,7 +7730,7 @@
       + (hitPart==="legs" ? 5*hitSize*scale : 0));
     g.scale((isSide ? 1 : facing) * scale * sx, scale * sy);
     const royalWalkLean = royalWalk && !isAirborne && !isCrawling ? effort * (0.085 + Math.sin(gait * 2) * 0.03) : 0;
-    g.rotate(wheel || firingRail || breathing ? 0 : wobble + (crawlLean + royalWalkLean) * dirSign);
+    g.rotate(wheel || firingRail || breathing || (isAirborne && horizontalFlight === 0 && monster.flightState !== "falling") ? 0 : wobble + (crawlLean + royalWalkLean) * dirSign);
     const airLean=(flightLean+wingLean) * dirSign;
     if(airLean){g.translate(0,-48);g.rotate(airLean);g.translate(0,48);}
 

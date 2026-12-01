@@ -34,6 +34,7 @@
 Aldren 当前无法施法|Aldren cannot cast now
 解除战术暂停后施法|Resume battle to cast
 先让 Aldren 站稳、结束休息或工作|Aldren must stop moving, resting, or working first
+秘法弹|Arcane Bolt
 秘法弹冷却中|Arcane Bolt Cooling Down
 请指定释放方向|Choose a direction
 秘法弹已沿指定方向发射|Arcane Bolt fired

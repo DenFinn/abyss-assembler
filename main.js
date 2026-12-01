@@ -593,6 +593,23 @@
   let intermView = "dispatch";
   let intermMonPage = 0;
   let wasIntermission = false;
+  const dispatchTutorialKey = "abyss-assembler.dispatch-tutorial-ack";
+  let dispatchTutorialAcknowledged = false;
+  try { dispatchTutorialAcknowledged = localStorage.getItem(dispatchTutorialKey) === "1"; } catch {}
+  document.getElementById("intermDispatchTutorialAck")?.addEventListener("click", () => {
+    dispatchTutorialAcknowledged = true;
+    try { localStorage.setItem(dispatchTutorialKey, "1"); } catch {}
+    document.getElementById("intermDispatchTutorial").hidden = true;
+  });
+  function syncReturnHomeButton() {
+    const button=document.getElementById("btnNextStage");
+    const pending=state.raid?.status==="running";
+    const gathering=pending&&state.raid.groupGather;
+    const waiting=pending&&!gathering;
+    button.hidden=intermView==="shop";
+    button.disabled=button.hidden||Boolean(waiting);
+    button.textContent=waiting?"派遣尚未结束":gathering?"▶ 收取奖励并回家":"▶ 回家修整";
+  }
   function setIntermView(view) {
     intermView = view === "shop" ? "shop" : "dispatch";
     intermModal.dataset.intermView = intermView;
@@ -604,9 +621,10 @@
     if (shopBtn) {
       shopBtn.setAttribute("aria-pressed", String(intermView === "shop"));
       const badge = document.getElementById("intermShopBadge");
-      shopBtn.firstChild.textContent = intermView === "shop" ? "← 返回休整 " : "去购物 ";
+      shopBtn.firstChild.textContent = intermView === "shop" ? "← 返回关间 " : "去购物 ";
       if (badge && intermView === "shop") badge.hidden = true;
     }
+    if(state.phase==="intermission")syncReturnHomeButton();
   }
   const confrontationModal = document.getElementById("confrontationModal");
   const endingModal = document.getElementById("endingModal");
@@ -1144,7 +1162,7 @@
         `${h.pendingAction.c},${h.pendingAction.r}`,h.pendingAction.remaining]));
     // 1. Floor tiles with textured slate variation & special facilities
     const floorShades = ["#232a3c", "#262e42", "#202738", "#242b3e", "#283045"];
-    const movingFloor=(cell,c,r)=>cell.zone==="ember"||cell.zone==="crypt"||!!cell.conveyor||
+    const movingFloor=(cell,c,r)=>cell.zone==="ember"||cell.zone==="crypt"||
       (cell.zone==="spikes"&&(cell.bridgeLife>0||imminentStonePaths.has(`${c},${r}`)));
     function paintFloor(g,pass=0,extra=0,bounds=null){
     for (let r = bounds?.r0??0; r < (bounds?.r1??map.rows); r++) {
@@ -1443,63 +1461,6 @@
             g.save();g.translate(x+dx,y+dy);g.rotate(.56);
             g.fillRect(-9,-2,18,4);g.restore();
           }
-        }
-
-        // Composable conveyor tile: a real directional force on stones, not
-        // an invisible pre-scripted roll-to-hit trigger.
-        if(cell.conveyor){
-          const v={E:[1,0],S:[0,1],W:[-1,0],N:[0,-1]}[cell.conveyor]||[1,0];
-          const beltStopped=cell.conveyorOff||cell.conveyorPowered===false;
-          g.save();g.translate(x+T/2,y+T/2);
-          g.rotate(Math.atan2(v[1],v[0]));
-          g.fillStyle=beltStopped?"rgba(55,61,66,.60)":"rgba(26,102,109,.50)";
-          g.strokeStyle=beltStopped?"#838d92":"#58c9bc";g.lineWidth=3;
-          g.fillRect(-T*.43,-T*.38,T*.86,T*.76);
-          g.strokeRect(-T*.43,-T*.38,T*.86,T*.76);
-          g.fillStyle="rgba(157,244,226,.25)";
-          const scroll=beltStopped?0:(animTime*(cell.conveyorSpeed==="fast"?195:109))%22;
-          for(let a=-T*.32;a<T*.33;a+=22)g.fillRect(a+scroll%22,-T*.31,8,T*.62);
-          g.fillStyle=beltStopped?"#a6afb2":"#bafcf0";g.textAlign="center";
-          g.font="bold 19px Microsoft YaHei,sans-serif";
-          g.fillText((globalThis.GameI18n?.text || (text=>text))(cell.conveyor==="AUTO"?"↔":"➜"),0,7);
-          if(cell.conveyorOff){g.font="bold 12px Microsoft YaHei,sans-serif";g.fillText((globalThis.GameI18n?.text || (text=>text))("已关闭"),0,28);}
-          else if(cell.conveyorPowered===false){g.font="bold 12px Microsoft YaHei,sans-serif";g.fillText((globalThis.GameI18n?.text || (text=>text))("供电不足"),0,28);}
-          if(cell.conveyor==="AUTO"){
-            g.font="bold 11px Microsoft YaHei,sans-serif";g.fillText((globalThis.GameI18n?.text || (text=>text))("随动"),0,-17);
-          }
-          g.restore();
-        }
-        // Directional Staircase / Slope Steps (Downhill boost for Boulders, Uphill slow for Heroes)
-        if (cell.slope && DMap.SLOPE_VECTORS && DMap.SLOPE_VECTORS[cell.slope]) {
-          const sv = DMap.SLOPE_VECTORS[cell.slope];
-          g.save();
-          g.translate(x + T * 0.5, y + T * 0.5);
-          g.rotate(Math.atan2(sv.dy, sv.dx)); // +X = downhill direction
-          g.fillStyle = "rgba(14, 18, 30, 0.42)";
-          g.fillRect(-T * 0.42, -T * 0.36, T * 0.84, T * 0.72);
-          const steps = 5;
-          for (let i = 0; i < steps; i++) {
-            const sx = -T * 0.40 + i * (T * 0.16);
-            const shade = 74 - i * 9;
-            g.fillStyle = `rgb(${shade}, ${shade + 12}, ${shade + 32})`;
-            g.fillRect(sx, -T * 0.34, T * 0.145, T * 0.68);
-            g.fillStyle = "rgba(255, 224, 150, 0.16)";
-            g.fillRect(sx, -T * 0.34, 3, T * 0.68);
-          }
-          // Brass handrails
-          g.fillStyle = "#b8893a";
-          g.fillRect(-T * 0.42, -T * 0.38, T * 0.84, 5);
-          g.fillRect(-T * 0.42, T * 0.38 - 5, T * 0.84, 5);
-          // Clear downhill chevrons
-          g.strokeStyle = "rgba(255, 212, 110, 0.82)";
-          g.lineWidth = 2.6;
-          g.lineCap = "round";
-          for (let a = -12; a <= 14; a += 14) {
-            g.beginPath();
-            g.moveTo(a - 5, -9); g.lineTo(a + 4, 0); g.lineTo(a - 5, 9);
-            g.stroke();
-          }
-          g.restore();
         }
 
         // Only constructed flagstones have square mortar seams.
@@ -2103,6 +2064,70 @@
     }
 
 
+    // Installed floor mechanisms sit ABOVE decorative carpets, room inlays
+    // and road planning art, but BELOW other traps, fluids and actors.
+    for(const row of map.tiles)for(const cell of row){
+      if(cell.wall||(!cell.conveyor&&!cell.slope)||state.homeLevel&&!visible(cell.c,cell.r))continue;
+      const x=cell.c*T,y=cell.r*T;
+        // Composable conveyor tile: a real directional force on stones, not
+        // an invisible pre-scripted roll-to-hit trigger.
+        if(cell.conveyor){
+          const v={E:[1,0],S:[0,1],W:[-1,0],N:[0,-1]}[cell.conveyor]||[1,0];
+          const beltStopped=cell.conveyorOff||cell.conveyorPowered===false;
+          g.save();g.translate(x+T/2,y+T/2);
+          g.rotate(Math.atan2(v[1],v[0]));
+          g.fillStyle=beltStopped?"rgb(55,61,66)":"rgb(26,78,84)";
+          g.strokeStyle=beltStopped?"#838d92":"#58c9bc";g.lineWidth=3;
+          g.fillRect(-T*.43,-T*.38,T*.86,T*.76);
+          g.strokeRect(-T*.43,-T*.38,T*.86,T*.76);
+          g.fillStyle="rgba(157,244,226,.25)";
+          const scroll=beltStopped?0:(animTime*(cell.conveyorSpeed==="fast"?195:109))%22;
+          for(let a=-T*.32;a<T*.33;a+=22)g.fillRect(a+scroll%22,-T*.31,8,T*.62);
+          g.fillStyle=beltStopped?"#a6afb2":"#bafcf0";g.textAlign="center";
+          g.font="bold 19px Microsoft YaHei,sans-serif";
+          g.fillText((globalThis.GameI18n?.text || (text=>text))(cell.conveyor==="AUTO"?"↔":"➜"),0,7);
+          if(cell.conveyorOff){g.font="bold 12px Microsoft YaHei,sans-serif";g.fillText((globalThis.GameI18n?.text || (text=>text))("已关闭"),0,28);}
+          else if(cell.conveyorPowered===false){g.font="bold 12px Microsoft YaHei,sans-serif";g.fillText((globalThis.GameI18n?.text || (text=>text))("供电不足"),0,28);}
+          if(cell.conveyor==="AUTO"){
+            g.font="bold 11px Microsoft YaHei,sans-serif";g.fillText((globalThis.GameI18n?.text || (text=>text))("随动"),0,-17);
+          }
+          g.restore();
+        }
+        // Directional Staircase / Slope Steps (Downhill boost for Boulders, Uphill slow for Heroes)
+        if (cell.slope && DMap.SLOPE_VECTORS && DMap.SLOPE_VECTORS[cell.slope]) {
+          const sv = DMap.SLOPE_VECTORS[cell.slope];
+          g.save();
+          g.translate(x + T * 0.5, y + T * 0.5);
+          g.rotate(Math.atan2(sv.dy, sv.dx)); // +X = downhill direction
+          g.fillStyle = "rgba(14, 18, 30, 0.42)";
+          g.fillRect(-T * 0.42, -T * 0.36, T * 0.84, T * 0.72);
+          const steps = 5;
+          for (let i = 0; i < steps; i++) {
+            const sx = -T * 0.40 + i * (T * 0.16);
+            const shade = 74 - i * 9;
+            g.fillStyle = `rgb(${shade}, ${shade + 12}, ${shade + 32})`;
+            g.fillRect(sx, -T * 0.34, T * 0.145, T * 0.68);
+            g.fillStyle = "rgba(255, 224, 150, 0.16)";
+            g.fillRect(sx, -T * 0.34, 3, T * 0.68);
+          }
+          // Brass handrails
+          g.fillStyle = "#b8893a";
+          g.fillRect(-T * 0.42, -T * 0.38, T * 0.84, 5);
+          g.fillRect(-T * 0.42, T * 0.38 - 5, T * 0.84, 5);
+          // Clear downhill chevrons
+          g.strokeStyle = "rgba(255, 212, 110, 0.82)";
+          g.lineWidth = 2.6;
+          g.lineCap = "round";
+          for (let a = -12; a <= 14; a += 14) {
+            g.beginPath();
+            g.moveTo(a - 5, -9); g.lineTo(a + 4, 0); g.lineTo(a - 5, 9);
+            g.stroke();
+          }
+          g.restore();
+        }
+
+    }
+
     // Fixed one-cell piston bases are masonry obstacles; the moving head is
     // only an animation of the same real impulse and cannot teleport stone.
     for(const p of state.toyPistons||[]){
@@ -2591,14 +2616,10 @@
       g.strokeStyle = gen.shorted ? "#6be3ff" : isGeo ? "#ff9b4f" : "#d8a84e";
       g.lineWidth = 3;
       g.beginPath(); g.roundRect(-22, -18, 44, 36, 8); g.fill(); g.stroke();
-      if (gen.shorted) {
-        g.fillStyle = "#8eeeff"; g.font = "bold 11px Microsoft YaHei,sans-serif"; g.textAlign = "center";
-        g.fillText((globalThis.GameI18n?.text || (text=>text))("⚡短路停机"), 0, -24);
-      }
 
       g.save();
       g.translate(0, -2);
-      g.rotate(animTime * (isGeo ? 3.8 : 2.3));
+      g.rotate(gen.shorted ? 0 : animTime * (isGeo ? 3.8 : 2.3));
       g.strokeStyle = "#f4b94c";
       g.lineWidth = 3.2;
       for (let k = 0; k < 4; k++) {
@@ -2618,7 +2639,7 @@
       g.fillStyle = isGeo ? "#ffcf73" : "#9be4ff";
       g.font = "bold 12.5px Microsoft YaHei, sans-serif";
       g.textAlign = "center";
-      g.fillText((globalThis.GameI18n?.text || (text=>text))(isGeo ? `🔥地热+${out}⚡` : `⚙+${out}⚡`), 0, -24);
+      g.fillText((globalThis.GameI18n?.text || (text=>text))(gen.shorted ? "⚡短路停机" : `🔥地热+${out}⚡`), 0, -24);
       g.restore();
 
       drawBar(g, gen.x, gen.y + 22, 44, 5.5, gen.hp, gen.maxHp, isGeo ? "#ffaa44" : "#68c6ff", null);
@@ -3309,7 +3330,7 @@
         g.fillStyle = m.order.type === "attack" ? "#ffad94" : "#8fffc7";
         g.font = "bold 15px Microsoft YaHei, sans-serif";
         g.textAlign = "center";
-        g.fillText((globalThis.GameI18n?.text || (text=>text))(m.order.type === "move" ? "移动 → 驻守" : m.order.type==="push_stone"?"推动圆石":"指定攻击"), m.x, m.y - 54);
+        g.fillText((globalThis.GameI18n?.text || (text=>text))(m.order.type === "move" ? (m.commandQueue?.[0]?.kind==="part"?tr("回收部件","Recover Part"):m.commandQueue?.[0]?.kind==="pickup"?tr("拾取战利品","Collect Loot"):"移动") : m.order.type==="push_stone"?"推动圆石":"指定攻击"), m.x, m.y - 54);
       } else if (m.marchingToPost && (!fighting||isSel)) {
         g.fillStyle = "#8fffc7";
         g.font = "bold 12.5px Microsoft YaHei, sans-serif";
@@ -3798,7 +3819,11 @@
         g.fillRect(c.x-T/2+2,c.y-T/2+2,T-4,T-4);g.strokeRect(c.x-T/2+2,c.y-T/2+2,T-4,T-4);
       }
       g.fillStyle=plan.ok?"#b8e6ff":"#ff9e94";g.font="bold 14px Microsoft YaHei, sans-serif";g.textAlign="center";
-      g.fillText((globalThis.GameI18n?.text || (text=>text))(plan.ok?`${plan.cells.length}格 · ${plan.cost}金${plan.power?` · ${plan.power}电力`:""}${multi?" · 拖拽铺设":""} · 右键退出`:plan.reason),hoverWorld.x,hoverWorld.y-36);
+      const placementHint = plan.ok ? tr(
+        `${plan.cells.length}格 · ${plan.cost}金${plan.power?` · ${plan.power}电力`:""}${multi?" · 拖拽铺设":""} · 右键退出`,
+        `${plan.cells.length} ${plan.cells.length===1?"Tile":"Tiles"} · ${plan.cost}g${plan.power?` · ${plan.power} Power`:""}${multi?" · Drag to Place":""} · Right-click to Exit`
+      ) : (globalThis.GameI18n?.text || (text=>text))(plan.reason);
+      g.fillText(placementHint,hoverWorld.x,hoverWorld.y-36);
       g.restore();
     }
 
@@ -5038,7 +5063,7 @@
     if(state.phase==="intermission") {
       intermModal.classList.toggle("raid-expanded",raidExpanded);
       document.getElementById("intermTitle").textContent=`第 ${Sim.homeCampaignLevel(state)-1} 关胜利`;
-      document.getElementById("btnNextStage").textContent="▶ 回家修整";
+      syncReturnHomeButton();
     }
   }
 
@@ -5843,12 +5868,12 @@
     }
     const nextStage = Sim.homeCampaignLevel(state);
     const clearedStage = nextStage-1;
-    document.getElementById("intermDispatchTutorial").hidden=clearedStage!==1;
+    document.getElementById("intermDispatchTutorial").hidden=dispatchTutorialAcknowledged;
     const newOffers=Sim.getDemonMerchantOffers(state).filter(o=>o.minLevel===nextStage && !o.owned && o.remaining>0);
     const shopBadge = document.getElementById("intermShopBadge");
     if (shopBadge) shopBadge.hidden = intermView === "shop" || newOffers.length === 0;
     document.getElementById("intermTitle").textContent = `第 ${clearedStage} 关胜利`;
-    document.getElementById("btnNextStage").textContent = "▶ 回家修整";
+    syncReturnHomeButton();
 
     const monList = document.getElementById("intermMonsterList");
     const living = state.monsters.filter(m => m.bodyHp > 0);
@@ -6540,7 +6565,7 @@
         title.textContent = `⚙ 地热发电机`;
         updateInspectorMarkup(body,markupOwner,`
           <div>耐久 <b>${gen.hp}/${gen.maxHp}</b> · 当前供电：<b style="color:${isGeo ? "#ffd859" : "#68c6ff"}">+${out}⚡${isGeo ? "" : ""}</b></div>
-          <div style="font-size:11.5px;color:var(--muted);">进水会短路，导致全场断电。</div>
+          <div style="font-size:11.5px;color:var(--muted);">进水时该发电机停止供电，干燥后恢复。</div>
           ${state.phase === "prep" ? `<div><button id="btnGenDel" class="danger" style="padding:3px 8px;font-size:11px;">🔧 拆除 · 收入库存</button></div>` : ""}
         `);
         const delBtn = document.getElementById("btnGenDel");
@@ -6855,7 +6880,7 @@
     const tile = DMap.getCell(state.map,cell.c,cell.r);
     const point = tile && !tile.wall ? DMap.cellToWorld(cell.c,cell.r) : { x: wx, y: wy };
     const res = Sim.issueMonsterOrder(state, selectedUnit.id, target ? "attack" : "move", target ? { targetId: target.id } : point);
-    if (res.ok) { mode = "normal"; showToast(target ? "已指定攻击目标" : "沿路径移动，到达后驻守"); }
+    if (res.ok) { mode = "normal"; showToast(target ? "已指定攻击目标" : tr("已下达移动指令","Move ordered")); }
     else showToast(res.reason, true);
     syncUI();
   }
@@ -7829,13 +7854,13 @@
   });
   function revealDispatchCinema() {
     if (intermView !== "dispatch") setIntermView("dispatch");
-    if(state.raid?.status==="running")document.getElementById("cinemaSkip").disabled=false;
+    if(state.raid?.status==="running"){
+      const skip=document.getElementById("cinemaSkip");
+      skip.hidden=false;skip.disabled=false;
+    }
   }
   document.getElementById("btnIntermShop")?.addEventListener("click", () => {
     setIntermView(intermView === "shop" ? "dispatch" : "shop");
-  });
-  document.getElementById("btnIntermShopBack")?.addEventListener("click", () => {
-    setIntermView("dispatch");
   });
   document.getElementById("btnIntermMonPrev")?.addEventListener("click", () => {
     intermMonPage = Math.max(0, intermMonPage - 1);
@@ -7898,13 +7923,13 @@
     intermissionCinema.showResult(state);
   });
   document.getElementById("btnNextStage").addEventListener("click", () => {
-    if (state.raid && state.raid.status === "running") {
-      showToast("⏳ 魔偶还在派遣途中，等它回来再结束休整。", true);
-      return;
-    }
+    if(intermView!=="dispatch"||state.phase!=="intermission")return;
+    if(state.raid?.status==="running"&&!state.raid.groupGather)return;
+    const result=Sim.finishIntermission(state);
+    if(!result.ok){syncReturnHomeButton();return;}
     intermissionCinema.stopAudio();
-    Sim.finishIntermission(state);
     mode = "normal";
+    saveProgress("回家修整");
     syncUI();
   });
   const raidCanvasEl = document.getElementById("raidCanvas");
@@ -10714,9 +10739,7 @@
         CharacterRuntime.drawIntroOwnerChase(g,dlX,dlY,0.90-chaseEase*.10,chasePoseTime,isChasing);
       });
 
-      capEl.textContent = lt < 2.4
-        ? tr("直到讨伐队杀进地下城——四处乱轰的流弹直接炸毁了岩浆温泉与起居厅，仆从被打散，冒险者抱着宝箱与搜刮来的宝物，匆忙逃向大门！","Then a raiding party stormed the dungeon. Stray attacks wrecked the lava spa and parlor, scattered the servants, and the adventurers fled with their loot!")
-        : tr("一只装着500金币的宝箱从冒险者怀里滑落，留在了门厅。他只顾抱着另一只逃走——右键打开留下的宝箱，领取金币，准备迎敌！","A chest containing 500 gold slipped from an adventurer's arms in the entrance hall. Right-click the chest to claim the gold and prepare for the next attack!");
+      capEl.textContent = tr("直到讨伐队杀进地下城——四处乱轰的流弹直接炸毁了岩浆温泉与起居厅，仆从被打散，冒险者抱着宝箱与搜刮来的宝物，匆忙逃向大门！","Then a raiding party stormed the dungeon. Stray attacks wrecked the lava spa and parlor, scattered the servants, and the adventurers fled with their loot!");
     } else if (actIdx === 3) {
       capEl.textContent = tr("书柜后面藏着暗室——祖父那台怪脾气的投币造物机竟然完好无损。","Behind the bookcase sits a hidden room—his grandfather's eccentric coin-fed contraption survived without a scratch.");
 
@@ -11094,7 +11117,7 @@
         }
       }, isPowered ? "#72d6ff" : "#e8c882");
     } else {
-      capEl.textContent = tr("投币、拉下摇杆——第一只魔偶诞生！每摇出三个相同图案，就能获得一个魔偶部件。","Insert a coin, pull the lever — the first golem is born! Three matching symbols award a golem part.");
+      capEl.textContent = tr("Aldren 投下一枚硬币，拉下摇杆。第一只魔偶就此诞生！","Aldren dropped in a coin and pulled the lever. His first golem was born!");
 
       const starterTrio = Sim.HOME_PROLOGUE_GOLEM;
       const starterMeta = Sim.computeMonsterMeta(starterTrio.headId, starterTrio.bodyId, starterTrio.legId);
@@ -11570,7 +11593,7 @@
   }
   const titleGate=titleEl("titleGate");
   let titleGateReady=false,titleGateDismissed=false;
-  const titleGateOpenedAt=performance.now();
+  let lastHeroWarmKey="",lastHeroWarmAt=-Infinity;
   function hideTitleGateNow(){
     if(!titleGate||titleGateDismissed)return;
     titleGateDismissed=true;
@@ -11579,7 +11602,7 @@
   }
   function dismissTitleGate(){
     if(!titleGate||titleGateDismissed)return;
-    if(!titleGateReady&&performance.now()-titleGateOpenedAt<600)return;
+    if(!titleGateReady)return;
     titleGateDismissed=true;
     window.getSelection?.()?.removeAllRanges?.();
     Sfx.syncMusic?.("title",false);
@@ -11605,8 +11628,8 @@
     };
     const advanceGate=()=>{
       doneCount++;
-      if(gateFill)gateFill.style.width=doneCount===1?"60%":"100%";
-      if(doneCount>=2)markGateReady();
+      if(gateFill)gateFill.style.width=Math.min(100,Math.round(doneCount/3*100))+"%";
+      if(doneCount>=3)markGateReady();
     };
     const coverImg=document.querySelector("#startupLanguage .title-art-img");
     if(!coverImg||(coverImg.complete&&coverImg.naturalWidth>0)){
@@ -11618,7 +11641,12 @@
     }
     const audioWait=Sfx.preloadTrack?Sfx.preloadTrack("title"):Promise.resolve(true);
     Promise.resolve(audioWait).then(advanceGate,advanceGate);
-    setTimeout(markGateReady,4000);
+    const cr=window.CharacterRuntime;
+    const saved=readProgress();
+    const cast=[...(state.heroes||[]),...(saved.ok?saved.record.state.heroes||[]:[])];
+    Promise.all([cr?.ready?.(),cr?.warmHeroes?.(cast)]).then(advanceGate,advanceGate);
+    // A missing asset or slow connection cannot permanently lock the title.
+    setTimeout(markGateReady,15000);
     titleGate.addEventListener("pointerdown",e=>{e.preventDefault();dismissTitleGate();});
     titleGate.addEventListener("click",()=>dismissTitleGate());
   }
@@ -11701,6 +11729,12 @@
   function frameTick(now) {
     const elapsed=Math.max(0,(now-lastNow)/1000),dt=Math.min(0.05,elapsed);
     lastNow = now;
+    if(now-lastHeroWarmAt>=1000){
+      lastHeroWarmAt=now;
+      const cr=window.CharacterRuntime,cast=state.heroes||[];
+      const key=cast.map(h=>cr?.actor(h)?.id||"").sort().join("|");
+      if(key!==lastHeroWarmKey){lastHeroWarmKey=key;cr?.warmHeroes?.(cast);}
+    }
     const runningVisual=!state.paused||!["prep","battle"].includes(state.phase);
     if(runningVisual)animTime += dt;
     // Pure ambience uses elapsed display time, never speedMult. Bound resume
@@ -11871,7 +11905,7 @@
     bar.innerHTML='<strong>陷阱自由测试</strong><label>关卡 <select id="trapTestLevel" aria-label="测试关卡">'+Array.from({length:7},(_,i)=>'<option value="'+(i+1)+'">第 '+(i+1)+' 关</option>').join('')+'</select></label>'+
       '<label>路线 <select id="trapTestRoute" aria-label="测试路线"><option value="0">善人线 · 无恶名</option><option value="2">恶人线 · 恶名2</option><option value="5">恶人线 · 恶名5</option><option value="8">王国军 · 恶名8</option></select></label>'+
       '<button type="button" id="trapTestLoad">载入关卡（清空布置）</button><button type="button" id="trapTestReplay">重试本次布防</button><button type="button" id="trapTestParts">领取全部部件</button><button type="button" id="trapTestSave">保存测试</button>'+
-      '<span>金币 / 建材 ∞ · 陷阱全解锁 · 测试存档与正式进度独立</span><small id="trapTestSaveStatus" role="status">自动保存</small><a href="./index.html" style="color:#ffe1a5">返回正式游戏</a>';
+      '<small id="trapTestSaveStatus" role="status">自动保存</small><a href="./index.html" style="color:#ffe1a5">返回正式游戏</a>';
     bar.style.flex='0 0 auto';document.querySelector('.shell').prepend(bar);
     const level=bar.querySelector('#trapTestLevel'),route=bar.querySelector('#trapTestRoute');
     let snapshot=null,lastAutosave=0,allowAutosave=true;

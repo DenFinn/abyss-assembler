@@ -96,6 +96,7 @@
 缺头|No head
 缺腿|No legs
 翼损毁|Wings broken
+⚠ {{0}} · {{1}}（{{2}}）|⚠ {{0}} · {{1}} ({{2}})
 无外接翼|No added wings
 龙躯内置翅膀|Built-in dragon wings
 龙躯自带翅膀|Built-in dragon wings
@@ -607,6 +608,7 @@
 再来一局|Play Again
 查看迷宫战局|View Dungeon
 ← 返回休整|← Back to Estate
+← 返回关间|← Back to Intermission
 去购物|Shop
 ☰ 菜单|☰ Menu
 🎚 音量|🎚 Volume
@@ -729,7 +731,7 @@
 扩建房间。|Expand a room.
 铺设道路，加快移动。|Build roads for faster movement.
 伪装宝箱并伏击敌人。|Ambushes enemies disguised as a chest.
-室内外均可放水；发电机进水全场断电，电陷阱在水中正常放电，距离越远电伤越低。|Floods indoor and outdoor floors. Wet generators shut down the grid; shock floors keep working in water, with damage falling off over distance.
+室内外均可放水；发电机进水停止供电，电陷阱在水中正常放电，距离越远电伤越低。|Floods indoor and outdoor floors. Flooded generators stop supplying power; shock floors work in water, with damage falling off over distance.
 只能建在带⚡标记的地热岩面（天然熔岩裂隙）上，普通岩浆和普通地板不能建造。|Build only on geothermal rock marked ⚡ (not on regular lava or normal floors).
 直径56（每格96），按实际圆形扫掠范围撞击；选中魔偶右键推动|Diameter 56 (tile size 96). Hits by physical contact. Select a golem and right-click to push.
 铁刺、电陷阱可拖拽铺设多格；翻板与宝箱怪逐格安装。每格独立计费与供电。|Drag to place spikes or shock floors. Place trapdoors and mimics one at a time. Cost and power apply per tile.
@@ -737,6 +739,8 @@
 暂停回收循环|Pause Recovery Loop
 设置石球回收循环|Set Boulder Recovery Loop
 ▶ 回家修整|▶ Return Home
+▶ 收取奖励并回家|▶ Collect & Return Home
+派遣尚未结束|Expedition in Progress
 ▶ 开始抵御|▶ Start Battle
 迎敌|Start Battle
 继续|Continue

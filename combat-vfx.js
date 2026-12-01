@@ -828,6 +828,14 @@
     // yeti trail overlaps their tile. Clip both ice renderers identically.
     const T=root.DungeonMap?.TILE||96;
     const iceMapState=!project&&state?.map?.tiles;
+    // Use the actual recession deadline (including early outer bands), not
+    // merely the original lifetime. Smoothstep makes both ends continuous.
+    const meltProgress=z=>{
+      if(project)return 0;
+      const left=z.life-(z.surfaceRecedeAt??0);
+      const p=clamp(1-left/Math.min(2.4,(z.maxLife||180)*.3));
+      return p*p*(3-2*p);
+    };
     let beltClip=false;
     if(iceMapState){
       const belts=[];
@@ -885,14 +893,16 @@
           const iN=hasIce(c,r-1),iS=hasIce(c,r+1),iW=hasIce(c-1,r),iE=hasIce(c+1,r);
           const fN=hasFluidOrSolid(c,r-1),fS=hasFluidOrSolid(c,r+1),fW=hasFluidOrSolid(c-1,r),fE=hasFluidOrSolid(c+1,r);
           const rTL=(!fN&&!fW)?R:0,rTR=(!fN&&!fE)?R:0,rBR=(!fS&&!fE)?R:0,rBL=(!fS&&!fW)?R:0;
-          waterCells.push({...it,iN,iS,iW,iE,rTL,rTR,rBR,rBL,x:c*T,y:r*T,seed:c*13.7+r*29.3});
+          const melt=meltProgress(it.z);
+          waterCells.push({...it,iN,iS,iW,iE,rTL,rTR,rBR,rBL,x:c*T,y:r*T,seed:c*13.7+r*29.3,melt,inset:T*.46*melt});
         }
       }
     }
-    const activeWater=waterCells.filter(it=>it.z.life>=3);
-    const thawingWater=waterCells.filter(it=>it.z.life<3);
+    const activeWater=waterCells.filter(it=>it.melt<=0);
+    const thawingWater=waterCells.filter(it=>it.melt>0);
     const mapped=otherIce.map(z=>{
-      const p=project?project(z):{x:z.x,y:z.y,r:z.radius};
+      const melt=meltProgress(z);
+      const p=project?project(z):{x:z.x,y:z.y,r:z.radius*(1-.88*melt)};
       const seed=z.x*0.137+z.y*0.293;
       const pts=[];
       for(let i=0;i<12;i++){
@@ -900,16 +910,54 @@
         const rad=p.r*(0.82+noise(seed+i*7.7)*0.34);
         pts.push([p.x+Math.cos(a)*rad,p.y+Math.sin(a)*rad*0.86]);
       }
-      return {z,x:p.x,y:p.y,r:p.r,seed,pts};
+      return {z,x:p.x,y:p.y,r:p.r,seed,pts,melt};
     });
     const fadeTime=z=>Math.min(15,(z.maxLife||180)/12);
-    const activeBlobs=mapped.filter(m=>m.z.life>fadeTime(m.z));
-    const fadingBlobs=mapped.filter(m=>m.z.life<=fadeTime(m.z));
+    const activeBlobs=mapped.filter(m=>m.melt<=0&&(!project||m.z.life>fadeTime(m.z)));
+    const fadingBlobs=project?mapped.filter(m=>m.z.life<=fadeTime(m.z)):[];
+    const meltingBlobs=mapped.filter(m=>m.melt>0);
+    // The final water sheet occupies its real tile. Reveal a matching liquid
+    // film beneath the contracting ice, without creating premature gameplay water.
+    if(!project&&(thawingWater.length||meltingBlobs.length)){
+      const films=new Map(),map=state?.map;
+      const key=(c,r)=>c+','+r;
+      const frozenCells=new Set(waterCells.map(it=>key(it.c,it.r)));
+      const wetCells=new Set((state?.wetZones||[]).filter(w=>w.life>0).map(w=>key(Math.floor(w.x/T),Math.floor(w.y/T))).filter(k=>!frozenCells.has(k)));
+      for(const it of [...thawingWater,...meltingBlobs]){
+        const z=it.z,c=Math.floor(z.x/T),r=Math.floor(z.y/T),k=key(c,r);
+        const tile=map&&root.DungeonMap?.getCell(map,c,r);
+        if(wetCells.has(k)||tile?.wall||tile?.conveyor||root.DungeonMap?.isRaisedBatRoost(map,c,r))continue;
+        if((state?.traps||[]).some(t=>t.pitStage==='open'&&Math.floor(t.x/T)===c&&Math.floor(t.y/T)===r))continue;
+        if((state?.gates||[]).some(t=>t.closed&&z.x>=t.x&&z.x<=t.x+t.w&&z.y>=t.y&&z.y<=t.y+t.h))continue;
+        const old=films.get(k);if(!old||old.p<it.melt)films.set(k,{c,r,p:it.melt});
+      }
+      for(const {c,r,p} of films.values()){
+        const x=c*T,y=r*T,seed=c*13.7+r*29.3;
+        const connected=(dc,dr)=>films.has(key(c+dc,r+dr))||wetCells.has(key(c+dc,r+dr));
+        const n=connected(0,-1),s=connected(0,1),w=connected(-1,0),e=connected(1,0);
+        const edge=[!n&&!w?20:0,!n&&!e?20:0,!s&&!e?20:0,!s&&!w?20:0];
+        g.save();g.globalAlpha*=p;g.beginPath();
+        if(g.roundRect)g.roundRect(x,y,T,T,edge);else g.rect(x,y,T,T);
+        g.fillStyle='rgba(36,138,184,0.42)';g.fill();
+        g.strokeStyle='rgba(186,238,252,0.32)';g.lineWidth=1.5;g.stroke();g.clip();
+        // Moving shallow-water caustics, following the same animation clock
+        // as the main water sheet; a few strokes, no particles or extra canvases.
+        g.strokeStyle='rgba(195,244,255,0.18)';g.lineWidth=2;
+        for(let k=0;k<3;k++){
+          const yy=y+T*(.2+k*.29)+Math.sin(time*1.4+seed+k)*4;
+          g.beginPath();g.moveTo(x+T*.08,yy);g.bezierCurveTo(x+T*.35,yy-5,x+T*.64,yy+5,x+T*.92,yy-2);g.stroke();
+        }
+        const q=((time*.65+seed)%1+1)%1;
+        g.strokeStyle='rgba(204,244,252,'+((1-q)*.32).toFixed(3)+')';g.lineWidth=1.2;
+        g.beginPath();g.ellipse(x+T*.28,y+T*.68,4+q*12,2+q*7,0,0,TAU);g.stroke();g.restore();
+      }
+    }
 
     const appendWater=(ctx,cells)=>{
       for(const it of cells){
-        if(ctx.roundRect)ctx.roundRect(it.x-0.5,it.y-0.5,T+1,T+1,[it.rTL,it.rTR,it.rBR,it.rBL]);
-        else ctx.rect(it.x-0.5,it.y-0.5,T+1,T+1);
+        const inset=it.inset||0,side=T+1-inset*2;
+        if(ctx.roundRect)ctx.roundRect(it.x-0.5+inset,it.y-0.5+inset,side,side,[it.rTL,it.rTR,it.rBR,it.rBL].map(r=>Math.min(side*.5,r+inset*.4)));
+        else ctx.rect(it.x-0.5+inset,it.y-0.5+inset,side,side);
       }
     };
     const appendBlobs=(ctx,blobs,scale=1,dy=0)=>{
@@ -1095,11 +1143,14 @@
     };
 
     if(activeWater.length||activeBlobs.length)renderSheet(activeWater,activeBlobs,1,[],[]);
-    if(thawingWater.length){
-      const thawAlpha=clamp(thawingWater.reduce((s,it)=>s+clamp(it.z.life/3),0)/thawingWater.length);
-      renderSheet(thawingWater,[],thawAlpha,activeWater,activeBlobs);
+    // Batch melting regions to avoid a separate offscreen mask for every
+    // footprint. The continuously contracting geometry follows each deadline.
+    const melting=[...thawingWater,...meltingBlobs];
+    if(melting.length){
+      const alpha=melting.reduce((sum,it)=>sum+(1-it.melt),0)/melting.length;
+      renderSheet(thawingWater,meltingBlobs,alpha,activeWater,activeBlobs);
     }
-    for(const it of fadingBlobs)renderSheet([],[it],Math.max(0.18,it.z.life/fadeTime(it.z)),[...activeWater,...thawingWater],activeBlobs);
+    for(const it of fadingBlobs)renderSheet([],[it],Math.max(0.18,it.z.life/fadeTime(it.z)),[...activeWater,...thawingWater],[...activeBlobs,...meltingBlobs]);
 
     // Newly frozen water crystallization burst animation
     for(const it of waterCells){
@@ -1239,22 +1290,39 @@
     }
     g.restore();
   }
-  // A fractured sheet is cut into interlocking irregular facets, rather than
-  // spawning generic particles. Same seeded geometry for stress and break.
+  // Cache the actual sheet tessellation: cracks and separating shards share
+  // edges. Include the four corners so the intact sheet has no missing wedges.
+  const iceFractureMeshes=new Map();
   function iceFractureMesh(r,seed){
+    const key=r+":"+seed;
+    if(iceFractureMeshes.has(key))return iceFractureMeshes.get(key);
     const rim=[],mid=[],n=12,center={x:(noise(seed+90)-.5)*r*.22,y:(noise(seed+91)-.5)*r*.22};
-    for(let i=0;i<n;i++){
-      const a=(i+noise(seed+i*9)*.46)*TAU/n,dx=Math.cos(a),dy=Math.sin(a),d=r/Math.max(Math.abs(dx),Math.abs(dy));
-      rim.push({x:dx*d,y:dy*d});
-      const k=.37+.27*noise(seed+i*13+1);
-      mid.push({x:center.x+(dx*d-center.x)*k,y:center.y+(dy*d-center.y)*k});
+    const corners=[[-r,-r],[r,-r],[r,r],[-r,r]];
+    for(let side=0;side<4;side++){
+      const a=corners[side],b=corners[(side+1)%4];
+      for(let j=0;j<3;j++){
+        const v=j===0?0:(j+(noise(seed+side*23+j)-.5)*.53)/3;
+        const p={x:a[0]+(b[0]-a[0])*v,y:a[1]+(b[1]-a[1])*v};
+        rim.push(p);
+        const k=.34+.34*noise(seed+rim.length*13);
+        mid.push({x:center.x+(p.x-center.x)*k,y:center.y+(p.y-center.y)*k});
+      }
     }
     const facets=[];
     for(let i=0;i<n;i++){
       const j=(i+1)%n;
       facets.push([center,mid[i],mid[j]],[mid[i],rim[i],rim[j],mid[j]]);
     }
-    return {rim,mid,center,facets};
+    const pieces=facets.map((poly,i)=>{
+      const x=poly.reduce((s,p)=>s+p.x,0)/poly.length,y=poly.reduce((s,p)=>s+p.y,0)/poly.length;
+      const a=Math.atan2(y-center.y,x-center.x)+(noise(seed+i*23)-.5)*.48;
+      return {x,y,pts:poly.map(p=>({x:p.x-x,y:p.y-y})),a,lag:noise(seed+i*17)*.10,
+        speed:.65+noise(seed+i*31)*.65,spin:(noise(seed+i*23+7)-.5)*3.6,
+        tint:noise(seed+i*41),inner:i%2===0};
+    });
+    const mesh={rim,mid,center,facets,pieces};
+    if(iceFractureMeshes.size>=128)iceFractureMeshes.delete(iceFractureMeshes.keys().next().value);
+    iceFractureMeshes.set(key,mesh);return mesh;
   }
   function iceBridgeCracks(g,tr,tile){
     const stress=clamp(tr.iceStress||0);
@@ -1282,32 +1350,63 @@
   function iceSheetFracture(g,f,t){
     const r=f.radius*.98,mesh=iceFractureMesh(r,f.seed),pit=f.kind==="iceBridgeShatter";
     const trace=pts=>{g.beginPath();g.moveTo(pts[0].x,pts[0].y);for(let j=1;j<pts.length;j++)g.lineTo(pts[j].x,pts[j].y);g.closePath();};
+    const alpha=g.globalAlpha,split=clamp((t-.12)/.88);
+    // First show the disappearing surface itself, then open the seams.
+    // No independent particle can appear before the sheet starts to split.
     g.save();
     if(pit){g.beginPath();g.rect(-r,-r,r*2,r*2);g.clip();}
-    for(let i=0;i<mesh.facets.length;i++){
-      const poly=mesh.facets[i],cx=poly.reduce((s,p)=>s+p.x,0)/poly.length,cy=poly.reduce((s,p)=>s+p.y,0)/poly.length;
-      const lag=noise(f.seed+i*17)*.095,u=clamp((t-lag)/(1-lag));
-      const a=Math.atan2(cy,cx),spin=(noise(f.seed+i*23)-.5)*2.7;
-      const travel=(pit?9:28)*u,drop=pit?r*1.05*u*u:Math.sin(u*Math.PI)*r*.36;
-      const shrink=pit?1-.65*u:1-.37*u;
-      g.save();g.translate(cx+Math.cos(a)*travel,cy+Math.sin(a)*travel+(pit?drop:-drop));
-      g.rotate(spin*u);g.scale(shrink,shrink*(1-.28*u));
-      const pts=poly.map(p=>({x:p.x-cx,y:p.y-cy}));
-      g.globalAlpha=(1-u)*(.82+.18*noise(i+f.seed));
-      // Blue opaque thickness beneath a translucent icy face.
-      g.save();g.translate(0,2.5);trace(pts);g.fillStyle="#235978";g.fill();g.restore();
-      trace(pts);
-      const grad=g.createLinearGradient(-r*.3,-r*.4,r*.3,r*.4);
-      grad.addColorStop(0,"#dff8ff");grad.addColorStop(.32,"#91d5ed");grad.addColorStop(1,"#438ba9");
-      g.fillStyle=grad;g.fill();g.strokeStyle="#d9f7ff";g.lineWidth=1;g.stroke();
-      g.beginPath();g.moveTo(pts[0].x,pts[0].y);g.lineTo(pts[1].x,pts[1].y);
-      g.strokeStyle="#f1fdff";g.lineWidth=1.7;g.stroke();
+    if(t<.20){
+      const k=clamp(t/.12);
+      g.globalAlpha=alpha*.72*(1-clamp((t-.12)/.08));
+      trace(mesh.rim);g.fillStyle="#8dc7e2";g.fill();
+      g.strokeStyle="#d2efff";g.lineWidth=1.2;g.stroke();
+      for(let i=0;i<mesh.rim.length;i++){
+        const v=clamp(k*1.5-i*.035),a=mesh.mid[i],b=mesh.rim[i],c=mesh.center;
+        if(v<=0)continue;
+        g.beginPath();g.moveTo(c.x,c.y);
+        if(v<.48)g.lineTo(c.x+(a.x-c.x)*v/.48,c.y+(a.y-c.y)*v/.48);
+        else{g.lineTo(a.x,a.y);g.lineTo(a.x+(b.x-a.x)*(v-.48)/.52,a.y+(b.y-a.y)*(v-.48)/.52);}
+        g.lineWidth=2.8;g.strokeStyle="#284e65";g.stroke();
+        g.lineWidth=1;g.strokeStyle="#e9faff";g.stroke();
+      }
+    }
+    for(const p of mesh.pieces){
+      const u=clamp((split-p.lag)/(1-p.lag));
+      const flight=Math.min(1,u/.68),ease=1-Math.pow(1-u,2);
+      const travel=pit?-r*.20*ease:r*.70*p.speed*ease;
+      // Ordinary shards fly up then settle with a short skid; pit shards
+      // fall inward, shrink with depth and remain clipped by the opening.
+      const z=pit?-r*1.1*u*u:4*r*.46*p.speed*flight*(1-flight);
+      const scale=pit?1-.68*u:1-.20*u;
+      const flip=Math.max(.20,Math.abs(Math.cos(u*(pit?2.3:3.1)*p.speed)));
+      const opacity=clamp((t-.085)/.06)*Math.pow(1-clamp((u-.56)/.44),.85);
+      if(opacity<=0)continue;
+      const x=p.x+Math.cos(p.a)*travel,y=p.y+Math.sin(p.a)*travel;
+      if(!pit&&z>1){
+        g.globalAlpha=alpha*opacity*.23;g.fillStyle="#244157";
+        g.beginPath();g.ellipse(x+2,y+2,r*.15,r*.055,0,0,TAU);g.fill();
+      }
+      g.save();g.translate(x,y-z);g.rotate(p.spin*u);g.scale(scale,scale*flip);
+      g.globalAlpha=alpha*opacity;
+      // A separate edge face gives each irregular shard real thickness.
+      g.save();g.translate(0,2.6+1.5*p.tint);trace(p.pts);g.fillStyle="#306581";g.fill();g.restore();
+      trace(p.pts);
+      g.fillStyle=p.tint>.66?"#b5deef":p.tint>.33?"#8fc1df":"#76aaca";g.fill();
+      g.strokeStyle="#d8f4ff";g.lineWidth=.9;g.stroke();
+      const a=p.pts[0],b=p.pts[1],c=p.pts[2];
+      g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.lineTo(c.x*.64,c.y*.64);g.closePath();
+      g.fillStyle="#e9f8ff";g.globalAlpha=alpha*opacity*.24;g.fill();
+      g.globalAlpha=alpha*opacity*.9;
+      g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.lineWidth=1.6;g.strokeStyle="#f2fcff";g.stroke();
       g.restore();
     }
-    // The small splinters are secondary to the actual separating sheet.
-    for(let i=0;i<10;i++){
-      const a=i*2.399+noise(f.seed+i),d=r*(.18+.6*t),size=1.3+noise(f.seed+i*3)*2.4;
-      g.globalAlpha=(1-t)*.8;shard(g,Math.cos(a)*d,Math.sin(a)*d+(pit?r*t*t: -Math.sin(t*Math.PI)*18),size,1.3,a+t*2,"#e6faff");
+    // Small crystal splinters follow a short ballistic arc, never smoke blobs.
+    if(split>0)for(let i=0;i<12;i++){
+      const a=i*2.399+noise(f.seed+i),u=clamp((split-noise(f.seed+i*9)*.12)/.88);
+      const d=r*(.19+(pit?.22:.90)*u)*(.7+noise(i+f.seed)*.5);
+      const z=pit?-r*u*u:4*r*.28*u*(1-u);
+      g.globalAlpha=alpha*Math.pow(1-u,1.6);
+      shard(g,Math.cos(a)*d,Math.sin(a)*d-z,2+noise(f.seed+i*3)*4,1.2,a+u*4,"#e6faff");
     }
     g.restore();
   }

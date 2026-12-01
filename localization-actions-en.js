@@ -60,7 +60,7 @@ Aldren 接受了这次失窃，继续守卫摇奖机和住所。|Aldren accepts 
 战前|Before Battle
 换装|Refit
 ；所有零件原有损伤保留。|; existing part damage is preserved.
-⚡ 警告：积水漫入地热发电机导致短路！全场所有用电设施已停机！|⚡ Water shorted a geothermal generator! All powered devices have stopped.
+⚡ 地热发电机进水短路，停止供电。|⚡ A flooded geothermal generator has stopped supplying power.
 这件家具已经拆除了|This furniture has already been removed
 座椅上或路上有人，请让他先起身再拆除|Someone is using or approaching the seat. Move them first.
 请在战前修复或重建家具|Repair or rebuild furniture before battle

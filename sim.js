@@ -3387,12 +3387,11 @@
   }
 
   function getGeneratorPower(gen, map) {
-    if (!gen || gen.hp <= 0) return 0;
+    if (!gen || gen.hp <= 0 || gen.shorted) return 0;
     return GENERATOR_POWER;
   }
 
   function getPowerMax(state) {
-    if ((state.generators || []).some(g => g.hp > 0 && g.shorted)) return 0;
     let total = BASE_SANCTUM_POWER;
     for (const g of (state.generators || [])) {
       total += getGeneratorPower(g, state.map);
@@ -3496,7 +3495,7 @@
       g.shorted=wetHit;
       if(wetHit&&!wasShorted){
         spawnCombatFx(state,g.x,g.y-12,"shock",g.x,g.y);
-        addLog(state,"⚡ 警告：积水漫入地热发电机导致短路！全场所有用电设施已停机！");
+        addLog(state,"⚡ 地热发电机进水短路，停止供电。");
       }
     }
     const pMax=getPowerMax(state);
@@ -5122,7 +5121,18 @@
       applyDamageToMonster(state,ally,damage,"fire");
       addFloatText(state,ally.x,ally.y-45,"💥爆风误伤友军","#ffb49d",.8);
     }
-    environmentAreaImpact(state,m.x,m.y,BOMB_BLAST.radius,BOMB_BLAST.enemy,'blunt',{blast:true,falloff:true,sourceId:source?.id,waterScale:2.3,friendly:true});
+    // The blast has one thermal pulse, not persistent fire. Preserve the
+    // splash first, then evaporate the hot core before walls can be destroyed.
+    waterAreaImpact(state,m.x,m.y,BOMB_BLAST.radius,2.3);
+    const supportedPits=(state.traps||[]).filter(t=>IS_PIT_TRAP(t.type)&&t.integrity!==0&&t.pitStage==="open"&&iceSupportsPit(state,t));
+    applyFireToIceAndWater(state,m.x,m.y,DMap.TILE*1.5,{surfacesOnly:true});
+    fractureIceFromBlast(state,m.x,m.y,BOMB_BLAST.radius);
+    // Both melted and shattered bridges lose support immediately, before
+    // blast damage changes the hatch's own durability or line of sight.
+    for(const tr of supportedPits)if(!iceSupportsPit(state,tr)){
+      tr.iceBroken=true;tr.iceStress=0;catchPitOccupants(state,tr,0);
+    }
+    environmentAreaImpact(state,m.x,m.y,BOMB_BLAST.radius,BOMB_BLAST.enemy,'blunt',{blast:true,falloff:true,sourceId:source?.id,water:false,friendly:true});
   }
   // Detached heads retain the HP of the installed component. Only rain
   // deliberately extinguishes a live fuse; physical destruction detonates it.
@@ -5675,13 +5685,14 @@
       }
     }
   }
-  function ageSurfaceZone(z,dt,shrink){
+  function ageSurfaceZone(z,dt,shrink,smooth=false){
     z.life=Math.max(0,z.life-dt);
     // Broad pools and non-tile ice patches also contract at their perimeter.
     if(shrink&&z.maxLife>0&&z.life<=z.maxLife*.2){
       z.surfaceBaseRadius??=z.radius;
       const stage=Math.min(3,Math.floor(4*(1-z.life/(z.maxLife*.2))));
-      z.radius=z.surfaceBaseRadius*(1-stage*.15);
+      const fraction=Math.max(0,Math.min(1,1-z.life/(z.maxLife*.2)));
+      z.radius=z.surfaceBaseRadius*(1-(smooth?fraction*.45:stage*.15));
     }
     if(z.life<=(z.surfaceRecedeAt??0)+1e-7)z.life=0;
   }
@@ -5692,24 +5703,42 @@
   // Each ice source owns its lifetime; merely placing a frost launcher never preserves ice.
   function stepIceLifetimes(state,dt){
     const zones=state.iceZones||[];
-    prepareSurfaceRecession(zones,dt);
+    // Schedule the bands before their deadline so every edge has time to
+    // visibly melt; the actual expiry thresholds and water rules are unchanged.
+    prepareSurfaceRecession(zones,dt+2.4);
     for(const z of zones){
       if(z.freezeAnim>0)z.freezeAnim=Math.max(0,z.freezeAnim-dt);
-      ageSurfaceZone(z,dt,!z.frozenFromWater);
+      ageSurfaceZone(z,dt,!z.frozenFromWater,true);
       if(z.electricTime>0)ageWaterCharge(z,dt);
     }
     for(const z of zones){
-      if(z.life>0||!z.frozenFromWater)continue;
+      if(z.life>0)continue;
       const other=zones.reduce((life,o)=>o!==z&&o.life>0&&Math.hypot(o.x-z.x,o.y-z.y)<o.radius?Math.max(life,o.life):life,0);
-      if(other>0){z.life=other;continue;}
-      const w=z.waterSource||{x:z.x,y:z.y,radius:z.radius,life:14,maxLife:14};
+      // Only the original water needs to be held beneath overlapping ice.
+      // Generated frost must not keep renewing neighboring trail lifetimes.
+      if(other>0){if(z.frozenFromWater){z.life=other;z.surfaceRecedeAt=0;}continue;}
+      const w=z.waterSource||{x:z.x,y:z.y,radius:z.surfaceBaseRadius??z.radius,life:14,maxLife:14};
       const wet=state.wetZones||(state.wetZones=[]);
-      if(!wet.some(o=>o.life>0&&Math.hypot(o.x-w.x,o.y-w.y)<12))
-        wet.push({...w,id:w.id||nextId(state,"wet"),life:Math.max(.1,w.life||14),electricSources:undefined,electricPower:0,electricStrength:0,electricTime:0,arcFlash:0,electrolysis:0,gasProduced:false});
+      const existing=wet.find(o=>o.life>0&&Math.hypot(o.x-w.x,o.y-w.y)<(z.frozenFromWater?12:24));
+      if(!existing){
+        const restored={...w,id:w.id||nextId(state,"wet"),life:Math.max(.1,w.life||14),electricSources:undefined,electricPower:0,electricStrength:0,electricTime:0,arcFlash:0,electrolysis:0,gasProduced:false};
+        resetSurfaceRecession(restored);wet.push(restored);
+        invalidateSliceWaterContext(state);
+      }else if(!z.frozenFromWater&&existing.life<14){
+        resetSurfaceRecession(existing);existing.life=14;existing.maxLife=Math.max(14,existing.maxLife||0);
+      }
     }
     state.iceZones=zones.filter(z=>z.life>0);
   }  function dropYetiIceZone(state, m, force = false) {
-    if (!state || !["battle", "prep"].includes(state.phase) || m.legId !== "dragon_leg" || m.legHp <= 0 || m.pitState) return;
+    if (!state || !["battle", "prep"].includes(state.phase)) return;
+    // Frost comes from physical foot contact, not the projected air route.
+    // Forget the last footprint when contact is lost so landing cannot draw
+    // a trail from the takeoff point across the intervening air path.
+    if (m.legId !== "dragon_leg" || m.legHp <= 0 || m.pitState || m.ceilingRailId || m.stoneRide ||
+        getMonsterFlightLift(m) > .01 || ["air","dive","glide","falling"].includes(m.flightState)) {
+      m.yetiIceLastX=null;m.yetiIceLastY=null;
+      return;
+    }
     if (!force && m.yetiIceLastX == null) {
       m.yetiIceLastX = m.x;
       m.yetiIceLastY = m.y;
@@ -5807,7 +5836,7 @@
       addLog(state, "🔥 火焰重新点燃了壁炉！");
     }
   }
-  function applyFireToIceAndWater(state, x, y, radius) {
+  function applyFireToIceAndWater(state, x, y, radius, {surfacesOnly=false}={}) {
     if (!state) return;
     state.iceZones = state.iceZones || [];
     state.wetZones = state.wetZones || [];
@@ -5815,8 +5844,8 @@
     let melted = false, boiled = false;
     const now = state.time || 0;
     pitElementContact(state,x,y,radius,"fire");
-    relightHearthIfDry(state, x, y, radius);
-    for (const f of state.map?.homeFurniture || []) {
+    if(!surfacesOnly)relightHearthIfDry(state, x, y, radius);
+    for (const f of surfacesOnly?[]:(state.map?.homeFurniture || [])) {
       if (!f.removed && f.hp > 0 && WOOD_FURNITURE_TYPES.has(f.type) && !f.burning && furnitureRectDist(f, x, y) <= radius + 28) {
         igniteFurniture(state, f, x, y);
       }
@@ -5871,6 +5900,39 @@
     }
     if (melted) state.iceZones = state.iceZones.filter(z => z.life > 0);
     if (boiled) state.wetZones = state.wetZones.filter(w => w.life > 0);
+    if(melted||boiled)invalidateSliceWaterContext(state);
+  }
+  // Heat follows exposed floor around obstacles, not actor collision boxes.
+  // Rebuild only when terrain or gates change, including cooled magma tiles.
+  const lavaHeatCache=new WeakMap();
+  const isHotMagma=t=>t&&!t.cooledFromLava&&(t.fixtureId==="lava"||(!t.wall&&t.zone==="ember"));
+  const magmaHeatSteps=[[1,0],[-1,0],[0,1],[0,-1]];
+  function lavaHeatDistances(state){
+    const map=state.map,gates=(state.gates||[]).filter(g=>g.closed&&g.hp>0);
+    const key=map.wallsVersion+":"+gates.map(g=>[g.x,g.y,g.w,g.h].join(",")).join(";");
+    const cached=lavaHeatCache.get(map);
+    if(cached?.key===key&&cached.tiles===map.tiles)return cached.dist;
+    const dist=new Map(),queue=[];
+    for(const row of map.tiles)for(const t of row)if(isHotMagma(t)){
+      const p=DMap.cellToWorld(t.c,t.r);
+      if(gates.some(g=>p.x>=g.x&&p.x<=g.x+g.w&&p.y>=g.y&&p.y<=g.y+g.h))continue;
+      dist.set(t.c+","+t.r,0);queue.push({c:t.c,r:t.r,d:0});
+    }
+    for(let i=0;i<queue.length;i++){
+      const {c,r,d}=queue[i];if(d>=4)continue;
+      for(const [dc,dr] of magmaHeatSteps){
+        const nc=c+dc,nr=r+dr,k=nc+","+nr;
+        if(dist.has(k)||!isWaterPassableCell(state,nc,nr))continue;
+        dist.set(k,d+1);queue.push({c:nc,r:nr,d:d+1});
+      }
+    }
+    lavaHeatCache.set(map,{key,tiles:map.tiles,dist});return dist;
+  }
+  function lavaWaterSteam(state,w){
+    const steam=state.steamClouds.find(c=>c.life>0&&Math.hypot(c.x-w.x,c.y-w.y)<36);
+    if(steam){steam.life=Math.max(steam.life,6.5);steam.maxLife=Math.max(steam.maxLife||0,6.5);}
+    else state.steamClouds.push({id:nextId(state,"steam"),x:w.x,y:w.y,radius:Math.max(62,w.radius*1.25),life:6.5,maxLife:6.5,scaldCd:0});
+    spawnParticles(state,w.x,w.y-8,"#eef7ff",8,70);
   }
   function stepIceWaterFireChemistry(state, dt) {
     if (!state) return;
@@ -5985,7 +6047,7 @@
     // Both solid lava fixtures and exposed cavern magma are the same
     // natural terrain. Resolve cooling BEFORE any thermal evaporation,
     // otherwise a faucet on walkable magma continually loses its seed.
-    const hotLava=t=>t&&!t.cooledFromLava&&(t.fixtureId==="lava"||(!t.wall&&t.zone==="ember"));
+    const hotLava=isHotMagma;
     state.steamClouds=state.steamClouds||[];
     for(const w of state.wetZones||[]){
       if(!(w.life>0))continue;
@@ -6008,12 +6070,33 @@
         addFloatText(state,p.x,p.y-44,"⚡ 熔岩化为地热建造点","#ffd98a",1.35);
         addLog(state,"🌋 积水冷却了熔岩，形成了新的地热建造点（可建造地热发电机）！");
         w.lavaCoolCd=.55;
-        // Preserve the existing persistent faucet puddles after closing.
-        // One-off rain/splash water is consumed by the cooling reaction.
+        // Cooling consumes the contacting water, even if a faucet owns it.
+        // Give flowing water a short visible boiling interval; its source
+        // can replenish the cooled tile normally afterwards.
         if(!w.faucetId)w.life=0;
+        else w.lavaEvapLeft=Math.min(w.lavaEvapLeft??1.2,1.2);
         break;
       }
     }
+    // Recompute AFTER all direct cooling reactions, independent of puddle order.
+    // Four floor steps of diminishing heat. A separate drying budget is not
+    // reset by a faucet refreshing the ordinary 300-second pool lifetime.
+    const heat=state.wetZones?.length?lavaHeatDistances(state):null;
+    for(const w of state.wetZones||[]){
+      if(!(w.life>0))continue;
+      const cc=DMap.worldToCell(w.x,w.y),d=heat?.get(cc.c+","+cc.r);
+      const seconds=[1.2,1.2,4,8,16][d];
+      if(w.lavaEvapLeft!=null)w.lavaEvapLeft-=dt;
+      if(seconds!=null){
+        w.lavaHeatDry=(w.lavaHeatDry||0)+dt/seconds;
+        w.lavaSteamCd=(w.lavaSteamCd||0)-dt;
+        if(w.lavaSteamCd<=0){lavaWaterSteam(state,w);w.lavaSteamCd=6;}
+      }else w.lavaSteamCd=0;
+      if((w.lavaEvapLeft??Infinity)<=1e-8||(w.lavaHeatDry||0)>=1-1e-8){
+        w.life=0;lavaWaterSteam(state,w);
+      }
+    }
+    if((state.wetZones||[]).some(w=>w.life<=0))invalidateSliceWaterContext(state);
     state.wetZones=(state.wetZones||[]).filter(w=>w.life>0);
     // Ice on active magma first melts. The resulting liquid cools the
     // tile on the next chemistry tick, rather than disappearing forever.
@@ -10714,10 +10797,10 @@
     environmentEvent(state,"earthSink",tr.x,tr.y,DMap.TILE*.5,.75);
     spawnParticles(state,tr.x,tr.y,"#b9a583",9,75);
   }
-  function fractureIceCell(state,tr,reason="spike"){
+  function fractureIceCell(state,tr,reason="spike",accept=null){
     let broke=false;
     for(const z of state.iceZones||[]){
-      if(z.life<=0||!onPitTile(z,tr))continue;
+      if(z.life<=0||!onPitTile(z,tr)||accept&&!accept(z))continue;
       if(z.frozenFromWater){
         const w=z.waterSource||{x:z.x,y:z.y,radius:z.radius,life:14,maxLife:14};
         if(!(state.wetZones||[]).some(o=>o.life>0&&onPitTile(o,tr)))
@@ -10728,11 +10811,23 @@
     if(broke){
       state.iceZones=state.iceZones.filter(z=>z.life>0);
       state.map.wallsVersion++;
-      tr.iceBroken=true;tr.iceStress=0;
-      environmentEvent(state,reason==="spike"?"iceSpikeShatter":"iceBridgeShatter",tr.x,tr.y,DMap.TILE*.5,.78);
+      if(reason!=="blastFloor"){tr.iceBroken=true;tr.iceStress=0;}
+      invalidateSliceWaterContext(state);
+      environmentEvent(state,reason==="spike"||reason==="blastFloor"?"iceSpikeShatter":"iceBridgeShatter",tr.x,tr.y,DMap.TILE*.5,.78);
       emitSfx(state,"frost");
     }
     return broke;
+  }
+  function fractureIceFromBlast(state,x,y,radius){
+    const exposed=z=>z.life>0&&Math.hypot(z.x-x,z.y-y)<=radius&&DMap.hasLineOfSight(x,y,z.x,z.y,state.gates,state.map);
+    const cells=new Map();
+    for(const z of state.iceZones||[])if(exposed(z)){
+      const c=DMap.worldToCell(z.x,z.y);cells.set(`${c.c},${c.r}`,DMap.cellToWorld(c.c,c.r));
+    }
+    for(const p of cells.values()){
+      const pit=pitAt(state,p.x,p.y);
+      fractureIceCell(state,pit?.pitStage==="open"?pit:p,pit?.pitStage==="open"?"blast":"blastFloor",exposed);
+    }
   }
   function shatterIceOnSpike(state,tr){return fractureIceCell(state,tr,"spike");}
   // Existing physical masses: light adventurer 1.9, armored 3.2,
@@ -11477,7 +11572,6 @@
   }
   function stepPrepTrapHazards(state,dt){
     state.prepHazardTime=(state.prepHazardTime||0)+dt;
-    const grounded=m=>m.bodyHp>0&&!m.awayOnRaid&&!m.pitState&&!m.ceilingRailId&&getMonsterFlightLift(m)<=6;
     for(const m of state.monsters)tickMonsterFloorSpikes(state,m,dt);
     const scout=prepScoutHazardTarget(state);
     if(scout){scout.hazardCd=Math.max(0,(scout.hazardCd||0)-dt);tickHeroFloorHazard(state,scout);}
@@ -11514,7 +11608,9 @@
         }
         if(tr.integrity===0||tr.powered===false||tr.cd>0)continue;
         const latched=tr.controlMode==="manual"&&tr.manualLatched===true;
-        if(!latched&&(tr.controlMode==="manual"||!(state.monsters.some(m=>grounded(m)&&onPitTile(m,tr))||scout&&scout.hp>0&&!scout.pitState&&onPitTile(scout,tr))))continue;
+        // Same trigger policy as battle: friendly golems do not arm a closed automatic lid.
+        // An enemy scout or a manual switch may still open it; open pits catch everyone.
+        if(!latched&&(tr.controlMode==="manual"||!(scout&&scout.hp>0&&!scout.pitState&&onPitTile(scout,tr))))continue;
         tr.manualActive=latched;tr.cd=getTrapDef(tr.type)?.cd||10;tr.triggerCount=(tr.triggerCount||0)+1;
         tr.pitStage="windup";tr.pitTimer=.45;tr.flash=.48;emitSfx(state,"gateShift");
       }else if(tr.type==="t_frost_bomb"){
@@ -11718,7 +11814,7 @@
     const out=[];
     for(const h of state.heroes||[])if(h.active&&!h.ko&&h.hp>0&&!h.pitState&&!h.conveyorLeap&&!h.maidenCage&&!h.railRide)out.push({a:h,kind:"hero"});
     for(const m of state.monsters||[])if(m.bodyHp>0&&!m.awayOnRaid&&!m.pitState&&getMonsterFlightLift(m)<=6&&!m.seat&& !m.machineDuty)out.push({a:m,kind:"monster"});
-    if(state.homeLevel&&state.bossHp>0&&!state.bossSeat&&!state.bossBath&&!state.bossRest&&state.homeSpinJob?.operatorId!=="boss")out.push({a:{id:"boss",x:state.bossX,y:state.bossY,radius:20,conveyorMomentum:state.bossConveyorMomentum,mechanismImpulse:state.bossMechanismImpulse},kind:"boss"});
+    if(state.homeLevel&&state.bossHp>0&&state.bossSeat?.status!=="sitting"&&!state.bossBath&&!state.bossRest&&state.homeSpinJob?.operatorId!=="boss")out.push({a:{id:"boss",x:state.bossX,y:state.bossY,radius:20,conveyorMomentum:state.bossConveyorMomentum,mechanismImpulse:state.bossMechanismImpulse},kind:"boss"});
     return out;
   }
   function livePiston(state,p){return p.integrity!==0&&DMap.getCell(state.map,p.c,p.r)?.wall&&p.powered!==false;}
@@ -15932,11 +16028,35 @@
   function checkRetreatStall(state,h){
     const exit=heroExit(h,state);
     if(Math.hypot(h.x-exit.x,h.y-exit.y)<=68)return false;
+    // Distance walked is not retreat progress: a hazard can push an actor
+    // back and forth across the same cells forever. Track best remaining
+    // route distance per exit, and allow new cells for genuine detours.
     const rp=h.retreatProgress||(h.retreatProgress={at:state.time,x:h.x,y:h.y,still:0});
+    const incapacitated=h.stunned>0||h.pitState||h.maidenCage||h.railRide||h._frozenNow;
+    const sample=()=>{
+      const path=DMap.findCellPath(h.x,h.y,exit.x,exit.y,state.gates,state.map,false,h.knownHazards);
+      const end=path.at(-1),complete=end&&Math.hypot(end.x-exit.x,end.y-exit.y)<DMap.TILE*.75;
+      let remaining=null;
+      if(complete){
+        let last=h;remaining=0;
+        for(const p of path.slice(1)){remaining+=Math.hypot(p.x-last.x,p.y-last.y);last=p;}
+        remaining+=Math.hypot(exit.x-last.x,exit.y-last.y);
+      }
+      const key=`${exit.x},${exit.y}`,cell=DMap.worldToCell(h.x,h.y),cellKey=`${cell.c},${cell.r}`;
+      const best=rp.bestByExit||(rp.bestByExit={}),visited=rp.visitedCells||(rp.visitedCells={});
+      const prev=best[key],direct=Math.hypot(h.x-exit.x,h.y-exit.y);
+      const improved=prev&&(remaining!==null?(prev.remaining===null||remaining<=prev.remaining-22):direct<=prev.direct-22);
+      const explored=!visited[cellKey];visited[cellKey]=true;
+      if(!prev||improved)best[key]={remaining,direct};
+      return !!improved||explored;
+    };
+    if(!rp.bestByExit){sample();rp.at=state.time;rp.still=0;}
     if(state.time-rp.at>=3){
-      const elapsed=state.time-rp.at,moved=Math.hypot(h.x-rp.x,h.y-rp.y);
-      rp.still=(h.stunned>0||h.pitState||h.maidenCage||h.railRide||h._frozenNow||moved>=22)?0:rp.still+elapsed;
+      const elapsed=state.time-rp.at,progress=sample();
+      rp.still=incapacitated?0:progress?0:(rp.still||0)+elapsed;
       rp.at=state.time;rp.x=h.x;rp.y=h.y;
+      // Give a different route/countermeasure a chance before using a scroll.
+      if(rp.still>=6&&rp.still<12){h.retreatDirectKey=null;h.homeRouteKey=null;h.homeBreachPlan=null;h.floorEscapePlan=null;h.breachRepath=0;}
     }
     const desperate=h.hp<=h.maxHp*.25&&Number.isFinite(h.lastDamageAt)&&state.time-h.lastDamageAt<=2;
     if((rp.still<12&&!desperate)||h.stunned>0||h.pitState||h.maidenCage||h.railRide||h._frozenNow)return false;
@@ -19346,6 +19466,9 @@
         DMap.isPointWalkable(m.x,m.y,m.radius,state.gates,state.map)&&Math.hypot(m.x-prepPrev.x,m.y-prepPrev.y)<=m.radius+1;
       if(prepPrev&&m.bodyHp>0&&!escapedOverlap&&!groundSweepClear(state,prepPrev.x,prepPrev.y,m.x,m.y,m.radius,getMonsterFlightLift(m)<=6)){
         m.x=prepPrev.x;m.y=prepPrev.y;m.vx=0;m.vy=0;
+        // A collision rollback must not also keep the waypoints consumed by
+        // the rejected movement. Replan from the actual position next tick.
+        if(m.order?.type==="move"){m.orderPath=[];m.orderRepath=0;}
       }
       dropYetiIceZone(state,m,false);
     }
@@ -19859,6 +19982,11 @@
   function agePreparationMonsterVisuals(state,dt){
     if(!(dt>0))return;
     for(const m of state.monsters||[]){
+      const reaction=m.stoneHitReaction;
+      if(reaction){
+        reaction.at-=dt;
+        if(!Number.isFinite(reaction.at)||state.time-reaction.at>=reaction.duration)m.stoneHitReaction=null;
+      }
       const visual=monsterVisuals.get(m);if(!visual)continue;
       for(const key of Object.keys(visual)){
         const event=visual[key];
@@ -19872,6 +20000,7 @@
   }
   function clearMonsterHitVisual(m){
     m.hitFlash=0;
+    m.stoneHitReaction=null;
     const visual=monsterVisuals.get(m);
     if(visual){delete visual.hit;if(!Object.keys(visual).length)monsterVisuals.delete(m);}
   }
@@ -20050,6 +20179,10 @@
 
   function finishIntermission(state) {
     if (state.phase !== "intermission") return { ok: false };
+    if (state.raid?.status === "running" && state.raid.groupGather) {
+      // Gathering rolls its rewards at departure; leaving only skips the film.
+      finishGroupGather(state);
+    }
     if (state.raid && state.raid.status === "running") {
       return { ok: false, reason: "请等待当前派遣怪物归来" };
     }
@@ -22005,8 +22138,9 @@
     const d=state.frontDoor;
     return !!(state.homeLevel&&state.frontDoorDemolished&&d?.demolished&&c>=d.c&&c<d.c+Math.ceil(d.w/DMap.TILE)&&r>=d.r&&r<d.r+Math.ceil(d.h/DMap.TILE));
   }
+  const DOORWAY_TRAPS=new Set(["t_trapdoor","t_spikes","t_shock","t_faucet"]);
   function compatibleFloorGate(state,id,x,y){
-    if(!["t_trapdoor","t_spikes","t_shock"].includes(id))return null;
+    if(!DOORWAY_TRAPS.has(id))return null;
     const c=DMap.worldToCell(x,y),p=DMap.cellToWorld(c.c,c.r),T=DMap.TILE;
     return (state.gates||[]).find(d=>p.x-T/2>=d.x&&p.x+T/2<=d.x+d.w&&p.y-T/2>=d.y&&p.y+T/2<=d.y+d.h)||null;
   }
@@ -22020,7 +22154,7 @@
     for(let r=Math.min(a.r,z.r);r<=Math.max(a.r,z.r);r++)for(let c=Math.min(a.c,z.c);c<=Math.max(a.c,z.c);c++){
       const p=DMap.cellToWorld(c,r),tile=DMap.getCell(state.map,c,r),room=DMap.getRoomAt(p.x,p.y,state.map);
       let reason="";
-      const gate=compatibleFloorGate(state,trapId,p.x,p.y),gates=gate?state.gates.filter(g=>g!==gate):state.gates,cleared=demolishedFrontDoorCell(state,c,r)||["t_spikes","t_shock","t_trapdoor"].includes(trapId)&&doorwayFloor(state,tile);
+      const gate=compatibleFloorGate(state,trapId,p.x,p.y),gates=gate?state.gates.filter(g=>g!==gate):state.gates,cleared=demolishedFrontDoorCell(state,c,r)||DOORWAY_TRAPS.has(trapId)&&doorwayFloor(state,tile);
       if(!tile||tile.wall||tile.fixed&&!gate&&!cleared||tile.furnitureId||!DMap.isPointWalkable(p.x,p.y,DMap.TILE/2-1,gates,state.map)||room&&["entrance","sanctum"].includes(room.kind)&&!gate&&!cleared)
         reason="需要完整空地";
       else if(tile.conveyor||trapId!=="t_trapdoor"&&(tile.geothermalSite||["spikes","ember"].includes(tile.zone)))reason="不能覆盖已有地面机关";
@@ -22075,7 +22209,7 @@
     if(trapId==="t_boulder"&&!DMap.isPointWalkable(x,y,28*.79+2,state.gates,state.map))return {ok:false,reason:"滚石炮需要足够宽的装填空间"};
     if (state.gold < constructionCost(state,trapId,tDef.cost)) return { ok: false, reason: `金币不足 ${tDef.cost} 枚` };
     const gate=compatibleFloorGate(state,trapId,x,y),gates=gate?state.gates.filter(g=>g!==gate):state.gates;
-    const point=DMap.worldToCell(x,y),cleared=demolishedFrontDoorCell(state,point.c,point.r)||["t_spikes","t_shock","t_trapdoor"].includes(trapId)&&doorwayFloor(state,DMap.getCell(state.map,point.c,point.r));
+    const point=DMap.worldToCell(x,y),cleared=demolishedFrontDoorCell(state,point.c,point.r)||DOORWAY_TRAPS.has(trapId)&&doorwayFloor(state,DMap.getCell(state.map,point.c,point.r));
     if (!DMap.isPointWalkable(x, y, 22, gates, state.map)) return { ok: false, reason: "不能放在墙体或封闭闸门上" };
     if(IS_PIT_TRAP(trapId)){
       const {c,r}=DMap.worldToCell(x,y),cell=DMap.getCell(state.map,c,r);
@@ -22564,8 +22698,9 @@
     if (!DMap.isPointWalkable(x, y, mechanical?m.radius:m.radius+2, state.gates, state.map)) return [];
     if(mechanical){
       if((state.boulders||[]).some(b=>b.toy&&b.life>0&&!b.pitState&&!b.airborne&&!b.docked&&Math.hypot(x-b.x,y-b.y)<m.radius+b.radius-.01))return [];
-      if(commandSweepClear(state,m,m.x,m.y,x,y,blocked))return [{x,y}];
     }
+    // A traversable straight segment is always preferable to a tile-centre zigzag.
+    if(state.flatMechanics&&commandSweepClear(state,m,m.x,m.y,x,y,blocked,.75))return [{x,y}];
     const cells = DMap.findCellPath(m.x, m.y, x, y, state.gates, state.map,false,null,blocked);
     if (!cells.length) return state.flatMechanics?groundCommandDetour(state,m,x,y):[];
     // Visit cell centres before turning, including the starting cell. This avoids
@@ -22575,13 +22710,19 @@
       const start = DMap.worldToCell(m.x, m.y), end = DMap.worldToCell(x, y);
       if (!mechanical&&start.c === end.c && start.r === end.r) return [{ x, y }];
     }
-    path.push({ x, y });
+    if(Math.hypot(path.at(-1).x-x,path.at(-1).y-y)>.001)path.push({ x, y });
     if(state.flatMechanics){
-      let from=m;
-      for(const q of path){
-        if(!commandSweepClear(state,m,from.x,from.y,q.x,q.y,blocked))return groundCommandDetour(state,m,x,y);
-        from=q;
+      // Plan only the farthest physically reachable waypoint at each turn.
+      // Never force a visit to every intermediate tile (including the start).
+      let from=m,i=0;const simplified=[];
+      while(i<path.length){
+        let j=path.length-1;
+        while(j>=i&&!commandSweepClear(state,m,from.x,from.y,path[j].x,path[j].y,blocked,.75))j--;
+        if(j<i)return groundCommandDetour(state,m,x,y);
+        const q=path[j];if(Math.hypot(from.x-q.x,from.y-q.y)>.001||j===path.length-1)simplified.push(q);
+        from=q;i=j+1;
       }
+      return simplified;
     }
     return path;
   }
@@ -22709,6 +22850,49 @@
   // leash—are the movement constraints.
   const BOSS_HORN_RANGE = DMap.TILE * 6;
   const BOSS_HORN_COOLDOWN = 18;
+  // A previous save or an extending piston may leave Aldren overlapping its
+  // collision rectangle. Resolve only a local physical overlap, never warp
+  // across a sealed corridor to a distant destination.
+  function bossMovementOrigin(state,commit=false){
+    DMap.bindPistons(state.map,state.toyPistons);
+    const a={x:state.bossX,y:state.bossY};
+    if(DMap.isPointWalkable(a.x,a.y,20,state.gates,state.map))return a;
+    DMap.resolveCircleWalls(a,20,state.gates,state.map);
+    if(Math.hypot(a.x-state.bossX,a.y-state.bossY)>DMap.TILE*.5||
+       !DMap.isPointWalkable(a.x,a.y,20,state.gates,state.map))return null;
+    if(commit){state.bossX=a.x;state.bossY=a.y;}
+    return a;
+  }
+  function bossMovementPath(state,start,x,y){
+    if(!start)return [];
+    const clear=(a,b)=>groundSweepClear(state,a.x,a.y,b.x,b.y,20);
+    const goal={x,y};
+    if(Math.hypot(x-start.x,y-start.y)<=DMap.TILE*1.5&&clear(start,goal))return [goal];
+    const build=(from,blocked)=>{
+      const path=DMap.findCellPath(from.x,from.y,x,y,state.gates,state.map,false,null,blocked).map(p=>({x:p.x,y:p.y}));
+      if(!path.length)return [];
+      if(path.length>1&&!clear(start,path[0])&&clear(start,path[1]))path.shift();
+      if(Math.hypot(path.at(-1).x-x,path.at(-1).y-y)>1)path.push(goal);
+      let prev=start;
+      for(const p of path){if(!clear(prev,p))return [];prev=p;}
+      return path;
+    };
+    const normal=build(start,null);
+    if(normal.length)return normal;
+    const blocked=new Set();
+    for(const p of state.toyPistons||[]){
+      if(!livePiston(state,p)||!(p.extension>0))continue;
+      const c=p.c+p.dirX,r=p.r+p.dirY,q=DMap.cellToWorld(c,r);
+      if(!DMap.isPointWalkable(q.x,q.y,20,state.gates,state.map))blocked.add(c+","+r);
+    }
+    const cell=DMap.worldToCell(start.x,start.y),candidates=[start];
+    for(const [dc,dr] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const p=DMap.cellToWorld(cell.c+dc,cell.r+dr);
+      if(clear(start,p))candidates.push(p);
+    }
+    const paths=candidates.map(p=>build(p,blocked)).filter(p=>p.length);
+    return paths.sort((a,b)=>a.length-b.length)[0]||[];
+  }
   function issueBossMove(state,x,y,options={}) {
     if(!options.probe&&state.toyPreview){state.toyPreview=false;resetToyPreview(state);}
     if(!state.homeLevel || !["prep","battle"].includes(state.phase))
@@ -22717,8 +22901,8 @@
     if(state.homeSpinJob?.operatorId==="boss")return {ok:false,reason:"Aldren 正在操作摇奖机，不能同时移动"};
     if(!Number.isFinite(x)||!Number.isFinite(y)||!DMap.isPointWalkable(x,y,20,state.gates,state.map))
       return {ok:false,reason:"目标不是能行走的地面"};
-    const path=DMap.findCellPath(state.bossX,state.bossY,x,y,state.gates,state.map)
-      .map(p=>({x:p.x,y:p.y}));
+    const origin=bossMovementOrigin(state,!options.probe);
+    const path=bossMovementPath(state,origin,x,y);
     if(!path.length) {
       if(Math.hypot(x-state.bossX,y-state.bossY)<=DMap.TILE*.75) {
         if(options.probe)return {ok:true};
@@ -22990,7 +23174,10 @@
       stepIceImpulse(state,a,dt,20);
       state.bossX=a.x;state.bossY=a.y;state.bossIceVx=a.iceVx;state.bossIceVy=a.iceVy;
     }
-    if(state.homeSpinJob?.operatorId==="boss" || state.homeBossReturn || !state.bossOrder?.path?.length)return;
+    if(state.bossSeat?.status==="walking"&&!state.bossOrder?.path?.length)state.bossSeat=null;
+    if(state.homeSpinJob?.operatorId==="boss" || state.homeBossReturn)return;
+    if(state.bossSeat?.status!=="sitting"&&!state.bossRest)bossMovementOrigin(state,true);
+    if(!state.bossOrder?.path?.length)return;
     const path=state.bossOrder.path;
     let budget=115*dt*(state.frameRecoveryJobs?.some(j=>j.carrierId==="boss"&&j.stage==="carry")? .55:state.bossCarriedPart?.uid? .72:1)*(isPointOnIce(state,state.bossX,state.bossY,20)?.58:1);
     while(path.length&&budget>0) {
@@ -23000,7 +23187,13 @@
       const nx=d?state.bossX+(target.x-state.bossX)*step/d:target.x;
       const ny=d?state.bossY+(target.y-state.bossY)*step/d:target.y;
       if(!DMap.isPointWalkable(nx,ny,20,state.gates,state.map)){
-        const automatic=state.bossOrder.autoCombat;state.bossOrder=null;
+        const order=state.bossOrder,automatic=order.autoCombat;
+        if(!automatic&&!order.obstacleReplanned){
+          const alternate=bossMovementPath(state,bossMovementOrigin(state,true),order.x,order.y);
+          if(alternate.length){state.bossOrder={...order,path:alternate,obstacleReplanned:true};return;}
+        }
+        state.bossOrder=null;
+        if(state.bossSeat?.status==="walking")state.bossSeat=null;
         if(!automatic){clearOwnerCombatSearch(state,true);addLog(state,"⚠ Aldren 的前进路线被阻挡，已停止移动。");}
         return;
       }
@@ -23354,7 +23547,7 @@
     if (type !== "hold") {
       m.order = { type:willCrawl?"crawl":type, x, y, targetId: target ? target.id : null, originX: m.x, originY: m.y, ...(type==="attack"?{resumeStance:postStance==="engage"?"engage":"guard",resumePostX:priorPost.x,resumePostY:priorPost.y}:{}) };
       m.orderPath = path;
-      m.orderStatus = willCrawl?"双臂慢爬 · 只要躯干存活就可持续":type === "move" ? "移动中 · 到达后驻守" : state.homeLevel?"追击指定目标":"优先攻击 · 最多追击 6 格";
+      m.orderStatus = willCrawl?"双臂慢爬 · 只要躯干存活就可持续":type === "move" ? "移动中" : state.homeLevel?"追击指定目标":"优先攻击 · 最多追击 6 格";
     }
     if(state.homeLevel&&state.phase==="prep"&&state.homeWorkshopLessonDone&&type==="move"&&
       (!state.homeTutorialAssembledId||m.id===state.homeTutorialAssembledId||!state.monsters.some(u=>u.id===state.homeTutorialAssembledId&&u.bodyHp>0))){
@@ -23383,7 +23576,14 @@
     // from the real position instead of walking back to that old tile centre.
     // Keep each corner unless the complete body can safely sweep past it.
     const blockedFloors=commandBlockedFloors(state,m);
-    while(m.orderPath.length>1&&commandSweepClear(state,m,m.x,m.y,m.orderPath[1].x,m.orderPath[1].y,blockedFloors,.75))m.orderPath.shift();
+    // Reuse the planned route unless a real displacement makes a later turn
+    // reachable. Do not stop the scan at a blocked intermediate waypoint.
+    if(m.orderPath.length>1){
+      for(let j=m.orderPath.length-1;j>0;j--){
+        const q=m.orderPath[j];
+        if(commandSweepClear(state,m,m.x,m.y,q.x,q.y,blockedFloors,.75)){m.orderPath.splice(0,j);break;}
+      }
+    }
     if(allowed&&m.orderPath.some(p=>!allowed(p))){m.orderPath=[];m.orderRepath=.25;return false;}
     if (!m.orderPath.length) {
       m.orderStatus = "道路受阻 · 等待通路或新命令";
@@ -24211,7 +24411,7 @@
           m.seat=arrivingSeat;m.seat.status="sitting";m.facing=m.seat.facing;m.orderStatus="🪑 已坐下";
         }
       }
-      else if (m.orderPath.length) m.orderStatus = m.seat?.status==="walking"?"🪑 前往座位":"移动中 · 到达后驻守";
+      else if (m.orderPath.length) m.orderStatus = m.seat?.status==="walking"?"🪑 前往座位":"移动中";
       return true;
     }
     if(o.type==="duel"){

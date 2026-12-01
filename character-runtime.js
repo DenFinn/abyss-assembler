@@ -11,6 +11,32 @@ function image(file){
  }
  const im=images.get(file);return im?.complete&&im.naturalWidth?im:null;
 }
+// Warm the exact upcoming identities, not all 96 adventurer variants.
+const warmTasks=new Map(),warmQueue=[];let warming=0;
+function waitImage(file){
+ image(file);const im=images.get(file);if(!im)return Promise.resolve(false);
+ const loaded=im.complete?Promise.resolve():new Promise(resolve=>{
+  const done=()=>{im.removeEventListener('load',done);im.removeEventListener('error',done);resolve();};
+  im.addEventListener('load',done);im.addEventListener('error',done);if(im.complete)done();
+ });
+ return loaded.then(async()=>{if(!im.naturalWidth)return false;try{await im.decode?.();}catch{}return Boolean(im.naturalWidth);});
+}
+function pumpWarm(){
+ while(warming<3&&warmQueue.length){
+  const {file,resolve}=warmQueue.shift();warming++;
+  waitImage(file).then(resolve,()=>resolve(false)).finally(()=>{warming--;pumpWarm();});
+ }
+}
+function warmFile(file){
+ if(!file)return Promise.resolve(false);
+ if(!warmTasks.has(file)){warmTasks.set(file,new Promise(resolve=>warmQueue.push({file,resolve})));pumpWarm();}
+ return warmTasks.get(file);
+}
+function warmHeroes(heroes){
+ const cast=[...new Set((heroes||[]).filter(h=>h&&!h.reclaimedGolem).map(actor).filter(Boolean))];
+ const motionFiles=cast.flatMap(a=>['idle','walk'].map(id=>a.sheets[a.clips[id]?.sheet]?.file).filter(Boolean));
+ return Promise.all([...new Set([...motionFiles,...cast.map(a=>a.reference.file)])].map(warmFile));
+}
 function variant(h){return h.appearanceVariant==='B'?'B':'A';}
 function actor(h){return actors.get(`${h.cls}_${h.gender||'female'}_${variant(h).toLowerCase()}_${h.tier||'iron'}`);}
 const basic={knight:'sword_strike',assassin:'dagger_basic',breaker:'hammer_basic',mage:'staff_melee',ranger:'bow_shot',cleric:'holy_bolt'};
@@ -96,14 +122,20 @@ function paint(g,a,c,time,x,y,z,mirror,options={}){
 // recoil/lean. Simulation effects, bindings and world movement stay outside.
 function drawHero(g,x,y,z,h,t,right){
  const a=actor(h);if(!a)return false;
- root.CharacterRuntime.preload(a);
  const s=select(h,t),c=a.clips[s.id];
+ const idle=a.clips.idle;
+ const motionImage=c&&image(frame(a,c,s.time,s).sheet.file);
+ const idleImage=idle&&image(frame(a,idle,0).sheet.file);
+ const refImage=image(a.reference.file);
+ // A failed or slow request must not turn a live hero into a detached shadow.
+ // The caller already has a procedural fallback for unknown identities.
+ if(!motionImage&&!idleImage&&!refImage&&typeof root.Image==='function')return false;
  g.save();
  const carrying=!h.ko&&Boolean(h.carryingLoot?.machine);
  const ox=carrying?(right?-5*z:5*z):0;
  if(s.bound){g.translate(x,y);g.translate(s.bound.recoil*z,0);g.rotate(s.bound.lean*(right?1:-1));x=0;y=0;}
  else if(ox){g.translate(x+ox,y);g.rotate(right?-.055:.055);x=0;y=0;}
- const readyIm=(c&&image(frame(a,c,s.time,s).sheet.file))||image(a.reference.file);
+ const readyIm=motionImage||idleImage||refImage;
  g.save();if(!h.noShadow&&readyIm){g.fillStyle='rgba(10,8,15,.38)';g.beginPath();
   if(h.ko&&!c)g.ellipse(x,y+3*z,34*z,10*z,0,0,Math.PI*2);
   else g.ellipse(x,y+2,24*z,8*z,0,0,Math.PI*2);
@@ -111,6 +143,7 @@ function drawHero(g,x,y,z,h,t,right){
  if(!h.janusWorldHalo&&h.janusDreadRate>0&&h.janusDreadRate<1){g.strokeStyle='#bcb2ff';g.lineWidth=2;g.beginPath();g.ellipse(x,y-19*z,23*z,35*z,0,0,Math.PI*2);g.stroke();}g.restore();
  if(c&&paint(g,a,c,s.time,x,y,z,right,s)){g.restore();return true;}
  if(!c)missing.add(a.id+':'+s.id);
+ if(idleImage&&(c&&!h.ko||!refImage)&&paint(g,a,idle,0,x,y,z,right)){g.restore();return true;}
  g.save();
  if(h.ko){
   g.translate(x,y-3*z);g.scale(1,.78);g.rotate(right?1.48:-1.48);
@@ -293,7 +326,7 @@ function drawOwnerBath(g,x,y,z,t){
  const k=.065*z;g.save();g.translate(x,y+Math.sin(t*1.7)*.65*z);
  g.drawImage(im,0,0,1536,1024,-768*k,-936*k,1536*k,1024*k);g.restore();return true;
 }
-root.CharacterRuntime={data,actor,variant,restraint,select,frame,paint,drawHero,ownerDirection,drawOwnerDirectional,drawOwner,drawOwnerScene,drawOwnerWestSeat,drawOwnerBath,drawIntroCarry,drawIntroDroppedChest,drawIntroLeader,drawIntroFeastSides,drawIntroOwnerChase,diningState,drawIntroEating,drawIntroServing,drawIntroServedMeal,images,failures,missing,preload(a){image(a.reference.file);for(const s of Object.values(a.sheets))image(s.file);},ready:async function(){await Promise.all([...images.values()].map(im=>im.complete?Promise.resolve():new Promise(r=>{im.addEventListener('load',r,{once:true});im.addEventListener('error',r,{once:true});})));}};
+root.CharacterRuntime={data,actor,variant,restraint,select,frame,paint,drawHero,ownerDirection,drawOwnerDirectional,drawOwner,drawOwnerScene,drawOwnerWestSeat,drawOwnerBath,drawIntroCarry,drawIntroDroppedChest,drawIntroLeader,drawIntroFeastSides,drawIntroOwnerChase,diningState,drawIntroEating,drawIntroServing,drawIntroServedMeal,images,failures,missing,warmHeroes,preload(a){image(a.reference.file);for(const s of Object.values(a.sheets))image(s.file);},ready:async function(){await Promise.all([...images.keys()].map(waitImage));}};
 for(const sheet of Object.values(root.AldrenDirectionalData?.directions||{}))image(sheet.file);
 image(bathFile);image(owner.reference.file);for(const s of Object.values(owner.sheets))image(s.file);
 })(typeof window!=='undefined'?window:globalThis);

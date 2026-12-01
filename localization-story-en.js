@@ -2,9 +2,8 @@
  'use strict';
  const pairs=`
 直到讨伐队杀进地下城——四处乱轰的流弹直接炸毁了岩浆温泉与起居厅，仆从被打散，冒险者抱着宝箱与搜刮来的宝物，匆忙逃向大门！|Then adventurers stormed in. Stray blasts wrecked the hot spring and hall, scattered the servants, and sent the raiders fleeing with Aldren's treasures.
-一只装着500金币的宝箱从冒险者怀里滑落，留在了门厅。他只顾抱着另一只逃走——右键打开留下的宝箱，领取金币，准备迎敌！|A chest with 500 gold slipped from an adventurer's arms in the entrance hall while he fled clutching the other one. Right-click the chest to claim the gold and prepare for the next attack!
 书柜后面藏着暗室——祖父那台怪脾气的投币造物机竟然完好无损。|Hidden behind the bookcase is a secret room. His grandfather's cranky old slot machine survived without a scratch.
-投币、拉下摇杆——第一只魔偶诞生！每摇出三个相同图案，就能获得一个魔偶部件。|Drop a coin, pull the lever, and out comes a golem! Match three symbols to win a part.
+Aldren 投下一枚硬币，拉下摇杆。第一只魔偶就此诞生！|Aldren dropped in a coin and pulled the lever. His first golem was born!
 （冒险者们停在大门外，没人拔武器。Aldren 探出头来看了一眼。）|(The adventurers wait outside the gate, weapons sheathed. Aldren peeks out.)
 “今天怎么不往里冲了？”|“Not charging in today?”
 冒险者团长|Expedition Leader

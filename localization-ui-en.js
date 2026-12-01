@@ -362,7 +362,7 @@ Aldren 专用：恢复20点生命|Aldren only: restore 20 HP
 地面电|Ground shock
 重型攻城魔偶|Heavy Siege Golem
 仅可建在地热岩面（⚡）。|Build on geothermal tiles (⚡).
-进水会短路，导致全场断电。|Water shorts the generator, cutting power to the estate.
+进水时该发电机停止供电，干燥后恢复。|Stops supplying power while flooded; resumes when dry.
 放电中|Discharging
 关闭电陷阱|Switch Off
 打开电陷阱|Switch On
