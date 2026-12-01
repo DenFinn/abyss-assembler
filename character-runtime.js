@@ -103,8 +103,16 @@ function frame(a,c,time,options={}){
  if(options.loop!=null)timing.loop=options.loop;
  const duration=timing.duration||c.duration;
  if(options.contact>0&&options.contact<duration)timing.contact=options.contact;
- const sample=clock.sample(c,time,timing),o=c.poseOverrides?.[sample.index],sheet=a.sheets[o?.sheet||c.sheet];
- return {sheet,f:sheet.frames[o?.frame??sample.frame],progress:sample.progress};
+ // The iron female assassin's original 12-frame gait changes view direction
+ // and returns to the idle stance mid-cycle. Use only the continuous profile
+ // sequence, with a complete normalized cycle in either requested direction.
+ const gait=a.id==='assassin_female_a_iron'&&c===a.clips.walk;
+ const clip=gait?{...c,frames:[3,4,5,6,7,8,9,10]}:c;
+ const sample=clock.sample(clip,time,timing),o=clip.poseOverrides?.[sample.index],sheet=a.sheets[o?.sheet||clip.sheet];
+ const index=o?.frame??sample.frame;
+ // Normalize the inconsistent source direction before world-facing mirroring.
+ const sourceMirror=a.id==='assassin_female_a_iron'&&(o?.sheet||c.sheet)==='core'&&((index>=3&&index<=10)||(index>=13&&index<=22));
+ return {sheet,f:sheet.frames[index],progress:sample.progress,sourceMirror};
 }
 function paint(g,a,c,time,x,y,z,mirror,options={}){
  const q=c?frame(a,c,time,options):{f:a.reference,sheet:{file:a.reference.file},progress:0};
@@ -113,6 +121,7 @@ function paint(g,a,c,time,x,y,z,mirror,options={}){
  g.save();g.translate(x,y);if(mirror)g.scale(-1,1);
  if(ret&&p>.38){g.save();g.strokeStyle='#76dcff';g.globalAlpha*=Math.min(1,(p-.38)/.2)*Math.min(1,(1-p)/.09);g.lineWidth=2*z;g.beginPath();g.ellipse(7*z,-z,42*z,9*z,0,0,Math.PI*2);g.stroke();g.beginPath();g.ellipse(7*z,-z,34*z,6*z,0,0,Math.PI*2);g.stroke();g.restore();}
  if(ret)g.globalAlpha*=Math.max(0,Math.min(1,(.94-p)/.24));
+ if(q.sourceMirror)g.scale(-1,1);
  if(f.sourceMask){g.beginPath();for(const polygon of f.sourceMask){polygon.forEach(([px,py],i)=>{const xx=(px-f.anchor[0])*k,yy=(py-f.anchor[1])*k;i?g.lineTo(xx,yy):g.moveTo(xx,yy);});g.closePath();}g.clip();}
  g.drawImage(im,...f.rect,-f.anchor[0]*k,-f.anchor[1]*k,f.rect[2]*k,f.rect[3]*k);g.restore();
  if(ret&&p>.73&&p<1){g.save();g.fillStyle='#a2ebff';g.globalAlpha*=Math.sin((p-.73)/.27*Math.PI);for(let i=0;i<12;i++){const angle=i*Math.PI*2/12,up=(p-.73)*160*z;g.beginPath();g.arc(x+7*z+Math.cos(angle)*28*z,y-up*(.5+i/15)-5*z,1.2*z,0,Math.PI*2);g.fill();}g.restore();}

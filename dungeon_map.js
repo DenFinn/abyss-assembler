@@ -341,35 +341,71 @@
   // South contour revision: match the hand-marked rock silhouette.
   // Existing player structures and used/occupied passage tiles are preserved.
   function reshapeSouthRockContour(map,canPlace=()=>true){
-    if(!map.home||!map.homeRooms?.some(r=>r.id==="south")||map.wingTerrainRevision?.southContour>=1)return;
+    if(!map.home||!map.homeRooms?.some(r=>r.id==="south")||map.wingTerrainRevision?.southContour>=2)return;
     map.wingTerrainRevision=map.wingTerrainRevision||{};
-    const red=[[1,24],[2,23],[3,23],[13,23],[14,24],[15,23],
-      ...[4,5,6,7,9,10,11,12,16,17,18,19,20,21,22,24].map(c=>[c,22])];
     let changed=false,pending=false;
-    for(const [c,r] of red){
-      const t=getCell(map,c,r);
-      if(!t?.wall||!t.bedrock||t.playerBuilt||t.fixtureId||t.furnitureId||t.generatorId||t.rockWing)continue;
-      Object.assign(t,{wall:false,fixed:false,bedrock:false,homeRoom:"south",homeName:"南部岩洞",homeTerrain:"cavern",homeColor:"#41434a"});
-      changed=true;
-    }
-    // Four rock-faced, breakable sections close the marked vertical slots.
-    // Reuse the existing stone-wall HP and breach system, not permanent bedrock.
-    for(const c of [8,23])for(const r of [20,21]){
-      const t=getCell(map,c,r);
-      if(!t||t.southContourInitialized)continue;
-      if(t.wall||t.playerBuilt||t.destroyedWall||t.fixtureId||t.furnitureId||t.road||t.conveyor||t.generatorId||t.homeRoom!=="door"||t.homeName!=="开凿通道"){t.southContourInitialized=true;continue;}
-      if(!canPlace(c,r)){pending=true;continue;}
-      Object.assign(t,{wall:true,fixed:false,bedrock:false,naturalBreachWall:true,playerBuilt:true,buildMaterial:"stone",wallHp:100,maxWallHp:100,restoreFixed:true,southContourInitialized:true});
-      map.hasPlayerConstruction=true;changed=true;
-    }
-    // No masonry strips along the southern border; the spawn alcoves stay open.
-    for(const r of [29,30])for(let c=0;c<map.cols;c++){
-      const t=getCell(map,c,r);
-      if(t?.wall&&!t.playerBuilt&&!t.fixtureId&&!t.furnitureId&&!t.bedrock){
-        t.bedrock=true;changed=true;
+    if(!(map.wingTerrainRevision.southContour>=1)){
+      const red=[[1,24],[2,23],[3,23],[13,23],[14,24],[15,23],
+        ...[4,5,6,7,9,10,11,12,16,17,18,19,20,21,22,24].map(c=>[c,22])];
+      for(const [c,r] of red){
+        const t=getCell(map,c,r);
+        if(!t?.wall||!t.bedrock||t.playerBuilt||t.fixtureId||t.furnitureId||t.generatorId||t.rockWing)continue;
+        Object.assign(t,{wall:false,fixed:false,bedrock:false,homeRoom:"south",homeName:"南部岩洞",homeTerrain:"cavern",homeColor:"#41434a"});
+        changed=true;
       }
+      // Four rock-faced, breakable sections close the marked vertical slots.
+      // Reuse the existing stone-wall HP and breach system, not permanent bedrock.
+      for(const c of [8,23])for(const r of [20,21]){
+        const t=getCell(map,c,r);
+        if(!t||t.southContourInitialized)continue;
+        if(t.wall||t.playerBuilt||t.destroyedWall||t.fixtureId||t.furnitureId||t.road||t.conveyor||t.generatorId||t.homeRoom!=="door"||t.homeName!=="开凿通道"){t.southContourInitialized=true;continue;}
+        if(!canPlace(c,r)){pending=true;continue;}
+        Object.assign(t,{wall:true,fixed:false,bedrock:false,naturalBreachWall:true,playerBuilt:true,buildMaterial:"stone",wallHp:100,maxWallHp:100,restoreFixed:true,southContourInitialized:true});
+        map.hasPlayerConstruction=true;changed=true;
+      }
+      // No masonry strips along the southern border; the spawn alcoves stay open.
+      for(const r of [29,30])for(let c=0;c<map.cols;c++){
+        const t=getCell(map,c,r);
+        if(t?.wall&&!t.playerBuilt&&!t.fixtureId&&!t.furnitureId&&!t.bedrock){
+          t.bedrock=true;changed=true;
+        }
+      }
+      if(!pending)map.wingTerrainRevision.southContour=1;
     }
-    if(!pending)map.wingTerrainRevision.southContour=1;
+    if(!(map.wingTerrainRevision.southContour>=2)){
+      // 1. Clean up discolored old-passage floor tiles at [8,22] and [23,22].
+      for(const c of [8,23]){
+        const t=getCell(map,c,22);
+        if(t&&!t.wall&&!t.playerBuilt&&!t.fixtureId&&!t.furnitureId&&!t.road&&!t.conveyor&&!t.generatorId&&t.homeRoom==="door"&&t.homeName==="开凿通道"){
+          Object.assign(t,{fixed:false,homeRoom:"south",homeName:"南部岩洞",homeTerrain:"cavern",homeColor:"#41434a"});
+          changed=true;
+        }
+      }
+      // 2. Make the full south house-facing perimeter breakable below lounge (4..12) and dining (16..24).
+      for(const c of [4,5,6,7,8,9,10,11,12,16,17,18,19,20,21,22,23,24]){
+        const t19=getCell(map,c,19);
+        if(t19?.wall&&!t19.playerBuilt&&!t19.fixtureId&&!t19.furnitureId&&!t19.generatorId&&!t19.rockWing){
+          Object.assign(t19,{wall:true,fixed:false,bedrock:false,playerBuilt:true,buildMaterial:"stone",wallHp:100,maxWallHp:100,restoreFixed:true,homePerimeterInitialized:true});
+          map.hasPlayerConstruction=true;changed=true;
+        }
+        for(const r of [20,21]){
+          const t=getCell(map,c,r);
+          if(t?.wall&&!t.playerBuilt&&!t.fixtureId&&!t.furnitureId&&!t.generatorId&&!t.rockWing){
+            Object.assign(t,{wall:true,fixed:false,bedrock:false,naturalBreachWall:true,playerBuilt:true,buildMaterial:"stone",wallHp:100,maxWallHp:100,restoreFixed:true,southContourInitialized:true});
+            map.hasPlayerConstruction=true;changed=true;
+          }
+        }
+      }
+      // 3. Make the east exterior house wall (c=37) breakable along open-cave room borders.
+      for(const r of [4,5,6,8,9,10,12,13,14,15,16,17,18,19]){
+        const t=getCell(map,37,r);
+        if(t?.wall&&!t.playerBuilt&&!t.fixtureId&&!t.furnitureId&&!t.generatorId&&!t.rockWing){
+          Object.assign(t,{wall:true,fixed:false,bedrock:false,playerBuilt:true,buildMaterial:"stone",wallHp:100,maxWallHp:100,restoreFixed:true,homePerimeterInitialized:true});
+          map.hasPlayerConstruction=true;changed=true;
+        }
+      }
+      if(!pending)map.wingTerrainRevision.southContour=2;
+    }
     if(changed)map.wallsVersion++;
   }
   function unlockMapWing(map, wingId) {
@@ -1000,8 +1036,12 @@
         const exposed=!covered&&(stance==="wet_arc"||stance==="spikes"||stance==="ember"||stance==="bath_lava"||
           typeof stance==="string"&&(stance.startsWith("trap:")||stance.startsWith("piston:")));
         const risk=hero.riskWeight||1;
-        const crowd=breakable?Math.min(6,(hero.breachCrowd?.[nk]||0)*2):0;
-        const cost=cur.cost+(t.road?.8:1)+hazardCost*risk+work*(exposed?1+2*risk:1)+crowd;
+        const crowd=breakable?Math.min(28,(hero.breachCrowd?.[nk]||0)*7):0;
+        const seed=hero.breachSeed||0;
+        const perimeterBias=breakable&&(t.naturalBreachWall||t.homePerimeterInitialized)&&seed
+          ?(((seed*1103515245+c*374761393+r*668265263)>>>16)%45)*0.1
+          :0;
+        const cost=cur.cost+(t.road?.8:1)+hazardCost*risk+work*(exposed?1+2*risk:1)+crowd+perimeterBias;
         if(cost<(dist.get(nk)??Infinity)){dist.set(nk,cost);prev.set(nk,ck);open.push({c,r,cost});}
       }
     }

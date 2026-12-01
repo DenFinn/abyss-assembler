@@ -96,16 +96,16 @@
 操作大门|Operate Gate
 冷却|Cooldown
 获得|Gained
-宅邸版才能使用工作台|Workbench requires estate mode
+宅邸版才能使用工作台|Workbench is only available in the Estate
 页|Page
 {{0}}库存上一页|Previous {{0}} Stock
 {{0}}库存下一页|Next {{0}} Stock
 {{0}}{{1}} / {{2}} 页|{{0}}{{1}} / {{2}}
 {{0}}；点击试装，或拖进工作台自动吸附（耐久 {{1}}/{{2}}）{{3}}|{{0}}: click or drag to try (Durability {{1}}/{{2}}){{3}}
-不是测试场状态|Not a Test Arena state
-测试场保存|Test Arena Save
+不是测试场状态|Not in Trap Sandbox mode
+测试场保存|Trap Sandbox Save
 测试存档保存失败：请检查浏览器存储权限或空间|Test save failed. Check browser storage permissions or free space.
-不是测试场存档|Not a Test Arena save
+不是测试场存档|Not a Trap Sandbox save
 测试存档读取失败|Could not load test save
 可建发电机|Generator Site
 所选技能不在当前职阶／路线的配装中|Selected skill unavailable for this class / build

@@ -27,7 +27,7 @@ Open http://localhost:8000 in a modern desktop browser. No build step, package i
 - `localization*.js`: Chinese and English text.
 - `audio.js`, `audio-mixer.js`: synthesized effects and recorded-audio playback code.
 
-This repository contains the readable HTML, JavaScript, CSS, and visual assets from the December 1, 2026 web release export. Development prototypes, internal documents, test saves, and private development history are excluded.
+This repository contains the readable HTML, JavaScript, CSS, and visual assets from the December 2, 2026 web release export. Development prototypes, internal documents, test saves, and private development history are excluded.
 
 ## Audio and asset distribution
 

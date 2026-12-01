@@ -90,7 +90,7 @@
 🛞轮盘蓄力 · 可侧闪|🛞 Charge Wind-up · Can Sidestep
 🕷蛛足绕侧翼|🕷 Flanking
 🎯三连发 · 剩余{{0}}|🎯 Burst · {{0}} Shots Left
-球顶踩滚|Rolling Boulder from Above
+球顶踩滚|Riding Boulder
 🛡盾阵展开|🛡 Guard Deploying
 🛡正面盾阵|🛡 Frontal Guard
 🪨展翼前摇|🪨 Wing Wind-up
@@ -424,8 +424,8 @@ Aldren 不直接追击勇者，请改用魔偶|Use golems to pursue adventurers
 分配或使用道具|Assign or Use Items
 🦇 获得【蝠翼组件】×1，已入拼装台|🦇 Bat Wings ×1 added to storage
 领取蝠翼|Claim Bat Wings
-⚙ 闸门 SHIFT：B组开 / A组关|⚙ SHIFT: Gates B Open / A Closed
-⚙ 闸门 SHIFT：A组开 / B组关|⚙ SHIFT: Gates A Open / B Closed
+⚙ 闸门 SHIFT：B组开 / A组关|⚙ Gates Switched: B Open / A Closed
+⚙ 闸门 SHIFT：A组开 / B组关|⚙ Gates Switched: A Open / B Closed
 ◧ 显示侧栏|◧ Show Sidebar
 残骸|Wreckage
 破损|Broken

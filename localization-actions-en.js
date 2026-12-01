@@ -28,7 +28,7 @@ Aldren 接受了这次失窃，继续守卫摇奖机和住所。|Aldren accepts 
 摇奖机落在现场，尚未被带出地下城。|The machine was dropped here. It has not left the dungeon.
 搬运摇奖机准备中|Preparing to Lift Slot Machine
 协助搬运摇奖机|Helping lift the slot machine
-等待同伴搬运|Waiting for carrying partner
+等待同伴搬运|Waiting for partner to lift
 两名冒险者发现摇奖机，尝试搬走。|Two adventurers found the slot machine and are attempting to lift it.
 两名冒险者已搬起摇奖机，正在撤离！|Two adventurers have lifted the slot machine and are escaping!
 冒险者已搬起摇奖机，正在撤离！|Adventurers are carrying the slot machine away!
@@ -51,7 +51,7 @@ Aldren 接受了这次失窃，继续守卫摇奖机和住所。|Aldren accepts 
 接近阻路机械闸门|Approaching Blocking Gate
 破拆阻路闸门|Breaking Gate
 无效零件槽|Invalid part slot
-需要一只在场、空闲的存活魔偶|Choose an idle, living golem on the field
+需要一只在场、空闲的存活魔偶|Choose an idle, intact golem on the field
 龙躯自带翅膀，无法装配外接翼|Dragon body has built-in wings; cannot add others
 核心躯干必须用另一件躯干替换，不能取空|Replace the body with another; it cannot be left empty
 库存没有这件可用的零件|No usable copy of this part in storage
@@ -71,7 +71,7 @@ Aldren 接受了这次失窃，继续守卫摇奖机和住所。|Aldren accepts 
 空的宝箱只能拆除|Empty chests can only be removed
 家具完好，无需修复|Furniture needs no repairs
 只能在关间休整或战前修复魔偶|Repair golems before battle or between stages
-请选中仍存活的魔偶|Select a living golem
+请选中仍存活的魔偶|Select an intact golem
 原生生物不属于魔偶，无法维修|Living creatures cannot be repaired
 请等这一批战斗结束后再收殓遗骸|Clear wreckage after this battle
 只能收殓已经死亡的魔偶或天然魔物|Only dead golems or creatures can be cleared
@@ -140,8 +140,8 @@ Aldren 挥击了这只魔偶|Aldren struck the golem
 🛡正面盾阵 · 暂停攻击|🛡 Frontal Guard · Attacks Paused
 🛡盾阵准备|🛡 Guard Preparing
 🪨石翼展开中 · 无法射击|🪨 Wings Deploying · Cannot Fire
-🛡石翼拦截 · 连弩收起|🛡 Stone Wing Guard · Bolts Stowed
-🪨收弩展翼 · 准备掩护|🪨 Stowing Bolts · Preparing Guard
+🛡石翼拦截 · 连弩收起|🛡 Stone Wing Guard · Crossbow Stowed
+🪨收弩展翼 · 准备掩护|🪨 Stowing Crossbow · Preparing Guard
 💧冰融成水|💧 Ice Melted
 ☁️水沸成雾|☁️ Water Turned to Steam
 🐴背后反踢!|🐴 Rear Kick!
@@ -276,7 +276,7 @@ Aldren 挥击了这只魔偶|Aldren struck the golem
 📣保护施法者!|📣 Protect the Caster!
 📣队长命令撤离!|📣 Leader Orders Retreat!
 📣等岩板成形|📣 Waiting for Stone Bridge
-📣带电积水·绕行!|📣 Live Water! Go Around!
+📣带电积水·绕行!|📣 Electrified Water! Go Around!
 队友警告：活塞|Ally Warning: Piston
 📣本队机关示警|📣 Squad Trap Warning
 📣队友示警|📣 Ally Warning

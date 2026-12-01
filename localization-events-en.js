@@ -47,7 +47,7 @@
 💥 炼金炸弹头{{0}}，周围敌我都可能被炸伤；爆炸核心已消耗。|💥 Bomb Head {{0}}. Blast can hit allies and enemies. Core consumed.
 👑先祖金冠发现目标，向附近{{0}}名能看到目标的守军发出集火号令。|👑 Ancestral Crown spotted a target and ordered {{0}} nearby defenders with line of sight to focus fire.
 🤖 {{0}}自行使用{{1}}，按玩家预设的{{2}}策略选择目标|🤖 {{0}} uses {{1}} automatically, following {{2}} target priority.
-手爬捡尸成功！【{{0}}】装上了【{{1}}】！|Recovery successful! {{0}} crawled to and fitted {{1}}!
+手爬捡尸成功！【{{0}}】装上了【{{1}}】！|Recovery successful! {{0}} crawled over and reattached {{1}}!
 无头怪捡起【{{0}}】安回头顶！|Headless golem recovered and fitted {{0}}!
 埋伏触发！【{{0}}】从死角暴起突袭 {{1}} ({{2}}暴击+晕)！|Ambush! {{0}} strikes {{1}} from cover ({{2}} critical damage + stun)!
 🛡 {{0}}完成护身术，掩护一名视野内的队友。|🛡 {{0}} cast Ward on a visible ally.
@@ -215,7 +215,7 @@ Aldren 原以为，魔偶只是用来守家的。后来，它们走进了田野�
 1–3颗 · {{0}}金/颗|1–3 gems · {{0}}g each
 敌军将追击 Aldren|Enemies will hunt Aldren
 远程命中伤害+10%。|Ranged hit damage +10%.
-主动双向重力射线，无需对视、不伤友军。敌人浮空5秒，击退×1.5，免疫滚石碾压，可撞墙或撞敌。射程20格（镜射28格），冷却8秒，解除后免疫5秒。|Active twin gravity beams need no eye contact and spare allies. Enemies float for 5s: ×1.5 knockback, immune to boulder crush, damaging collisions. Range 20 tiles (28 via mirrors); 8s cooldown, 5s immunity afterward.
+主动双向重力射线，无需对视、不伤友军。敌人浮空5秒，击退×1.5，免疫滚石碾压，可撞墙或撞敌。射程20格（镜射28格），冷却8秒，解除后免疫5秒。|Active twin gravity beams need no eye contact and spare allies. Enemies float for 5s (×1.5 knockback, immune to boulder crush, and take damage when slammed into walls or allies). Range 20 tiles (28 via mirrors); 8s cooldown, 5s immunity afterward.
 近战命中恢复躯干生命；装翼可掠袭。|Melee hits restore body HP. Wings enable swooping attacks.
 总生命低于60%时，近战伤害和攻速+10%。|Below 60% total HP, melee damage and attack speed +10%.
 正面4格尖啸：钝伤、击退、震开举盾，打断施法与救援。冷却5.5秒。|Frontal 4-tile screech: blunt damage, knockback, breaks guard stance and interrupts casting and rescue. 5.5s cooldown.
@@ -236,15 +236,15 @@ Aldren 原以为，魔偶只是用来守家的。后来，它们走进了田野�
 可重装冲锋践踏，自动反踢身后敌人；驻守时抗击退50%。|Heavy trample charge and automatic rear kicks. Holding position grants 50% knockback resistance.
 免疫腿部冻结；移动或近战留下3分钟冰面，增加敌人被击退、吹风时的滑行距离。|Legs cannot freeze. Movement and melee leave ice for 3 minutes, increasing enemy sliding from knockback and gusts.
 每6秒为所有攻击附电3秒；带电踩水会使连通水域导电，不分敌我。|Every 6s, all attacks gain lightning for 3s. Charged steps electrify connected water, affecting both sides.
-飞行时俯冲爪击；无需翅膀也可定向跃击并推开敌人。|Dive claws while flying. Directed Leap works without wings and pushes enemies away.
+飞行时俯冲爪击；无需翅膀也可定向跃击并推开敌人。|Diving claw attack while flying. Directed Leap works without wings and pushes enemies away.
 载重上限3.2（躯干＋腿）；越轻飞得越快。重躯无法起飞。|Load limit 3.2 (body + legs). Lighter builds fly faster. Heavy bodies cannot take off.
 载重上限4.7（躯干＋腿），重载飞行较慢；铁处女可俯冲抓捕。|Load limit 4.7 (body + legs). Heavy loads fly slower. Iron Maiden gains a capture dive.
 双向重力射线使敌人浮空5秒，可被活塞弹飞，免疫滚石碾压。射程20格（镜射28格），冷却8秒。|Twin gravity beams float enemies for 5s. Pistons can launch them; rolling boulders cannot crush them. Range 20 tiles (28 via mirrors); 8s cooldown.
-主动双向重力射线，无需对视、不伤友军。浮空5秒，击退×1.5，高速碰撞可造成伤害，免疫滚石碾压。直射20格／镜射28格，冷却8秒，解除后免疫5秒。|Active twin gravity beams need no eye contact and spare allies. Enemies float for 5s: ×1.5 knockback, damaging high-speed collisions, immune to boulder crush. Range 20 tiles (28 via mirrors); 8s cooldown, 5s immunity afterward.
+主动双向重力射线，无需对视、不伤友军。浮空5秒，击退×1.5，高速碰撞可造成伤害，免疫滚石碾压。直射20格／镜射28格，冷却8秒，解除后免疫5秒。|Active twin gravity beams need no eye contact and spare allies. Enemies float for 5s (×1.5 knockback, take damage from high-speed collisions, immune to boulder crush). Range 20 tiles (28 via mirrors); 8s cooldown, 5s immunity afterward.
 7格持续龙焰，周围目标承受60%吐息伤害。路径留火3秒，每秒3火伤，可伤友军（喷火者除外）。|Sustained dragonfire, 7-tile range, 60% breath damage to nearby targets. Leaves fire for 3s, dealing 3 fire damage per second to all except the caster.
 释放双向重力射线，使敌人失重浮空。可通过魔导镜反射。|Fires gravity beams in both directions, making enemies float. Can reflect off arcane mirrors.
 双向重力射线使敌人浮空5秒，更易被击飞，可镜面反射。冷却8秒。|Twin gravity beams float enemies for 5s, making them easier to launch. Can reflect off mirrors. 8s cooldown.
-碰敌、3秒到期或耐久归零爆炸。3格内中心50火伤，向外衰减，友伤减半。|Explodes on contact, after 3s, or at zero HP. 50 fire damage at center, falling over 3 tiles; half friendly damage.
+碰敌、3秒到期或耐久归零爆炸。3格内中心50火伤，向外衰减，友伤减半。|Explodes on contact, after 3s, or at 0 HP. Deals 50 fire damage at the center, falling off over 3 tiles; half damage to allies.
 尖啸击退前方敌人，震开举盾并打断施法与救援。|Screech knocks back enemies ahead, breaks guard stance and interrupts casting and rescue.
 尖啸造成钝伤和击退，震开举盾并打断施法与救援。冷却5.5秒。|Screech deals blunt damage and knockback, breaks guard stance and interrupts casting and rescue. 5.5s cooldown.
 与敌人对视可使其石化，石化期间受到的伤害减半。|Eye contact petrifies enemies, halving damage taken while petrified.
@@ -256,7 +256,7 @@ Aldren 原以为，魔偶只是用来守家的。后来，它们走进了田野�
 自带龙翼，近战命中后释放热浪，持续火伤并引燃黏胶。|Built-in dragon wings. Melee hits release heat that deals fire damage over time and ignites glue.
 轻中躯干可侧移并保持攻击朝向；重躯不可侧移。|Light or medium bodies can sidestep while keeping aim. Heavy bodies cannot.
 轻中躯干可侧移并保持攻击朝向。|Light or medium bodies can sidestep while keeping aim.
-飞行俯冲爪击；无需翅膀也能跃击并推开敌人。|Dive claws while flying; leap and push enemies even without wings.
+飞行俯冲爪击；无需翅膀也能跃击并推开敌人。|Diving claw attack while flying; leap and push enemies even without wings.
 双向射线使敌人失重，可镜面反射，无需对视。持续5秒，冷却8秒；落地后短暂免疫。|Twin beams make enemies weightless and can reflect off mirrors. No eye contact needed. Lasts 5s, 8s cooldown; brief immunity after landing.
 对视后石化敌人，伤害减半，可由队友解救。解除后短暂免疫。|Eye contact petrifies enemies, halving damage taken. Allies can rescue them; brief immunity after release.
 扇形声波击退敌人、震开举盾并打断施法与救援。|Cone-shaped screech knocks back enemies, breaks guard stance and interrupts casting and rescue.
@@ -280,8 +280,8 @@ Aldren 原以为，魔偶只是用来守家的。后来，它们走进了田野�
 轻中躯干免疫地刺，冻腿时失效；搭配史莱姆可弹跳扑击。|Light or medium bodies grant spike immunity unless the legs freeze. Slime bodies gain a leaping attack.
 耐电；轻中躯干可蓄力冲撞，墙壁和架盾可阻挡。|Resists electricity. Light or medium bodies can charge; walls and braced shields stop the charge.
 腿部免疫冻结，移动和近战留下冰面，使被击退的敌人滑得更远。|Legs cannot freeze. Movement and melee leave ice, making knocked-back enemies slide farther.
-周期性为攻击附电；带电踩水每秒4点基础电伤，5格内衰减，可电解积水，敌我不分。|Periodically imbues attacks with shock. While charged and grounded in water: 4 base shock damage/s, falling off within 5 tiles; enables electrolysis and can harm allies.
-周期性放电以及为攻击附电。腿部免疫电伤，但会向躯干传导电流，可能伤及自身。|Periodically discharges electricity and imbues attacks with shock. Legs are shock-immune but conduct electricity to the torso, potentially damaging the golem.
+周期性为攻击附电；带电踩水每秒4点基础电伤，5格内衰减，可电解积水，敌我不分。|Periodically imbues attacks with shock. Standing in water while charged deals 4 base shock damage/s (falling off over 5 tiles), triggers electrolysis, and can harm allies.
+周期性放电以及为攻击附电。腿部免疫电伤，但会向躯干传导电流，可能伤及自身。|Periodically discharges electricity and imbues attacks with shock. Legs are shock-immune but conduct electricity to the body, potentially damaging the golem.
 躯干与腿部攻速+15%。|Body and leg attack rate +15%.
 重拳攻击；金盾格挡55%正面非火焰投射物伤害，最多3次。|Heavy punches; gold shield blocks 55% of frontal non-fire projectile damage, up to 3 hits.
 持续喷吐龙焰，留火3秒，可伤友军。|Sustained dragonfire leaves flames for 3s and can harm allies.
@@ -296,16 +296,16 @@ Aldren 原以为，魔偶只是用来守家的。后来，它们走进了田野�
 超载时容易断腿。|Legs are prone to breaking when overloaded.
 适合轻型魔偶，超重无法起飞。|Suitable for light golems; overloaded builds cannot fly.
 适合重型魔偶，铁处女可俯冲抓捕。|Suitable for heavy golems; Iron Maiden gains a capture dive.
-周期性为攻击附电。腿部免疫电伤，但会向躯干传导电流，可能伤及自身。|Periodically imbues attacks with shock. Legs are shock-immune but conduct electricity to the torso, potentially damaging the golem.
+周期性为攻击附电。腿部免疫电伤，但会向躯干传导电流，可能伤及自身。|Periodically imbues attacks with shock. Legs are shock-immune but conduct electricity to the body, potentially damaging the golem.
 龙焰留火3秒，可伤友军；头部免疫火伤，其他部件仍可能受蒸汽或爆炸火伤。|Dragonfire burns for 3s and can harm allies. Head is fire-immune; other parts may take steam or blast fire damage.
-自带龙翼；近战命中释放热浪，持续火伤并引燃黏胶。躯干免疫火伤。|Built-in wings. Melee hits release heat, dealing fire damage over time and igniting glue. Torso is fire-immune.
+自带龙翼；近战命中释放热浪，持续火伤并引燃黏胶。躯干免疫火伤。|Built-in wings. Melee hits release heat, dealing fire damage over time and igniting glue. Body is fire-immune.
 飞行俯冲爪击；无翼也能跃击推敌。腿部免疫火伤。|Flying claw dive; can leap and push enemies without wings. Legs are fire-immune.
 持续喷吐龙焰，留下燃烧路径，可伤友军。头部免疫火伤。|Sustained dragonfire leaves a burning trail and can harm allies. Head is fire-immune.
-自带龙翼，近战命中后释放热浪，可引燃黏胶。躯干免疫火伤。|Built-in wings; melee hits release heat and ignite glue. Torso is fire-immune.
-飞行时俯冲爪击；无需翅膀也可定向跃击并推开敌人。腿部免疫火伤。|Dive claws while flying; directed leap works without wings and pushes enemies. Legs are fire-immune.
-周期性攻击附电；带电踩水：基础4电伤/秒，5格内衰减，敌我不分。腿免疫电伤，但90%电流传向躯干；密闭积水电解可产生爆炸气体。|Periodic shock attacks. Charged in water: 4 base shock damage/s, falloff over 5 tiles, friendly fire. Legs take no shock damage but conduct 90% to the torso. Electrolysis can create explosive gas in sealed rooms.
-重拳攻击；金盾减免55%正面非火焰投射物伤害，最多3次；躯干免疫电伤。|Heavy punches; gold shield blocks 55% of frontal non-fire projectile damage, up to 3 hits. Torso is immune to shock damage.
-重拳；金盾减免正面非火焰投射物55%伤害，最多3次。躯干免疫电伤，不免疫火焰、蒸汽或爆炸。|Heavy punches; gold shield reduces frontal non-fire projectile damage by 55%, up to 3 hits. The torso is immune to shock damage, but not fire, steam or blasts.
+自带龙翼，近战命中后释放热浪，可引燃黏胶。躯干免疫火伤。|Built-in wings; melee hits release heat and ignite glue. Body is fire-immune.
+飞行时俯冲爪击；无需翅膀也可定向跃击并推开敌人。腿部免疫火伤。|Diving claw attack while flying; directed leap works without wings and pushes enemies. Legs are fire-immune.
+周期性攻击附电；带电踩水：基础4电伤/秒，5格内衰减，敌我不分。腿免疫电伤，但90%电流传向躯干；密闭积水电解可产生爆炸气体。|Periodic shock attacks. Charged in water: 4 base shock damage/s, falloff over 5 tiles, friendly fire. Legs take no shock damage but conduct 90% to the body. Electrolysis can create explosive gas in sealed rooms.
+重拳攻击；金盾减免55%正面非火焰投射物伤害，最多3次；躯干免疫电伤。|Heavy punches; gold shield blocks 55% of frontal non-fire projectile damage, up to 3 hits. Body is immune to shock damage.
+重拳；金盾减免正面非火焰投射物55%伤害，最多3次。躯干免疫电伤，不免疫火焰、蒸汽或爆炸。|Heavy punches; gold shield reduces frontal non-fire projectile damage by 55%, up to 3 hits. The body is immune to shock damage, but not fire, steam or blasts.
 持续范围龙焰留火3秒，直接龙焰不伤喷火者；引燃电解气体或产生的蒸汽仍可伤及自身。|Sustained dragonfire leaves flames for 3s. The caster is immune to its own direct dragonfire, but not gas explosions or steam it creates.
 损毁原因：带电积水|Destroyed by: Electrified Water
 损毁原因：电陷阱|Destroyed by: Shock Trap
@@ -357,14 +357,14 @@ Aldren 原以为，魔偶只是用来守家的。后来，它们走进了田野�
 来袭：{{0}} · {{1}}人|Incoming: {{0}} · {{1}} enemies
 主力来袭：{{0}} · {{1}}人|Main Force: {{0}} · {{1}} enemies
 道路封闭 · 空手回城|Route Sealed · Returning Without Intel
-⚔ 探子已被打回城。|⚔ Scout Sent Back to Town.
+⚔ 探子已被打回城。|⚔ Scout Driven Off.
 敌军已根据探子情报调整部分防御装备。|Some adventurers adjusted their defensive gear using the scout report.
-⚔ 探子已被打回城。敌军分路进攻。|⚔ Scout Sent Back to Town. Enemies Will Split Their Attack.
-⚔ 探子被打回城！获得 +15 金币，敌军失去最新情报，将分散进攻各入口。|⚔ Scout Sent Back to Town! +15 Gold. Enemies Lose Fresh Intel and Split Their Attack.
+⚔ 探子已被打回城。敌军分路进攻。|⚔ Scout Driven Off. Enemies Will Split Their Attack.
+⚔ 探子被打回城！获得 +15 金币，敌军失去最新情报，将分散进攻各入口。|⚔ Scout Driven Off! +15g. Enemies Lose Fresh Intel and Split Their Attack.
 🔮 探子 {{0}}/{{1}} HP · 侦察 {{2}}%|🔮 Scout {{0}}/{{1}} HP · Scanning {{2}}%
 🔮 探子 {{0}}/{{1}}|🔮 Scout {{0}}/{{1}}
 点击「敌方目标」：查看下一波从哪里来、准备攻击什么。|Click Enemy Targets to see where the next wave enters and what it plans to attack.
-🔮 第 {{0}} 关：魔法探子出现在【{{1}}】！附近守军可将她打回城，也可放走她后调整布防诱敌。|🔮 Stage {{0}}: An arcane scout appeared at [{{1}}]! Nearby defenders can send her back to town, or let her leave and rearrange defenses to lure the enemy.
+🔮 第 {{0}} 关：魔法探子出现在【{{1}}】！附近守军可将她打回城，也可放走她后调整布防诱敌。|🔮 Stage {{0}}: An arcane scout appeared at {{1}}! Nearby defenders can drive her off, or let her leave and rearrange defenses to lure the enemy.
 来袭：正门|Incoming: Main Gate
 来袭：南侧洞口|Incoming: South Cave
 来袭：东侧洞口|Incoming: East Cave
@@ -374,7 +374,7 @@ Aldren 原以为，魔偶只是用来守家的。后来，它们走进了田野�
 冻结1.5格内单位与积水；可被高阶近战击回。冷却9秒。|Freezes units and water within 1.5 tiles; elite melee fighters may bat it back. 9s cooldown.
 感应3格，定向滚动最多2格，冷冻半径1.5格。|3-tile detection, up to 2-tile straight roll, 1.5-tile freeze radius.
 已拾取零件|Part recovered
-损毁躯干 · 不可装配|Broken torso · Unusable
+损毁躯干 · 不可装配|Broken body · Unusable
 发射炸弹|Launch Bomb
 切换自动|Switch to Auto
 切换手动|Switch to Manual
@@ -403,6 +403,6 @@ GameI18n.add({
   "轻中型躯干：全身免疫地刺；重型躯干失效。": "Light/medium body: whole golem immune to floor spikes. Disabled by heavy bodies.",
   "自动反踢身后敌人；重装冲锋践踏；驻守抗击退50%。": "Rear kick; heavy trample charge. Holding: +50% knockback resistance.",
   "腿部免冻；移动和近战留冰，增加敌人滑行与击退距离。": "Legs immune to freezing. Moving and melee leave ice, increasing enemy slide and knockback.",
-  "周期性攻击附电；带电踩水：基础4电伤/秒，5格内衰减，可电解，敌我不分。": "Periodic shock attacks. Charged on water: 4 base shock damage/s, falloff over 5 tiles; electrolysis; friendly fire.",
+  "周期性攻击附电；带电踩水：基础4电伤/秒，5格内衰减，可电解，敌我不分。": "Periodic shock attacks. Charged in water: 4 base shock damage/s, falloff over 5 tiles; electrolysis; friendly fire.",
   "飞行俯冲爪击；无翼也能跃击推敌。": "Flying claw dive; can leap and push enemies without wings."
 });

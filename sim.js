@@ -229,9 +229,9 @@
   }
 
   const RAID_TARGETS = [
-    {id:"caravan",name:"劫掠商队",baseGold:1500,infamy:1,lootChance:.45,guardBase:5,guardStep:2,guardMax:11,gateHp:0,enemyHp:18,enemyAtk:3},
-    {id:"outpost",name:"劫掠商会货栈",baseGold:2500,infamy:2,lootChance:.85,guardBase:10,guardStep:3,guardMax:20,gateHp:140,enemyHp:34,enemyAtk:6},
-    {id:"treasury",name:"洗劫城镇金库",baseGold:3800,infamy:3,lootChance:1,guardBase:16,guardStep:1,guardMax:28,gateHp:300,innerGateHp:160,enemyHp:56,enemyAtk:9}
+    {id:"caravan",name:"劫掠商队",baseGold:1500,infamy:1,lootChance:.45,guardBase:5,guardStep:2,guardMax:16,gateHp:0,enemyHp:18,enemyAtk:3},
+    {id:"outpost",name:"劫掠商会货栈",baseGold:2500,infamy:2,lootChance:.85,guardBase:10,guardStep:3,guardMax:30,gateHp:140,enemyHp:34,enemyAtk:6},
+    {id:"treasury",name:"洗劫城镇金库",baseGold:3800,infamy:3,lootChance:1,guardBase:16,guardStep:1,guardMax:44,gateHp:300,innerGateHp:160,enemyHp:56,enemyAtk:9}
   ];
 
   const TOWN_JOBS = [
@@ -1806,11 +1806,16 @@
     }
   }
 
+  // One source of unmodified class/rank attributes for dungeon and expedition.
+  function heroBaseStats(cls,tier){
+    const hc=HERO_CLASSES[cls],ht=HERO_TIERS[tier];
+    const hp=Math.round(hc.hp*ht.mult);
+    return {hp,maxHp:hp,atk:Math.round(hc.atk*ht.mult),spd:hc.spd,range:hc.range,cd:hc.cd};
+  }
   function createHero(spec, uid, guildIntel, learnedSpells=[]) {
     const hc = HERO_CLASSES[spec.cls];
     const ht = HERO_TIERS[spec.tier];
-    const maxHp = Math.round(hc.hp * ht.mult);
-    const atk = Math.round(hc.atk * ht.mult);
+    const {maxHp,atk}=heroBaseStats(spec.cls,spec.tier);
     const ampSlots=spec.ampSlots||createHeroAmpSlots(spec,uid);
     const equippedAmpMods=getAmpBonuses({ampSlots});
     const heroRole=heroAmpRole(spec);
@@ -2489,7 +2494,7 @@
           if(state.controlQueue)state.controlQueue=state.controlQueue.filter(n=>state.controlGroups?.[n]);
           refreshTrapPowerStatus(state);
         }
-        for(const k of ["wallHp","maxWallHp","playerBuilt","buildMaterial","frostUntil","heatUntil","sooted"])delete cell[k];
+        for(const k of ["wallHp","maxWallHp","playerBuilt","buildMaterial","frostUntil","heatUntil","sooted","homePerimeterInitialized","naturalBreachWall"])delete cell[k];
         if(cell.restoreFixed){cell.fixed=true;delete cell.restoreFixed;}
         state.map.wallsVersion++;
         spawnParticles(state,c*DMap.TILE+48,r*DMap.TILE+48,wood?"#ae8059":"#b2b4b7",11,100);
@@ -2677,15 +2682,23 @@
     // second route may be worth taking, but do not split a party if it is sealed.
     const breachCrowd={};
     for(const a of state.heroes||[]){
-      if(a===h||a.id===h.id||!a.active||a.ko||a.escaped||a.retreating||a.hp<=0||Math.hypot(a.x-h.x,a.y-h.y)>3*DMap.TILE||
+      if(a===h||a.id===h.id||!a.active||a.ko||a.escaped||a.retreating||a.hp<=0||Math.hypot(a.x-h.x,a.y-h.y)>6*DMap.TILE||
          !DMap.hasLineOfSight(h.x,h.y,a.x,a.y,state.gates,state.map))continue;
-      const p=a.homeRoute?.[1],t=p&&DMap.getCell(state.map,p.c,p.r);
-      if(t?.wall&&Math.hypot(a.x-p.x,a.y-p.y)<=DMap.TILE+14){
-        const k=p.c+","+p.r;breachCrowd[k]=(breachCrowd[k]||0)+1;
+      const route=a.homeRoute||[];
+      for(let i=1;i<route.length;i++){
+        const p=route[i],t=p&&DMap.getCell(state.map,p.c,p.r);
+        if(t?.wall&&!t.fixed&&!t.bedrock&&!t.rockWing&&t.playerBuilt){
+          const k=p.c+","+p.r;breachCrowd[k]=(breachCrowd[k]||0)+1;
+          break;
+        }
       }
     }
+    const seedSrc=`${h.squadId||h.id}:${homeCampaignLevel(state)}:${h.entrySide||"front"}`;
+    let breachSeed=0;
+    for(let i=0;i<seedSrc.length;i++)breachSeed=(breachSeed*31+seedSrc.charCodeAt(i))|0;
+    breachSeed=Math.abs(breachSeed)||1;
     const riskWeight=h.hp<h.maxHp*.4?1.6:1;
-    const routingHero={...h,breachCrowd,riskWeight};
+    const routingHero={...h,breachCrowd,breachSeed,riskWeight};
     const ordinary={...routingHero,noBreach:false,breachStoneAtk:ordinaryStoneDamage(h),breachStoneCd:ordinaryStoneCooldown(h),
       breachWoodAtk:Math.max(1,Math.round(h.atk*.45)),breachWoodCd:HERO_CLASSES[h.cls].cd};
     let breached=h.retreating&&normal.length?normal:(state.map.hasPlayerConstruction||state.map.hasBreakableFurniture)
@@ -3616,7 +3629,10 @@
     const clocks={front:1,south:2.5,east:3.2};
     const weakest=routingPlan?.weakestEntry&&entrances.includes(routingPlan.weakestEntry)?routingPlan.weakestEntry:null;
     const strongest=routingPlan?.strongestEntry&&entrances.includes(routingPlan.strongestEntry)?routingPlan.strongestEntry:null;
-    const secondary=weakest?entrances.find(e=>e!==weakest&&e!==strongest)||entrances.find(e=>e!==weakest)||weakest:null;
+    const others=weakest?entrances.filter(e=>e!==weakest&&e!==strongest):[];
+    const fallbackOthers=weakest?entrances.filter(e=>e!==weakest):[];
+    const secondaryPool=others.length?others:fallbackOthers;
+    const secondary=weakest?(secondaryPool.length?secondaryPool[level%secondaryPool.length]:weakest):null;
     const result=[];
     for(const [party,id] of ids.entries()){
       let side;
@@ -3628,19 +3644,21 @@
       const members=spawns.filter(s=>s.squadId===id);
       const first=Math.min(...members.map(s=>s.delay||1));
       const last=Math.max(...members.map(s=>s.delay||1));
-      let index=0;
+      const sideIndexes={};
       for(const s of members){
-        const delay=clocks[side]+(s.delay||1)-first;
-        if(side==="front"){
+        const memberSide=weakest&&s.reclaimedGolem?weakest:side;
+        const index=sideIndexes[memberSide]||0;
+        sideIndexes[memberSide]=index+1;
+        const delay=clocks[memberSide]+(s.delay||1)-first;
+        if(memberSide==="front"){
           result.push({...s,delay,x:132+(index%3)*24,y:128+Math.floor(index/3)*24,entrySide:"front",entryX:undefined,entryY:undefined});
-        }else if(side==="south"){
+        }else if(memberSide==="south"){
           const p=DMap.cellToWorld(southMouth+(index%3)-1,29);
           result.push({...s,delay,x:p.x,y:p.y,entrySide:"south",entryX:p.x,entryY:p.y});
         }else{
           const p=DMap.cellToWorld(47,11+(index%3));
           result.push({...s,delay,x:p.x,y:p.y,entrySide:"east",entryX:p.x,entryY:p.y});
         }
-        index++;
       }
       clocks[side]+=last-first+homeGuildGap(state.wave,state.stageEncounter,state.infamy||0);
     }
@@ -17285,14 +17303,19 @@
   // no dungeon map mutation, no rendering, one immutable outcome per sortie.
   function raidGuardCount(state,id){
     const d=getRaidTarget(id);
-    return d?Math.min(d.guardMax,d.guardBase+(state.raidWins?.[id]||0)*d.guardStep+(id==="treasury"?Math.min(2,state.raidWins?.outpost||0):0)):0;
+    if(!d)return 0;
+    const cleared=Math.max(1,Math.min(6,homeCampaignLevel(state)-1||1));
+    const extra=id==="caravan"?Math.floor((cleared-1)/2):id==="outpost"?(cleared-1)*2:(cleared-1)*3;
+    return Math.min(d.guardMax,d.guardBase+extra+(state.raidWins?.[id]||0)*d.guardStep+(id==="treasury"?Math.min(2,state.raidWins?.outpost||0):0));
   }
+  const RAID_AIR_MAX_SPEED=128;
   function raidProfile(m){
     const air=hasAirworthyWings(m,null,true);
     const meta=computeMonsterMeta(m.headHp>0?m.headId:null,m.bodyId,m.legHp>0?m.legId:null,m,null,air);
     const breath=m.headHp>0?dragonBreathProfile(m):null;
     const mods=getAmpBonuses(m);
-    return {meta,breath,air,spd:Math.max(8,meta.spd*cargoSpeedFactor(m)*(air?getFlightSpeedFactor(m)*1.35:1)),
+    const baseSpd=Math.max(8,meta.spd*(air?getFlightSpeedFactor(m)*1.35:1));
+    return {meta,breath,air,spd:Math.max(8,(air?Math.min(RAID_AIR_MAX_SPEED,baseSpd):baseSpd)*cargoSpeedFactor(m)),
       ranged:meta.effectiveRange>=110||!!breath,mods};
   }
   function raidUnitValue(m){
@@ -17300,10 +17323,6 @@
     return (m.headHp>0?val(m.headId):0)+(m.bodyHp>0?val(m.bodyId):0)+(m.legHp>0?val(m.legId):0)+(m.wingHp>0&&m.wingId?300:0)+
       (m.ampSlots||[]).reduce((sum,it)=>{const d=AMP_DEFS.find(a=>a.id===(it.id||it));return sum+(d?.price||d?.cost||200);},0);
   }
-  // Expedition garrisons retain their separately tested combat balance.
-  const RAID_GUARD_BASE=Object.freeze({knight:[26,5],assassin:[15,6],mage:[14,6],cleric:[18,3],breaker:[30,7],ranger:[14,5]});
-  const RAID_GUARD_RANK=Object.freeze({iron:1,bronze:1.35,silver:1.75,platinum:2.3});
-  function raidGuardClass(cls){const [hp,atk]=RAID_GUARD_BASE[cls];return {...HERO_CLASSES[cls],hp,atk};}
   // A full city treasury still occupies one compact coin-pouch cargo point.
   const RAID_GOLD_PER_CARGO=3800;
   const RAID_TACTICS=Object.freeze({
@@ -17328,8 +17347,7 @@
       const zone=d.id==="treasury"?(i<16?(i<4?0:i<8?1:2):[2,1,2,0][(i-16)%4]):fort?(i<Math.ceil(count*.25)?0:i<Math.ceil(count*.5)?1:2):0;
       const cls=d.id==="treasury"&&i>=16?["knight","breaker","knight","ranger","cleric","mage"][(i-16)%6]:(zone===0&&fort?["ranger","mage","knight"]:["knight","breaker","ranger","mage","cleric"])[i%(zone===0&&fort?3:5)];
       const tier=d.id==="caravan"?(i%3===0?"bronze":"iron"):d.id==="outpost"?(i%3===0?"silver":"bronze"):(i%5===0?"platinum":"silver");
-      const c=raidGuardClass(cls),mult=RAID_GUARD_RANK[tier];
-      return {id:"guard-"+i,cls,tier,gender:i%2?"female":"male",appearanceVariant:i%2?"B":"A",zone,hp:Math.round(c.hp*mult),maxHp:Math.round(c.hp*mult),atk:Math.round(c.atk*mult),cd:c.cd,next:.8+i%3*.17,control:0};
+      return {id:"guard-"+i,cls,tier,gender:i%2?"female":"male",appearanceVariant:i%2?"B":"A",zone,...heroBaseStats(cls,tier),next:.8+i%3*.17,control:0};
     });
     for(const zone of [0,1,2]){
       const g=guards.filter(g=>g.zone===zone);
@@ -17342,7 +17360,7 @@
       const breaker=guards.find(g=>g.zone===1&&g.cls==="breaker")||guards.find(g=>g.zone===1);
       for(const [g,cls,special] of [[front,"ranger","hunter"],[rear,"ranger","hunter"],[breaker,"breaker","sapper"]]){
         if(!g)continue;
-        const c=raidGuardClass(cls);Object.assign(g,{cls,tier:"silver",special,hp:Math.round(c.hp*2),maxHp:Math.round(c.hp*2),atk:Math.round(c.atk*1.75),cd:c.cd});
+        Object.assign(g,{cls,tier:"silver",special,...heroBaseStats(cls,"silver")});
       }
     }
     // Two independently operated batteries, staffed from the existing garrison.
@@ -17355,15 +17373,15 @@
     const altars=d.id==="caravan"
       ?[{id:"altar-0",altar:true,altarKind:"heal",zone:0,fx:72,fy:-18,hp:45,maxHp:45,auraRadius:170,cd:4.0,healAmount:3,next:3.5,atk:0,control:0,cls:"altar",tier:"iron"}]
       :d.id==="outpost"
-      ?[{id:"altar-0",altar:true,altarKind:"defense",zone:1,fx:52,fy:-18,hp:65,maxHp:65,auraRadius:180,cd:99,next:99,atk:0,control:0,cls:"altar",tier:"bronze"}]
+      ?[{id:"altar-0",altar:true,altarKind:"defense",zone:1,fx:52,fy:-18,hp:65,maxHp:65,auraRadius:900,cd:99,next:99,atk:0,control:0,cls:"altar",tier:"bronze"}]
       :d.id==="treasury"
       ?[
-        {id:"altar-0",altar:true,altarKind:"attack",zone:1,fx:48,fy:-18,hp:80,maxHp:80,auraRadius:180,cd:99,next:99,atk:0,control:0,cls:"altar",tier:"silver"},
+        {id:"altar-0",altar:true,altarKind:"defense",zone:1,fx:48,fy:-18,hp:80,maxHp:80,auraRadius:900,cd:99,next:99,atk:0,control:0,cls:"altar",tier:"silver"},
         {id:"altar-1",altar:true,altarKind:"heal",zone:2,fx:58,fy:-18,hp:80,maxHp:80,auraRadius:180,cd:3.5,healAmount:5,next:3.5,atk:0,control:0,cls:"altar",tier:"silver"}
       ]
       :[];
     guards.push(...altars);
-    const end=fort?960:440,wall=400,middle=670,frames=[],events=[],drops=[];
+    const end=fort?960:440,wall=400,middle=670,frames=[],events=[],drops=[],icePatches=[],raidFires=[];
     let gate=d.gateHp,innerGate=d.innerGateHp||0,secured=0,vaultGold=d.baseGold,withdraw=false,t=0,damageEvents=0,dropId=0;
     const innerWall=800;
     const innerCross=(a,b)=>innerGate>0&&(a<innerWall)!==(b<innerWall);
@@ -17372,8 +17390,15 @@
     const hpPart=(m,k)=>m[k+"Hp"]||0;
     const zoneX=z=>!fort?end:z===0?wall:z===1?middle:end;
     const gx=g=>zoneX(g.zone)+g.fx;
+    const onRaidIce=x=>icePatches.some(z=>t<z.until&&Math.abs(x-z.x)<=z.radius);
+    const addRaidFire=(x,radius,dps,owner,kind)=>{
+      const z=raidFires.find(f=>f.owner===owner&&f.kind===kind&&Math.abs(f.x-x)<24&&f.until>t);
+      if(z){z.until=t+3;z.x=x;return;}
+      raidFires.push({x,radius,dps,owner,kind,until:t+3});
+      log("firePatch",{actor:owner,x,radius,kind,until:t+3});
+    };
     const guardRanged=g=>["ranger","mage","cleric"].includes(g.cls);
-    const guardRange=g=>g.ballista?1000:g.special==="hunter"?850:HERO_CLASSES[g.cls].range;
+    const guardRange=g=>g.ballista?1000:g.special==="hunter"?850:g.range;
     // Shared line of sight: a closed gate blocks fire from the ground
     // or courtyard across the wall; elevated exterior guards can fire out.
     const visibleAt=(g,x)=>!fort||gate<=0||g.zone===0||x>=wall;
@@ -17386,7 +17411,7 @@
     const fireRange=p=>Math.max(p.meta.effectiveRange,p.breath?.range||0,55);
     const targetPriority=g=>g.ballista?0:g.altar?1:g.cls==="ranger"||g.cls==="mage"?1:g.cls==="cleric"?2:3;
     for(const g of guards){g.x=gx(g);g.y=g.fy||0;g.elevated=!g.altar&&(!!g.ballista||fort&&g.zone===0&&["ranger","mage"].includes(g.cls));}
-    const hasAltarBuff=(g,kind)=>!g.ballista&&altars.some(a=>a.hp>0&&a.altarKind===kind&&Math.abs(g.x-a.x)<=a.auraRadius);
+    const hasAltarBuff=(g,kind)=>altars.some(a=>a!==g&&a.hp>0&&a.altarKind===kind&&(kind==="defense"||!g.ballista)&&Math.abs(g.x-a.x)<=a.auraRadius);
     const log=(type,data={})=>events.push({t,type,...data});
     // Visible rarity and stolen treasure are worth protecting the city against.
     const batteryTargetValue=u=>raidUnitValue(u.start)*(u.airborne?1.5:1)+(u.loot>0?RAID_GOLD_PER_CARGO:0)+(u.breathCast?200:0);
@@ -17411,13 +17436,20 @@
         const actual=Math.max(1,Math.round(damage*defMult));
         g.hp=Math.max(0,g.hp-actual);damageEvents++;return;
       }
-      // Fortified city ranged posts have fire-resistant coverings; normal damage is unchanged.
-      const fireCover=d.id==="treasury"&&channel==="fire"&&["ranger","mage"].includes(g.cls)?.72:1;
+      // All physical and elemental HP damage uses the same destructible aura.
+      // A siege engine is a structure, not a ranger with inherited weaknesses.
       const defMult=hasAltarBuff(g,"defense")?0.85:1;
-      const resisted=Math.max(1,Math.round(damage*(1-getHeroResistance(g,channel)/100)*fireCover*defMult));
+      const resisted=Math.max(1,Math.round(damage*(1-(g.ballista?0:getHeroResistance(g,channel))/100)));
       const hitContact=u?{...contact,hitDistance:rangeDistance(g,u.x,u.airborne,u.flightAltitude)}:contact;
       const weak=applyHeroWeakness(t,g,resisted,u?.x??g.x-1000,0,contact?.knock||0,channel,hitContact);
-      g.hp=Math.max(0,g.hp-weak.damage);damageEvents++;
+      g.hp=Math.max(0,g.hp-weak.damage*defMult*(g.petrifiedUntil>t?.5:1));damageEvents++;g.raidRescue=null;
+      // The side-view battlefield has a one-dimensional ground lane. Preserve
+      // solid barriers and only slide grounded defenders after a physical hit.
+      if(g.hp>0&&!g.ballista&&!g.elevated&&u&&contact?.knock>0&&onRaidIce(g.x)){
+        const dir=g.x>=u.x?1:-1, distance=Math.min(36,contact.knock*.12);
+        g.iceSlide=(g.iceSlide||0)+dir*distance;
+        log("iceSlip",{guard:g.id,x:g.x,actor:u.m.id});
+      }
       g.control=Math.max(g.control||0,t+(g.stunned||0),g.frozenUntil||0);
       if(weak.kind)log("weakness",{guard:g.id,actor:u?.m.id,kind:weak.kind,channel,amount:weak.damage});
       if(u&&channel!=="shock"&&u.shockUntil>t&&g.hp>0){
@@ -17428,7 +17460,7 @@
     const airAim=(speed,spell)=>spell?Math.max(.04,.78*Math.exp(-speed/53)):Math.max(.05,.82*Math.exp(-speed/68));
     const treasuryAirGuard=g=>d.id==="treasury"&&!g.ballista&&["ranger","mage"].includes(g.cls);
     const raidAirAim=(g,speed,spell)=>treasuryAirGuard(g)?Math.max(.40+Math.min(.25,Math.max(0,treasuryWins-3)*.025),airAim(speed,spell)):g.special==="hunter"?Math.max(.5,airAim(speed,spell)):airAim(speed,spell);
-    const raidGuardDamage=(g,air)=>g.atk*(g.zone===0&&fort?1.12:1)*(air&&treasuryAirGuard(g)?1.8+Math.min(1.2,Math.max(0,treasuryWins-3)*.12):air&&g.special==="hunter"?2.6:1)*(hasAltarBuff(g,"attack")?1.15:1);
+    const raidGuardDamage=(g,air)=>g.atk*(g.zone===0&&fort?1.12:1)*(air&&treasuryAirGuard(g)?1.8+Math.min(1.2,Math.max(0,treasuryWins-3)*.12):air&&g.special==="hunter"?1.65:1)*(hasAltarBuff(g,"attack")?1.15:1);
     function retreatReserve(u){
       const m=u.m,p=raidProfile(m);
       if(!p.air||u.retreat||withdraw)return false;
@@ -17436,8 +17468,9 @@
       // Estimate the remaining ranged volleys using their fixed positions,
       // current survivors, attack intervals, actual carried mass and armor.
       const load=u.loot/RAID_GOLD_PER_CARGO;
-      const speed=Math.max(8,p.meta.spd)*Math.max(.84,Math.min(1.26,1.39-(loadedFlightMass(m)+load*.5)*.12))*1.35*
-        Math.max(.08,1-Math.pow(Math.min(1,(cargoLoad(m)+load)/Math.max(1,cargoCapacity(m))),1.6));
+      const rawSpeed=Math.max(8,p.meta.spd)*Math.max(.84,Math.min(1.26,1.39-(loadedFlightMass(m)+load*.5)*.12))*1.35;
+      const speed=Math.max(8,Math.min(RAID_AIR_MAX_SPEED,rawSpeed)*
+        Math.max(.08,1-Math.pow(Math.min(1,(cargoLoad(m)+load)/Math.max(1,cargoCapacity(m))),1.6)));
       let wing=0,body=0,leg=0,peak=0;
       for(const g of guards){
         if(g.hp<=0||g.ballista||!["ranger","mage","cleric"].includes(g.cls))continue;
@@ -17452,8 +17485,12 @@
       }
       // Forecast is conservative, not immunity. A concentrated volley can
       // still destroy a component before the unit gets clear.
-      return m.bodyHp<=body*1.45+peak*1.5||m.legHp<=leg*1.45+peak||
-        (m.wingId&&m.wingHp<=wing*1.45+peak);
+      const bodyReserve=Math.min(m.maxBodyHp*.5,body*1.45+peak*1.1);
+      const legReserve=Math.min(m.maxLegHp*.35,leg*1.45+peak*.45);
+      const wingReserve=m.wingId?Math.min(m.maxWingHp*.4,wing*1.45+peak*.45):0;
+      return m.bodyHp<=bodyReserve||
+        (!m.wingId&&m.legHp<=legReserve&&m.legHp<m.maxLegHp*.5)||
+        (!!m.wingId&&m.wingHp<=wingReserve&&m.wingHp<m.maxWingHp*.6);
     }
     function stepRaidRepair(u){
       const m=u.m;
@@ -17478,6 +17515,7 @@
       const e={guard:g.id,actor:u.m.id,from:g.x,to:u.x,antiAir,air:u.airborne,dive:!!u.diving,lift:u.flightAltitude??u.breathLift,dir:u.dir,channel,origin:spell?"spell":"weapon",hit,accuracy,speed,loot:u.loot};
       if(!heavy)log("guardAttack",e);
       if(!hit)return;
+      if(channel==="fire"&&m.headId==="bomb"&&m.headHp>0&&!u.bombAt&&!m.bombDetonated){u.bombAt=t+.65;log("bombFuse",{actor:m.id,x:u.x,until:u.bombAt});}
       const tacticDmgMult=activeTactic==="retreat"?0.75:activeTactic==="harass"?0.78:activeTactic==="focus_fire"?1.15:1;
       let raw=heavy?heavy.damage:raidGuardDamage(g,u.airborne)*(g.special==="sapper"&&m.legHp>0&&!u.airborne?2:1);
       if(raw>0)raw=Math.max(1,Math.round(raw*tacticDmgMult));
@@ -17488,12 +17526,20 @@
       if(part&&part!=="wing"&&getPartResistance(part,m[part+"Id"],channel,m)>=100){
         log("guardDamage",{...e,part,raw,afterResistance:0,armor,amount:0,applied:0});return;
       }
+      if(u.raidBrace&&u.raidBrace.activeAt<=t&&u.raidBrace.until>t&&u.raidBrace.hits<GOLEM_DEFENSE.guardHits&&
+        ranged&&channel!=="fire"&&(g.x-u.x)*u.raidBrace.dir>0){
+        const fraction=u.raidBrace.kind==="gold"?GOLEM_DEFENSE.goldBlock:GOLEM_DEFENSE.stoneBlock;
+        raw=Math.max(1,Math.round(raw*(1-fraction)));u.raidBrace.hits++;
+        log("braceBlock",{actor:m.id,x:u.x,guard:g.id,kind:u.raidBrace.kind});
+      }
       const shield=Math.min(m.shield||0,raw);m.shield=Math.max(0,(m.shield||0)-shield);raw-=shield;if(raw<=0)return;
       part=part||choosePart(random());
       const id=m[part+"Id"],res=part==="wing"?0:getPartResistance(part,id,channel,m);
       // Same resistance -> proportional equipment mitigation order as dungeon combat.
       const afterResistance=Math.max(0,Math.round(raw*(1-res/100)));
       let amount=mitigateAmpDamage(afterResistance,p.mods,channel);
+      if(part==="body"&&channel==="blunt"&&m.legHp>0&&m.legId==="slimeleg"&&amount>0)
+        amount=Math.max(1,amount-Math.max(1,Math.floor(amount*GOLEM_DEFENSE.gelBuffer)));
       if(part==="leg"&&p.meta.fragileOverload&&channel==="blunt")amount=Math.round(amount*1.3);
       const before=hpPart(m,part);
       m[part+"Hp"]=Math.max(0,before-amount);damageEvents++;
@@ -17502,13 +17548,14 @@
         const record={kind:part,id,uid:m.partUids?.[part]||null,x:u.x,t,reason:"detached"};
         u.detached[part]=record;log("partDetach",{...record,actor:m.id,partId:id});
       }
+      if(m.headId==="bomb"&&m.headHp<=0&&part==="head"&&before>0&&!m.bombDetonated){raidBombBlast(u);return;}
       if(m.bodyHp<=0){releaseRescue(u);if(u.airborne)fall(u);else dropLoot(u);u.action="dead";log("death",{actor:m.id,x:u.x});return;}
       stepRaidRepair(u);
       if(u.airborne&&!loadedAir(u)){fall(u);u.retreat=true;}
       // A damaged high-value actor is permitted to disengage, not forced to die.
       if(m.bodyHp<=m.maxBodyHp*.30||m.legHp<=0||m.headHp<=0)u.retreat=true;
       // Flight-capable survivors prioritize intact mobility before it is too late.
-      if(p.air&&(m.legHp<=m.maxLegHp*.22||m.headHp<=m.maxHeadHp*.18||
+      if(p.air&&((!m.wingId&&m.legHp<=m.maxLegHp*.22)||m.headHp<=m.maxHeadHp*.18||
         (m.wingId&&m.wingHp<=m.maxWingHp*.22)))u.retreat=true;
       if(retreatReserve(u)){u.retreat=true;log("retreat",{actor:m.id,x:u.x,reason:"return_reserve"});}
     }
@@ -17516,8 +17563,35 @@
     const recoveries=new Map(),rescues=new Map();
     const mobile=u=>alive(u)&&u.m.legHp>0&&u.fallUntil<=t&&!u.carriedBy;
     const rescueWeight=u=>Math.max(2,Math.ceil(getBody(u.m.bodyId).weight*2));
-    const freeCargo=u=>reserve(u.m)-u.loot/RAID_GOLD_PER_CARGO;
-    const canRescue=(u,v)=>mobile(u)&&u!==v&&!u.loot&&freeCargo(u)>=rescueWeight(v);
+    const salvageWeight=u=>(u.salvageCargo||[]).reduce((n,p)=>n+p.weight,0);
+    const freeCargo=u=>reserve(u.m)-u.loot/RAID_GOLD_PER_CARGO-salvageWeight(u)-(u.passenger?rescueWeight(u.passenger):0);
+    const canRescue=(u,v)=>mobile(u)&&u!==v&&!u.passenger&&freeCargo(u)>=rescueWeight(v);
+    const carriedParts=new Map();
+    function salvageOnReturn(u,from){
+      if(!withdraw||!mobile(u)||u.airborne||u.flightAltitude>6||u.x>=from||u.x<0||u.passenger)return;
+      if(vaultGold>=d.baseGold||drops.some(p=>p.gold>0))return;
+      const near=x=>x<=from+.01&&x>=u.x-16&&!(fort&&gate>0&&(u.x<wall)!==(x<wall))&&!innerCross(u.x,x);
+      const disabled=units.filter(v=>v!==u&&alive(v)&&v.m.legHp<=0&&!v.carriedBy&&v.fallUntil<=t&&near(v.x)&&canRescue(u,v)).sort((a,b)=>b.x-a.x)[0];
+      if(disabled){
+        u.passenger=disabled;disabled.carriedBy=u;disabled.x=u.x;disabled.airborne=false;disabled.action="carried";
+        log("rescueLift",{actor:u.m.id,passenger:disabled.m.id,x:u.x,onReturn:true});return;
+      }
+      for(const v of units.filter(v=>v!==u&&!v.m.nativeKind&&v.m.bodyHp<=0&&near(v.x))){
+        for(const kind of ["head","leg","wing"]){
+          const key=v.m.id+":"+kind;
+          if(carriedParts.has(key)||(u.salvageCargo||[]).length>=2)continue;
+          const cfg=PART_SLOT[kind],id=v.m[cfg.id],def=id&&cfg.def(id);
+          if(!def||v.m[cfg.hp]<=0||v.detached[kind])continue;
+          const weight=cargoItemWeight({kind:"part",partKind:kind});
+          if(freeCargo(u)<weight)continue;
+          const hp=Math.min(def.hp,Math.max(0,v.m[cfg.hp]-Math.max(0,(v.m[cfg.max]||def.hp)-def.hp)));
+          if(hp<=0)continue;
+          const piece={key,source:v.m.id,kind,id,uid:v.m.partUids?.[kind]||null,hp,maxHp:def.hp,weight};
+          (u.salvageCargo||(u.salvageCargo=[])).push(piece);carriedParts.set(key,u);
+          log("salvagePickup",{actor:u.m.id,source:v.m.id,partId:id,kind,x:u.x,onReturn:true});
+        }
+      }
+    }
     function releaseRescue(u){
       const v=u.passenger;
       if(!v)return;
@@ -17531,11 +17605,7 @@
         if(Math.abs(u.x-edge)>3)move(u,edge,p,false);else breakGate(u,p);
         return;
       }
-      if(!u.passenger){
-        if(Math.abs(u.x-v.x)>20){move(u,v.x,p,false);return;}
-        u.passenger=v;v.carriedBy=u;v.x=u.x;v.airborne=false;v.action="carried";
-        log("rescueLift",{actor:u.m.id,passenger:v.m.id,x:u.x});
-      }
+      if(!u.passenger)return;
       if(fort&&gate>0&&u.x>wall){const edge=wall+48;if(u.x>edge+3)move(u,edge,p,false);else breakGate(u,p);}
       else move(u,0,p,false);
       v.x=u.x;v.dir=u.dir;v.airborne=false;v.moving=false;v.action="carried";
@@ -17555,8 +17625,8 @@
       if(focusId!==lead.m.id){log("focus",{actor:lead.m.id,previous:focusId,x:lead.x});focusId=lead.m.id;}
       const phase=lead.fallUntil>t?"fall":recovery?"recover":withdraw||lead.retreat?"return":lead.action==="gate"?"gate":lead.action==="fight"?"fight":lead.x>=end-35?"vault":"march";
       frames.push({t,phase,tactic:activeTactic,focusGuardId,gate,innerGate,secured,vaultGold,leaderId:lead.m.id,x:lead.x,air:lead.airborne,alive:a.length,escaped:units.filter(u=>u.escaped).length,
-        ballistaHp:batteries[0]?.hp??null,ballistaHps:Object.fromEntries(batteries.map(g=>[g.id,g.hp])),altarHps:Object.fromEntries(altars.map(a=>[a.id,a.hp])),enemies:guards.filter(g=>!g.altar&&g.hp>0).length,guardIds:guards.filter(g=>g.hp>0).map(g=>g.id),
-        actors:units.filter(u=>!u.escaped&&(alive(u)||u.fallUntil>t)).map(u=>({id:u.m.id,x:u.x,air:u.airborne,dive:!!u.diving,lift:u.flightAltitude??u.breathLift,verticalSpeed:u.verticalSpeed??0,flightSpeed:u.moveSpeed||0,flightDir:u.flightDir??u.dir,flameX:u.breathCast?.center,flameGuard:u.breathCast?.guard,dir:u.dir,action:u.action,carriedBy:u.carriedBy?.m.id??null,passenger:u.passenger?.m.id??null,moving:u.moving,hp:u.m.bodyHp,headHp:u.m.headHp,legHp:u.m.legHp,wingHp:u.m.wingHp,loot:u.loot,fallUntil:u.fallUntil})),
+        ballistaHp:batteries[0]?.hp??null,ballistaHps:Object.fromEntries(batteries.map(g=>[g.id,g.hp])),altarHps:Object.fromEntries(altars.map(a=>[a.id,a.hp])),guardPositions:Object.fromEntries(guards.map(g=>[g.id,g.x])),guardPetrified:Object.fromEntries(guards.filter(g=>g.petrifiedUntil>t).map(g=>[g.id,g.petrifiedUntil])),guardFloating:Object.fromEntries(guards.filter(g=>g.janusDreadUntil>t&&!(g.petrifiedUntil>t)).map(g=>[g.id,g.janusDreadUntil])),guardCaged:Object.fromEntries(guards.filter(g=>g.raidCage).map(g=>[g.id,g.raidCage.owner])),firePatches:raidFires.filter(z=>t<z.until).map(z=>({...z})),icePatches:icePatches.filter(z=>t<z.until).map(z=>({...z})),enemies:guards.filter(g=>!g.altar&&g.hp>0).length,guardIds:guards.filter(g=>g.hp>0).map(g=>g.id),
+        actors:units.filter(u=>!u.escaped&&(alive(u)||u.fallUntil>t)).map(u=>({id:u.m.id,x:u.x,air:u.airborne,dive:!!u.diving,lift:u.flightAltitude??u.breathLift,verticalSpeed:u.verticalSpeed??0,flightSpeed:u.moveSpeed||0,flightDir:u.flightDir??u.dir,flameX:u.breathCast?.center,flameGuard:u.breathCast?.guard,dir:u.dir,action:u.action,brace:u.raidBrace&&u.raidBrace.activeAt<=t?u.raidBrace.kind:null,carriedBy:u.carriedBy?.m.id??null,passenger:u.passenger?.m.id??null,salvage:(u.salvageCargo||[]).map(p=>({id:p.id,kind:p.kind})),moving:u.moving,hp:u.m.bodyHp,headHp:u.m.headHp,legHp:u.m.legHp,wingHp:u.m.wingHp,loot:u.loot,fallUntil:u.fallUntil})),
         drops:drops.filter(p=>p.gold>0).map(p=>({id:p.id,x:p.x,gold:p.gold,ready:p.ready})),
         hp:lead.m.bodyHp,headHp:lead.m.headHp,legHp:lead.m.legHp,wingHp:lead.m.wingHp,damageEvents});
     }
@@ -17564,7 +17634,7 @@
       (g.ballista?(p.ranged&&(u.airborne||visibleAt(g,u.x))||p.air&&u.airborne&&(u.flightAltitude??0)>=guardPlatform(g)-40):visibleAt(g,u.x)&&(!innerCross(u.x,g.x)||u.airborne||g.elevated)&&(!g.elevated||p.ranged||(u.airborne&&!u.diving)));
     const reserve=m=>Math.max(0,cargoCapacity(m)*.8-cargoLoad(m));
     function fillLoot(u,p){
-      if(u.x<end-24||u.retreat||u.loot||vaultGold<=0)return;
+      if(Math.abs(u.x-end)>24||u.retreat||u.loot||vaultGold<=0)return;
       if(guards.some(g=>g.hp>0&&!g.ballista&&!g.altar&&g.zone===(fort?2:0)))return;
       const wing=getFlightWing(u.m);
       const cap=fort&&gate>0?Math.min(reserve(u.m),Math.max(0,(wing?.weightLimit-loadedFlightMass(u.m)||0)*2)):reserve(u.m);
@@ -17587,9 +17657,10 @@
       });
       if(!candidates.length)return false;
       const g=candidates[0],channel=breath?"fire":p.ranged?"pierce":["ogre","bone","dragon_body","gold_dragon_body"].includes(m.bodyId)?"slash":"blunt";
-      const wounded=(m.headHp+m.bodyHp+m.legHp)<(m.maxHeadHp+m.maxBodyHp+m.maxLegHp)*.6;
-      let damage=p.meta.atk*(breath?.damageScale||1);
-      if(m.headHp>0&&m.headId==="orc"&&!p.ranged&&wounded)damage*=1.1;
+      const orc=orcMeleeMultiplier(m),precision=goldPartAttackRate(m);
+      const eye=m.headHp>0&&m.headId==="cyclops"?1.1:1;
+      let damage=breath?golemBreathTotal(p.meta.atk,breath):p.ranged?p.meta.atk:golemMeleeRaw(p.meta.atk,orc,p.meta.stability==="overload"&&m.legHp>0);
+      if(!breath&&p.ranged&&["crossbow","goblin","maiden"].includes(m.bodyId))damage*=eye;
       if(m.headHp>0&&m.headId==="bomb"&&p.meta.stability==="overload"&&!p.ranged)damage+=5;
       if(activeTactic==="focus_fire")damage*=1.22;
       else if(activeTactic==="harass"&&!p.ranged)damage*=0.90;
@@ -17609,32 +17680,218 @@
         u.next=t+windup+Math.max(breath.cooldown,breath.duration+.25);
         return true;
       }
+      const tacticScale=activeTactic==="focus_fire"?1.22:activeTactic==="harass"&&!p.ranged?.90:1;
+      if(m.bodyId==="maiden"&&m.headHp>0&&m.legHp>0&&!g.altar&&!g.ballista&&!g.elevated&&!(g.petrifiedUntil>t)&&!g.raidCage&&!u.captive){
+        raidHit(u,g,damage,"blunt","chain");
+        if(g.hp>0){
+          u.captive=g.id;g.raidCage={owner:m.id,entered:null,next:0,strikes:0};
+          g.pendingAction=null;log("capture",{actor:m.id,guard:g.id,x:u.x,to:g.x});
+        }
+        u.next=t+Math.max(.32,p.meta.cd/precision);return true;
+      }
+      if(m.bodyId==="crossbow"&&m.legHp>0){
+        u.volley={guard:g.id,dir:g.x>=u.x?1:-1,shots:3,next:t,damage:golemScaledHit(p.meta.atk,"volley")*eye*tacticScale};
+        u.next=t+golemVolleyInterval(p.meta)/precision;return true;
+      }
+      if(m.bodyId==="goblin"){
+        if(t>=(u.glueNext||0)){
+          u.glueNext=t+3*p.meta.cd/1.55/precision;
+          for(let j=0;j<2&&g.hp>0;j++){
+            g.glueUntil=t+3.6;g.slowTimer=Math.max(g.slowTimer||0,3.6);
+            log("glue",{actor:m.id,guard:g.id,x:u.x,to:g.x});
+            raidHit(u,g,(5+Math.round(ampAttackBonus(m,"ranged")*.2))*eye*tacticScale,"blunt","glue");
+          }
+        }
+        for(let j=0;j<2&&g.hp>0;j++)raidHit(u,g,(7+Math.round(ampAttackBonus(m,"ranged")*.5))*eye*tacticScale,"pierce","dagger");
+        u.next=t+Math.max(.32,p.meta.cd/precision);return true;
+      }
+      const prior=g.hp;
+      if(!p.ranged&&!u.airborne&&(u.flightAltitude||0)<.15&&m.legId==="dragon_leg"&&m.legHp>0){
+        const existing=icePatches.find(z=>Math.abs(z.x-u.x)<24&&z.until>t);
+        if(existing)existing.until=t+180;else {icePatches.push({x:u.x,radius:52,until:t+180});log("iceTrail",{actor:m.id,x:u.x});}
+      }
+      if(p.air&&!p.ranged&&u.diving){
+        const kind=m.legId==="gold_dragon_leg"&&m.legHp>0?"goldClaw":m.bodyId==="dragon_body"||m.bodyId==="gold_dragon_body"?"claw":m.headId==="bat"&&m.headHp>0?"bat":"wing";
+        damage=golemScaledHit(p.meta.atk,kind,orc,2)*tacticScale;
+      }
       log("attack",{actor:m.id,x:u.x,air:u.airborne,dive:!!u.diving,lift:u.flightAltitude,guard:g.id,to:g.x,channel,breath:false,radius,targets:group.map(h=>h.id)});
       for(const h of group){
         if(m.bodyId==="goblin"){h.slowTimer=Math.max(h.slowTimer||0,2);log("glue",{actor:m.id,guard:h.id,x:u.x,to:h.x});}
-        hitGuard(h,damage,channel,u,{knock:p.ranged?0:m.bodyId==="slime"?270:150});
+        hitGuard(h,m.bodyId==="ogre"&&h!==g?Math.max(1,Math.round(damage*.72)):damage,channel,u,{knock:p.ranged?0:m.bodyId==="slime"?270:150});
         if(h.hp<=0)log("guardDown",{guard:h.id,x:h.x,elevated:h.elevated,dir:u.x>=h.x?1:-1});
       }
-      if(!m.nativeKind&&m.headHp>0&&m.headId==="bat"&&!p.ranged){const before=m.bodyHp;m.bodyHp=Math.min(m.maxBodyHp,m.bodyHp+2);if(m.bodyHp>before)log("heal",{actor:m.id,x:u.x,amount:m.bodyHp-before});}
-      if(m.headHp>0&&m.headId==="medusa_head"&&g.hp>0&&t>=(g.petrifyImmuneUntil||0)){g.control=t+medusaControlDuration(g);g.petrifyImmuneUntil=g.control+5;}
-      if(m.headHp>0&&m.headId==="janus"&&g.hp>0&&t>=(g.janusImmuneUntil||0)){g.next=Math.max(g.next,t+.5);g.janusImmuneUntil=t+.5+5;}
+      if(!p.ranged&&m.bodyId==="gold_dragon_body"&&g.hp<prior)addRaidFire(u.x,DMap.TILE,2,m.id,"heat");
+      if(!m.nativeKind&&m.headHp>0&&m.headId==="bat"&&!p.ranged){const before=m.bodyHp;m.bodyHp=Math.min(m.maxBodyHp,m.bodyHp+Math.min(2,Math.max(0,prior-g.hp)));if(m.bodyHp>before)log("heal",{actor:m.id,x:u.x,amount:m.bodyHp-before});}
+
+
       const tacticCdMult=activeTactic==="harass"&&!p.ranged?1.12:1;
-      u.next=t+(breath?.cooldown||Math.max(.32,p.meta.cd*(m.headHp>0&&m.headId==="orc"&&wounded?.9:1)*tacticCdMult));
+      u.next=t+Math.max(.32,p.meta.cd/((p.ranged?1:orc)*precision)*tacticCdMult);
       return true;
+    }
+    function raidHit(u,g,damage,channel,skill,knock=0){
+      if(!g||g.hp<=0)return;
+      log("attack",{actor:u.m.id,x:u.x,air:u.airborne,lift:u.flightAltitude,guard:g.id,to:g.x,channel,skill,targets:[g.id]});
+      hitGuard(g,damage,channel,u,{knock});
+      if(g.hp<=0)log("guardDown",{guard:g.id,x:g.x,elevated:g.elevated,dir:u.dir});
     }
     function endRaidBreath(u){
       if(!u.breathCast)return;
       if(u.breathCast.started)log("breathEnd",{actor:u.m.id});
       u.breathCast=null;u.breathLift=undefined;
     }
+    function raidBombBlast(u){
+      const m=u.m;if(m.bombDetonated)return;
+      m.bombDetonated=true;u.bombAt=null;m.headHp=0;m.bodyHp=0;m.shield=0;
+      log("bombBlast",{actor:m.id,x:u.x,radius:BOMB_BLAST.radius});
+      for(const g of guards){
+        if(g.hp<=0||g.elevated||g.ballista||!visibleAt(g,u.x)||innerCross(u.x,g.x))continue;
+        const f=Math.max(0,1-Math.abs(g.x-u.x)/BOMB_BLAST.radius);
+        if(f>0)raidHit(u,g,Math.round(BOMB_BLAST.enemy*f),"fire","bomb",260*f);
+      }
+      for(const v of units.filter(v=>v!==u&&alive(v)&&!v.airborne&&!(fort&&gate>0&&(u.x<wall)!==(v.x<wall))&&!innerCross(u.x,v.x))){
+        const f=Math.max(0,1-Math.abs(v.x-u.x)/BOMB_BLAST.radius);
+        if(f<=0)continue;const n=v.m,d=mitigateAmpDamage(Math.max(0,Math.round(BOMB_BLAST.ally*f*(1-getPartResistance("body",n.bodyId,"fire",n)/100))),raidProfile(n).mods,"fire");
+        n.bodyHp=Math.max(0,n.bodyHp-d);if(d)log("fireDamage",{actor:n.id,x:v.x,amount:d});
+        if(n.bodyHp<=0){dropLoot(v);log("death",{actor:n.id,x:v.x});}
+        else if(n.headId==="bomb"&&n.headHp>0&&!v.bombAt)v.bombAt=t+.65;
+      }
+      releaseRescue(u);if(u.airborne)fall(u);else dropLoot(u);u.action="dead";log("death",{actor:m.id,x:u.x});
+    }
+    function releaseRaidCage(u,g,reason){
+      if(g?.raidCage){g.raidCage=null;g.control=Math.max(g.control||0,t+.35);log("cageRelease",{actor:u.m.id,guard:g.id,x:u.x,reason});}
+      u.captive=null;
+    }
     function stepRaidPartSkills(u,p){
       const m=u.m;
+      if(u.bombAt){u.action="fight";if(t>=u.bombAt)raidBombBlast(u);return true;}
+      if(u.captive){
+        const g=guards.find(g=>g.id===u.captive);
+        if(!g||!g.hp||m.bodyId!=="maiden"||withdraw||u.retreat||u.carriedBy||u.fallUntil>t||!visibleAt(g,u.x)||innerCross(u.x,g.x)){releaseRaidCage(u,g,"interrupted");}
+        else{
+          u.action="fight";u.dir=g.x>=u.x?1:-1;
+          const c=g.raidCage;
+          if(!c){u.captive=null;return false;}
+          const gap=g.x-u.x;
+          if(Math.abs(gap)>18){
+            const step=Math.sign(gap)*Math.min(Math.abs(gap)-18,120*dt);
+            g.x-=step;g.fx-=step;
+            return true;
+          }
+          if(c.entered==null){c.entered=t;c.next=t+.8;log("cageClose",{actor:m.id,guard:g.id,x:u.x});}
+          if(t>=c.next){c.next+=.55;raidHit(u,g,2+Math.min(7,c.strikes++),"blunt","crush");}
+          if(g.hp>0&&t-c.entered>=4.6){g.hp=0;log("guardDown",{guard:g.id,x:g.x,elevated:false,dir:u.dir});}
+          if(g.hp<=0)releaseRaidCage(u,g,"knockout");
+          return true;
+        }
+      }
       if(withdraw||u.retreat||u.carriedBy||u.fallUntil>t||rescues.has(u)||recoveries.has(u)){
-        u.screechCast=null;return false;
+        u.screechCast=null;u.gazeCast=null;u.volley=null;u.raidBrace=null;u.charge=null;return false;
+      }
+      if(u.charge){
+        const c=u.charge;
+        if(m.legHp<=0||m.headHp<=0||m.legId!==c.leg){u.charge=null;return false;}
+        u.action="charge";u.dir=c.dir;
+        if(t<c.release)return true;
+        const ox=u.x,dist=Math.min(c.remaining,c.speed*dt);
+        const nx=ox+c.dir*dist;
+        if((fort&&gate>0&&(ox<wall)!==(nx<wall))||innerCross(ox,nx)){u.charge=null;u.chargeNext=t+.65;return true;}
+        u.x=Math.max(0,Math.min(end+150,nx));u.moving=Math.abs(u.x-ox)>.01;u.moveSpeed=Math.abs(u.x-ox)/dt;u.airborne=false;
+        c.remaining-=dist;
+        for(const g of guards){
+          if(g.hp<=0||g.elevated||g.ballista||g.altar||c.hits.has(g.id)||g.x<Math.min(ox,u.x)-25||g.x>Math.max(ox,u.x)+25)continue;
+          c.hits.add(g.id);
+          if(g.guardReady&&g.cls==="knight"){u.charge=null;u.chargeNext=t+.8;break;}
+          raidHit(u,g,c.damage,"blunt",c.kind,360);g.control=Math.max(g.control||0,t+.3);
+        }
+        if(c.remaining<=.01||!u.moving){u.charge=null;u.chargeNext=Math.max(u.chargeNext||0,t+.65);}
+        return true;
+      }
+      if(!u.airborne&&!u.volley&&!u.breathCast&&!u.gazeCast&&!u.screechCast&&m.headHp>0&&m.legHp>0&&t>=(u.chargeNext||0)&&!p.ranged){
+        const leg=m.legId,weight=p.meta.b.weight;
+        const kind=leg==="wheel"&&weight<=2?"wheel":leg==="brute_leg"?"trample":leg==="spring"&&m.bodyId==="slime"?"pounce":null;
+        if(kind){
+          const max=kind==="trample"?4.5*DMap.TILE:kind==="wheel"?194:108;
+          const min=kind==="trample"?2*DMap.TILE:kind==="wheel"?2*DMap.TILE:48;
+          const g=guards.filter(g=>g.hp>0&&!g.elevated&&!g.ballista&&!g.altar&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&Math.abs(g.x-u.x)>=min&&Math.abs(g.x-u.x)<=max).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];
+          if(g){
+            const dir=Math.sign(g.x-u.x),d=Math.abs(g.x-u.x);
+            u.charge={leg,kind,dir,release:t+.35,remaining:kind==="trample"?Math.min(3.2*DMap.TILE,Math.max(d,2.2*DMap.TILE)):kind==="wheel"?Math.min(194,d+22):108,speed:kind==="trample"?310:kind==="wheel"?445:325,damage:kind==="trample"?Math.max(5,Math.round(p.meta.atk*1.1)):golemScaledHit(p.meta.atk,kind,orcMeleeMultiplier(m),2),hits:new Set()};
+            u.chargeNext=t+(kind==="trample"?6*skillCooldownFactor(m):kind==="pounce"?p.meta.cd:1);u.action="charge";u.dir=dir;log("chargeStart",{actor:m.id,x:u.x,to:g.x,kind});return true;
+          }
+        }
+      }
+      if(u.raidBrace){
+        const b=u.raidBrace;
+        if(t<b.until&&b.hits<GOLEM_DEFENSE.guardHits&&m.headHp>0&&m.legHp>0&&m.bodyHp>0&&!(b.kind==="gold"&&guards.some(g=>g.hp>0&&!g.altar&&!g.ballista&&visibleAt(g,u.x)&&Math.abs(g.x-u.x)<=getBody(m.bodyId).range))){
+          u.action="brace";u.dir=b.dir;return true;
+        }
+        u.braceNext=t+(b.kind==="gold"?(b.hits>=GOLEM_DEFENSE.guardHits?3.2:2.2):9)*skillCooldownFactor(m);u.raidBrace=null;
+      }
+      if(!u.volley&&!u.breathCast&&!u.gazeCast&&!u.screechCast&&!u.airborne&&m.headHp>0&&m.legHp>0&&t>=(u.braceNext||0)){
+        const gold=m.bodyId==="gold_body",stone=m.bodyId==="crossbow"&&m.gargoyleTactic==="cover";
+        if(gold||stone){
+          const g=guards.filter(g=>g.hp>0&&!g.altar&&g.cls==="ranger"&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&guardCanReach(g,u.x,false)&&(!gold||Math.abs(g.x-u.x)<155)).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];
+          if(g&&(!gold||!guards.some(g=>g.hp>0&&!g.altar&&!g.ballista&&visibleAt(g,u.x)&&Math.abs(g.x-u.x)<=getBody(m.bodyId).range))){
+            const windup=gold?.36:.4,duration=gold?1.55:1.8;
+            u.raidBrace={kind:gold?"gold":"stone",dir:g.x>=u.x?1:-1,activeAt:t+windup,until:t+windup+duration,hits:0};
+            u.action="brace";u.dir=u.raidBrace.dir;log("brace",{actor:m.id,x:u.x,kind:u.raidBrace.kind,until:u.raidBrace.until});return true;
+          }
+        }
+      }
+      if(u.volley){
+        if(m.bodyId!=="crossbow"||m.legHp<=0){u.volley=null;return false;}
+        const v=u.volley;u.action="fight";u.dir=v.dir;
+        if(t>=v.next){
+          const g=guards.find(g=>g.id===v.guard&&accessible(u,g,p))||guards.filter(g=>accessible(u,g,p)&&(g.x-u.x)*v.dir>=0).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];
+          if(g)raidHit(u,g,v.damage,"pierce","volley");
+          v.shots--;v.next+=.16;
+          if(v.shots<=0)u.volley=null;
+        }
+        return true;
+      }
+      if(m.headHp>0&&m.headId==="janus"&&t>=(u.janusNext||0)){
+        const group=guards.filter(g=>g.hp>0&&!g.ballista&&!g.altar&&!(g.petrifiedUntil>t)&&!(g.janusImmuneUntil>t)&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&rangeDistance(g,u.x,u.airborne,u.flightAltitude)<=JANUS_GAZE_RANGE&&Math.abs(g.x-u.x)>=20&&eyeConeContains(g.x-u.x,Math.hypot(g.fy||0,guardPlatform(g)-(u.flightAltitude||0)),Math.sign(g.x-u.x)));
+        if(group.length){
+          u.janusNext=t+JANUS_CAST_COOLDOWN*skillCooldownFactor(m);
+          for(const g of group){
+            g.janusDreadUntil=t+JANUS_FLOAT_DURATION;g.janusImmuneUntil=g.janusDreadUntil+JANUS_IMMUNE_DURATION;
+            log("janus",{actor:m.id,x:u.x,to:g.x,guard:g.id,until:g.janusDreadUntil});
+          }
+        }
+      }
+      if(m.legHp>0&&m.legId==="brute_leg"&&!u.airborne&&t>=(u.kickNext||0)){
+        const g=guards.filter(g=>g.hp>0&&!g.altar&&!g.ballista&&!g.elevated&&(g.x-u.x)*u.dir<0&&Math.abs(g.x-u.x)<=1.35*DMap.TILE+17&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];
+        if(g){u.kickNext=t+3.5*skillCooldownFactor(m);raidHit(u,g,Math.max(4,Math.round(p.meta.atk*.75)),"blunt","backkick",360);g.control=Math.max(g.control||0,t+.35);}
       }
       if(m.legHp>0&&m.legId==="gold_leg"&&t>=(u.goldShockNext||0)){
-        u.shockUntil=Math.max(u.shockUntil||0,t+3);u.goldShockNext=t+6;
+        u.shockUntil=Math.max(u.shockUntil||0,t+3);u.goldShockNext=t+6/goldPartAttackRate(m);
       }
+      if(m.headHp>0&&m.headId==="medusa_head"){
+        const targets=guards.filter(g=>g.hp>0&&!g.altar&&!g.ballista&&t>=(g.petrifyImmuneUntil||0)&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&rangeDistance(g,u.x,u.airborne,u.flightAltitude)<=MEDUSA_RANGE&&Math.abs(g.x-u.x)>=20);
+        // Guards face their current opponent; before first engagement they
+        // face the nearest live attacker on the same visible side.
+        const facingSource=g=>{
+          const opponent=units.find(v=>alive(v)&&v.m.id===g.pendingAction?.targetId)||units.filter(v=>alive(v)&&visibleAt(g,v.x)&&!innerCross(v.x,g.x)).sort((a,b)=>Math.abs(a.x-g.x)-Math.abs(b.x-g.x))[0];
+          return opponent&&Math.sign(opponent.x-g.x)===Math.sign(u.x-g.x);
+        };
+        const eligible=targets.filter(facingSource).sort((a,b)=>Number(b.id===focusGuardId)-Number(a.id===focusGuardId)||Math.abs(a.x-u.x)-Math.abs(b.x-u.x));
+        if(!u.gazeCast&&eligible.length&&t>=(u.gazeNext||0)){
+          const g=eligible[0];u.gazeCast={release:t+.6,dir:Math.sign(g.x-u.x)};
+          log("aim",{actor:m.id,x:u.x,to:g.x,guard:g.id,skill:"medusa",release:u.gazeCast.release});
+        }
+        if(u.gazeCast){
+          u.action="fight";u.dir=u.gazeCast.dir;
+          if(t<u.gazeCast.release)return true;
+          const group=eligible.filter(g=>Math.sign(g.x-u.x)===u.dir&&eyeConeContains(g.x-u.x,Math.hypot(g.fy||0,guardPlatform(g)-(u.flightAltitude||0)),u.dir));
+          for(const g of group){
+            g.pendingAction=null;g.guardReady=false;g.petrifiedUntil=t+medusaControlDuration(g);
+            g.control=Math.max(g.control||0,g.petrifiedUntil);g.petrifyImmuneUntil=g.petrifiedUntil+5;
+            log("petrify",{actor:m.id,x:u.x,to:g.x,guard:g.id,until:g.petrifiedUntil});
+          }
+          u.gazeCast=null;u.gazeNext=t+1.5;
+          return true;
+        }
+      }else u.gazeCast=null;
       if(m.headHp<=0||m.headId!=="dragon_head"){u.screechCast=null;return false;}
       const targets=guards.filter(g=>g.hp>0&&!g.altar&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&
         rangeDistance(g,u.x,u.airborne,u.flightAltitude)<=GRIFFIN_SCREECH.range);
@@ -17690,7 +17947,7 @@
         const damage=breathPulseDamage(b.total,b.index++,b.pulses);b.next=b.start+(b.index+1)*interval;
         const group=guards.filter(h=>accessible(u,h,p)&&h.zone===g.zone&&Math.hypot(h.x-b.center,h.fy-g.fy,(h.ballista||g.ballista)?guardPlatform(h)-guardPlatform(g):0)<=b.radius);
         log("attack",{actor:u.m.id,x:u.x,air:b.air,lift:u.flightAltitude??u.breathLift,guard:g.id,to:b.center,channel:"fire",breath:true,radius:b.radius,targets:group.map(h=>h.id),pulse:b.index,damage});
-        for(const h of group){hitGuard(h,h.id===g.id||p.breath.splashScale==null?damage:Math.round(damage*p.breath.splashScale),"fire",u);if(h.hp<=0)log("guardDown",{guard:h.id,x:h.x,elevated:h.elevated,dir:u.x>=h.x?1:-1});}
+        for(const h of group){hitGuard(h,h.id===g.id||p.breath.splashScale==null?damage:Math.round(damage*p.breath.splashScale),"fire",u);if(!h.elevated&&!h.ballista)addRaidFire(h.x,DMap.TILE,3,u.m.id,"breath");if(h.hp<=0)log("guardDown",{guard:h.id,x:h.x,elevated:h.elevated,dir:u.x>=h.x?1:-1});}
       }
       if(b.index>=b.pulses){endRaidBreath(u);}
       return true;
@@ -17714,19 +17971,38 @@
         dest=edge;
       }
       const delta=dest-u.x;u.dir=delta<0?-1:1;
-      const loaded=u.loot/RAID_GOLD_PER_CARGO+(u.passenger?rescueWeight(u.passenger):0),cargoFactor=Math.max(.08,1-Math.pow(Math.min(1,(cargoLoad(u.m)+loaded)/Math.max(1,cargoCapacity(u.m))),1.6));
+      const loaded=u.loot/RAID_GOLD_PER_CARGO+salvageWeight(u)+(u.passenger?rescueWeight(u.passenger):0),cargoFactor=Math.max(.08,1-Math.pow(Math.min(1,(cargoLoad(u.m)+loaded)/Math.max(1,cargoCapacity(u.m))),1.6));
       const flightFactor=air?Math.max(.84,Math.min(1.26,1.39-(loadedFlightMass(u.m)+loaded*.5)*.12))*1.35:1;
-      const speed=Math.max(8,p.meta.spd||8)*flightFactor*cargoFactor;
-      const step=Math.min(Math.abs(delta),speed*dt);u.x+=u.dir*step;u.moving=step>.01;u.moveSpeed=step/dt;u.flightDir=u.moving?u.dir:0;u.airborne=air&&u.moving;
+      const rawSpeed=Math.max(8,p.meta.spd||8)*flightFactor;
+      const speed=Math.max(8,(air?Math.min(RAID_AIR_MAX_SPEED,rawSpeed):rawSpeed)*cargoFactor);
+      const step=Math.min(Math.abs(delta),speed*dt),oldX=u.x;u.x+=u.dir*step;u.moving=step>.01;u.moveSpeed=step/dt;u.flightDir=u.moving?u.dir:0;u.airborne=air&&u.moving;
+      if(!air&&(u.flightAltitude||0)<.15&&u.m.legId==="dragon_leg"&&u.m.legHp>0&&u.moving){
+        if(u.iceLastX==null)u.iceLastX=oldX;
+        if(Math.abs(u.x-u.iceLastX)>=36||Math.abs(u.x-dest)<.01){
+          const x=u.x;u.iceLastX=u.x;
+          const existing=icePatches.find(z=>Math.abs(z.x-x)<24&&z.until>t);
+          if(existing)existing.until=t+180;
+          else {icePatches.push({x,radius:52,until:t+180});log("iceTrail",{actor:u.m.id,x});}
+        }
+      }else if(air)u.iceLastX=null;
     }
     function capacity(u,p,x){
-      const cap=reserve(u.m)-u.loot/RAID_GOLD_PER_CARGO,wing=getFlightWing(u.m);
+      const cap=freeCargo(u),wing=getFlightWing(u.m);
       const airCap=(wing?.weightLimit-loadedFlightMass(u.m)||0)*2-u.loot/RAID_GOLD_PER_CARGO;
       return Math.max(0,Math.floor(Math.min(cap,fort&&gate>0&&x>wall?Math.max(0,airCap):cap)*RAID_GOLD_PER_CARGO+1e-6));
     }
     const dt=.25,maxT=150;
     for(t=0;t<=maxT;t+=dt){
-      for(const g of guards){g.stunned=Math.max(0,(g.stunned||0)-dt);g.slowTimer=Math.max(0,(g.slowTimer||0)-dt);}
+      for(const g of guards){
+        g.stunned=Math.max(0,(g.stunned||0)-dt);g.slowTimer=Math.max(0,(g.slowTimer||0)-dt);
+        if(g.janusDreadUntil>t&&!(g.petrifiedUntil>t))g.next+=dt*(1-janusControlRate(g));
+        if(g.hp>0&&Math.abs(g.iceSlide||0)>.2&&!(g.petrifiedUntil>t)){
+          const lo=fort?(g.zone===0?0:g.zone===1?wall+6:innerWall+6):0;
+          const hi=fort?(g.zone===0?wall-6:g.zone===1?innerWall-6:end+150):end+150;
+          const dest=Math.max(lo,Math.min(hi,g.x+g.iceSlide*.55));
+          g.fx+=dest-g.x;g.x=dest;g.iceSlide*=.45;
+        }
+      }
       while(cmdIdx<commands.length&&commands[cmdIdx].simT<=t+1e-6){
         const nextCmd=commands[cmdIdx++];
         if(RAID_TACTICS[nextCmd.tactic]){
@@ -17777,24 +18053,15 @@
           .sort((a,b)=>a.cost-b.cost);
         if(candidates.length){const task=candidates[0];assigned.add(task.u);recoveries.set(task.u,task);if(!recovery)recovery=task;}
       }
-      // Preserve a distinct treasure role even if the purse is still in the vault.
-      const treasureRole=eligible.find(u=>u.loot>0)||[...recoveries.keys()][0]||eligible.filter(u=>!u.passenger).sort((a,b)=>b.x-a.x)[0];
+      // Only carry a passenger already picked up on the normal exit path.
       for(const u of eligible){
         if(u.passenger){
           if(!alive(u.passenger))releaseRescue(u);
           else{rescues.set(u,u.passenger);assigned.add(u);}
         }
       }
-      if(eligible.length>1){
-        const claimed=new Set(rescues.values());
-        for(const v of units.filter(v=>alive(v)&&v.m.legHp<=0&&!v.carriedBy&&(withdraw||v.retreat)).sort((a,b)=>raidUnitValue(b.start)-raidUnitValue(a.start))){
-          if(claimed.has(v))continue;
-          const u=eligible.filter(u=>u!==treasureRole&&!assigned.has(u)&&canRescue(u,v)).sort((a,b)=>Math.abs(a.x-v.x)-Math.abs(b.x-v.x))[0];
-          if(u){assigned.add(u);claimed.add(v);rescues.set(u,v);}
-        }
-      }
       for(const u of units){
-        if(!alive(u)){endRaidBreath(u);continue;}
+        if(!alive(u)){endRaidBreath(u);if(u.captive)releaseRaidCage(u,guards.find(g=>g.id===u.captive),"owner_lost");continue;}
         if(u.carriedBy){u.x=u.carriedBy.x;u.airborne=false;u.moving=false;u.action="carried";continue;}
         if(t>0)stepSlimeRegeneration(u.m,dt);
         const p=raidProfile(u.m),airLoaded=loadedAir(u,p);
@@ -17814,7 +18081,7 @@
           if(Math.abs(pile.x-u.x)>20)move(u,pile.x,p,airLoaded);
           else if(t>=pile.ready){
             // A grounded carrier can escape by breaking a gate from the inside.
-            const amount=Math.min(pile.gold,Math.max(0,Math.floor((reserve(u.m)-u.loot/RAID_GOLD_PER_CARGO)*RAID_GOLD_PER_CARGO+1e-6)));
+            const amount=Math.min(pile.gold,Math.max(0,Math.floor(freeCargo(u)*RAID_GOLD_PER_CARGO+1e-6)));
             if(amount>0){u.loot+=amount;secured+=amount;pile.gold-=amount;u.airborne=false;u.action="pickup";log("pickup",{actor:u.m.id,x:u.x,gold:amount,from:pile.from,pile:pile.id});}
           }
           if(!u.airborne)attack(u,p);
@@ -17832,8 +18099,14 @@
             continue;
           }
           if(!airLoaded)attack(u,p);
-          move(u,0,p,airLoaded);
-          if(u.x<=.01){u.x=0;u.escaped=true;u.airborne=false;log("escape",{actor:u.m.id,gold:u.loot});}
+          const from=u.x;
+          move(u,0,p,airLoaded&&!salvageWeight(u));
+          salvageOnReturn(u,from);
+          if(u.x<=.01){
+            u.x=0;u.escaped=true;u.airborne=false;
+            if(u.passenger){const v=u.passenger;v.x=0;v.escaped=true;v.carriedBy=null;u.passenger=null;log("rescueEscape",{actor:u.m.id,passenger:v.m.id,x:0});log("escape",{actor:v.m.id,gold:v.loot});}
+            log("escape",{actor:u.m.id,gold:u.loot});
+          }
           continue;
         }
         if(p.air&&p.ranged){
@@ -17913,17 +18186,51 @@
           }
           u.towerTarget=null;
         }
-        if(p.air&&!u.entered&&u.x<end-25){
+        const groundAllies=p.air&&!p.ranged?units.filter(o=>o!==u&&active(o)&&!raidProfile(o.m).air):[];
+        const frontGroundX=groundAllies.length?Math.max(...groundAllies.map(o=>o.x)):null;
+        if(p.air&&!u.entered&&u.x<end-25&&fort){
+          if(!p.ranged&&frontGroundX!==null&&gate>0&&frontGroundX<wall-160){
+            const paceX=frontGroundX+90;
+            u.action="fly";
+            if(u.x<paceX-2)move(u,paceX,p,true);
+            else u.airborne=true;
+            continue;
+          }
+          if(!p.ranged){
+            const wallTargets=guards.filter(g=>g.hp>0&&g.zone===0&&g.elevated&&!g.ballista&&!g.altar);
+            if(wallTargets.length){
+              const target=wallTargets.sort((a,b)=>
+                (focusGuardId?Number(b.id===focusGuardId)-Number(a.id===focusGuardId):0)||
+                Number(b.special==="hunter")-Number(a.special==="hunter")||
+                Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];
+              if(t>=u.next){
+                if(Math.abs(target.x-u.x)>34){u.action="fly";move(u,target.x,p,true);u.airborne=true;}
+                else{u.airborne=true;u.action="fight";u.dir=target.x>=u.x?1:-1;u.diveTarget=target.id;attack(u,p);u.diveTarget=null;}
+              }else{
+                u.action="fly";
+                if(u.orbitDest==null||Math.abs(u.x-u.orbitDest)<3)u.orbitDest=target.x+(u.x<target.x?46:-46);
+                move(u,u.orbitDest,p,true);u.airborne=true;
+              }
+              continue;
+            }
+          }
           u.action="fly";move(u,end,p,true);continue;
         }
         if(p.air&&u.x>=end-25)u.entered=true;
         const vaultGuards=guards.some(g=>g.hp>0&&!g.ballista&&!g.altar&&g.zone===(fort?2:0));
-        if(p.air&&!p.ranged&&u.entered&&vaultGuards){
+        if(p.air&&!p.ranged&&(u.entered||!fort)&&vaultGuards){
+          if(!fort&&frontGroundX!==null&&frontGroundX<end-140&&u.x>=frontGroundX+115){
+            const paceX=Math.min(end-90,frontGroundX+115);
+            u.action="fly";
+            if(u.x<paceX-2)move(u,paceX,p,true);
+            else u.airborne=true;
+            continue;
+          }
           // A flying melee unit dives briefly to strike, then climbs and
           // circles until the next strike is ready. Actual displacement
           // drives dodge; melee defenders can retaliate during a dive.
           const target=guards.filter(g=>g.hp>0&&!g.ballista&&!g.altar&&g.zone===(fort?2:0))
-            .sort((a,b)=>(focusGuardId?(Number(b.id===focusGuardId)-Number(a.id===focusGuardId)):0)||(["ranger","mage"].includes(b.cls)?1:0)-(["ranger","mage"].includes(a.cls)?1:0)||a.hp-b.hp)[0];
+            .sort((a,b)=>(focusGuardId?(Number(b.id===focusGuardId)-Number(a.id===focusGuardId)):0)||(["ranger","mage"].includes(b.cls)?1:0)-(["ranger","mage"].includes(a.cls)?1:0)||(!fort?Math.abs(a.x-u.x)-Math.abs(b.x-u.x):0)||a.hp-b.hp)[0];
           if(t>=u.next){
             const gap=Math.abs(target.x-u.x),reach=Math.max(45,p.meta.effectiveRange-8);
             // Begin descending before the strike, and wait for actual low
@@ -17935,17 +18242,16 @@
               u.action="dive";u.diving=true;
               if(gap>reach)move(u,target.x,p,true);
               else if((u.flightAltitude??0)<=30){
-                move(u,target.x+dir*36,p,true);
+                if(fort)move(u,target.x+dir*36,p,true);else u.dir=dir;
                 u.airborne=true;
-                u.diveTarget=target.id;attack(u,p);u.diveTarget=null;
-                log("dive",{actor:u.m.id,x:u.x,guard:target.id});
+                u.diveTarget=target.id;if(attack(u,p))log("dive",{actor:u.m.id,x:u.x,guard:target.id});u.diveTarget=null;
               }
               u.airborne=true;
             }
           }else{
             u.action="fly";
-            if(u.orbitDest==null||Math.abs(u.x-u.orbitDest)<3)u.orbitDest=u.x<end?end+66:end-66;
-            move(u,u.orbitDest,p,true);
+            if(u.orbitDest==null||Math.abs(u.x-u.orbitDest)<3)u.orbitDest=fort?(u.x<end?end+66:end-66):Math.max(0,Math.min(end+28,target.x+(u.x<target.x?48:-48)));
+            move(u,u.orbitDest,p,true);u.airborne=true;
           }
           continue;
         }
@@ -17998,6 +18304,21 @@
         if(u.flightAltitude<.15&&wanted===0)u.flightAltitude=0;
         u.verticalSpeed=(u.flightAltitude-prev)/dt;
       }
+      if(t%1===0){
+        for(const g of guards){
+          if(g.hp<=0||g.ballista||g.elevated||g.janusDreadUntil>t)continue;
+          const fire=raidFires.filter(z=>z.until>t&&Math.abs(g.x-z.x)<=z.radius).sort((a,b)=>b.dps-a.dps)[0];
+          if(fire&&g.glueUntil>t){g.glueUntil=0;g.glueBurnUntil=t+3;}
+          const d=Math.max(fire?.dps||0,g.glueBurnUntil>t?4:0);
+          if(d){hitGuard(g,d,"fire");if(g.hp<=0)log("guardDown",{guard:g.id,x:g.x,elevated:g.elevated,dir:1});}
+        }
+        for(const u of units.filter(alive)){
+          if(u.airborne||u.flightAltitude>6)continue;
+          const fire=raidFires.filter(z=>z.owner!==u.m.id&&z.until>t&&Math.abs(u.x-z.x)<=z.radius).sort((a,b)=>b.dps-a.dps)[0];
+          if(fire){const m=u.m,amount=mitigateAmpDamage(Math.max(0,Math.round(fire.dps*(1-getPartResistance("body",m.bodyId,"fire",m)/100))),raidProfile(m).mods,"fire");
+            m.bodyHp=Math.max(0,m.bodyHp-amount);if(amount)log("fireDamage",{actor:m.id,x:u.x,amount});if(m.bodyHp<=0){dropLoot(u);log("death",{actor:m.id,x:u.x});}}
+        }
+      }
       for(const a of altars){
         if(a.altarKind!=="heal"||a.hp<=0||t<a.next)continue;
         const targets=guards.filter(g=>g.hp>0&&!g.ballista&&g.hp<g.maxHp&&Math.abs(g.x-a.x)<=a.auraRadius);
@@ -18010,7 +18331,21 @@
       // Ground units may only assault a guard they can reach; missiles from
       // walls can target air units, melee cannot hit a passing flyer.
       for(const g of guards){
-        if(g.ballista||g.altar||g.hp<=0||t<g.next||t<g.control)continue;
+        if(g.ballista||g.altar||g.hp<=0||t<g.next||t<g.control||g.stunned>0||g.raidCage)continue;
+        // Same rescue windows as the dungeon, in the fixed side-view lane.
+        const stone=guards.find(h=>h!==g&&h.hp>0&&h.petrifiedUntil>t&&Math.abs(h.x-g.x)<=48&&!innerCross(h.x,g.x));
+        const cage=guards.find(h=>h!==g&&h.hp>0&&h.raidCage&&["knight","breaker","cleric"].includes(g.cls)&&Math.abs(h.x-g.x)<=95&&!innerCross(h.x,g.x));
+        if(!g.pendingAction&&(cage||stone)){
+          const target=cage||stone,kind=cage?"cage":"stone";
+          if(g.raidRescue?.id!==target.id)g.raidRescue={id:target.id,kind,remaining:cage?(g.cls==="breaker"?.7:g.cls==="knight"?.85:1.15):3};
+          g.raidRescue.remaining-=dt*(g.janusDreadUntil>t?janusControlRate(g):1);
+          if(g.raidRescue.remaining<=0){
+            if(cage){const owner=units.find(u=>u.m.id===cage.raidCage?.owner);if(owner)releaseRaidCage(owner,cage,"rescued");}
+            else{stone.petrifiedUntil=t;stone.control=Math.min(stone.control||t,t);stone.petrifyImmuneUntil=t+5;log("stoneRescue",{guard:g.id,target:stone.id,x:stone.x});}
+            g.raidRescue=null;g.next=t+.7;
+          }
+          continue;
+        }else g.raidRescue=null;
         const ranged=["ranger","mage","cleric"].includes(g.cls);
         if(g.cls==="cleric"){
           const ally=guards.filter(h=>h.hp>0&&!h.ballista&&h.zone===g.zone&&h.hp<h.maxHp).sort((a,b)=>a.hp-b.hp)[0];
@@ -18019,7 +18354,7 @@
           }
         }
         if(g.pendingAction){
-          g.pendingAction.remaining-=dt;
+          g.pendingAction.remaining-=dt*(g.janusDreadUntil>t?janusControlRate(g):1);
           if(g.pendingAction.remaining>0)continue;
           const action=g.pendingAction;g.pendingAction=null;
           if(action.id==="first_aid"){
@@ -18078,17 +18413,19 @@
     if(frames.at(-1)?.t!==t)snapshot();
     const survivors=units.filter(u=>u.escaped&&u.m.bodyHp>0);
     const gold=survivors.reduce((n,u)=>n+u.loot,0);
+    const recoveredParts=units.filter(u=>u.escaped&&u.m.bodyHp>0).flatMap(u=>(u.salvageCargo||[]).map(p=>({...p,carrier:u.m.id})));
+    const recoveredKeys=new Set(recoveredParts.map(p=>p.key));
     const results=units.map(u=>{
       const lostParts=Object.values(u.detached),dead=u.m.bodyHp<=0,stranded=!u.escaped&&!dead;
       if((dead||stranded)&&!u.m.nativeKind)for(const kind of ["head","body","leg","wing"]){
         const id=u.start[kind+"Id"];
-        if(id&&hpPart(u.start,kind)>0&&!u.detached[kind])lostParts.push({kind,id,uid:u.start.partUids?.[kind]||null,x:u.x,t:Math.min(t,maxT),reason:dead?"wreck":"abandoned"});
+        if(id&&hpPart(u.start,kind)>0&&!u.detached[kind]&&!recoveredKeys.has(u.m.id+":"+kind))lostParts.push({kind,id,uid:u.start.partUids?.[kind]||null,x:u.x,t:Math.min(t,maxT),reason:dead?"wreck":"abandoned"});
       }
       return {id:u.m.id,initial:u.start,final:u.m,escaped:u.escaped,dead,loot:u.escaped?u.loot:0,stranded,lostParts,
         damaged:["head","body","leg","wing"].some(k=>hpPart(u.m,k)<hpPart(u.start,k))};
     });
     const losses=results.reduce((n,r)=>n+(r.dead||r.stranded?raidUnitValue(r.initial):Math.max(0,raidUnitValue(r.initial)-raidUnitValue(r.final))+(r.damaged?6:0)),0);
-    return {frames,events,guards,results,gold,gate,innerGate,tactic:activeTactic,focusGuardId,orderedRetreat,facilities:d.innerGateHp?[{id:"outer",x:wall,maxHp:d.gateHp},{id:"inner",x:innerWall,maxHp:d.innerGateHp}]:undefined,vaultGold,droppedGold:drops.reduce((n,p)=>n+p.gold,0),guardCount:count,guardDead:guards.filter(g=>!g.altar&&g.hp<=0).length,losses,teamValue:original.reduce((n,m)=>n+raidUnitValue(m),0),duration:Math.min(events.some(e=>e.type==="breathStart")?45:25,Math.max(10,(frames.at(-1)?.t||0)*(events.some(e=>e.type==="breathStart")?.85:.65)))};
+    return {frames,events,guards,results,recoveredParts,gold,gate,innerGate,lootX:end,tactic:activeTactic,focusGuardId,orderedRetreat,facilities:d.innerGateHp?[{id:"outer",x:wall,maxHp:d.gateHp},{id:"inner",x:innerWall,maxHp:d.innerGateHp}]:undefined,vaultGold,droppedGold:drops.reduce((n,p)=>n+p.gold,0),guardCount:count,guardDead:guards.filter(g=>!g.altar&&g.hp<=0).length,losses,teamValue:original.reduce((n,m)=>n+raidUnitValue(m),0),duration:Math.min(events.some(e=>e.type==="breathStart")?45:25,Math.max(10,(frames.at(-1)?.t||0)*(events.some(e=>e.type==="breathStart")?.85:.65)))};
   }
   // The forecast runs independent seeded trials of the same combat rules.
   // It never consumes the actual sortie RNG or mutates campaign state.
@@ -18210,6 +18547,10 @@
       if(res.final.slimeRegenCarry)m.slimeRegenCarry={...res.final.slimeRegenCarry};
       else delete m.slimeRegenCarry;
       m.awayOnRaid=false;m.crawling=m.legHp<=0;
+    }
+    for(const piece of o.recoveredParts||[]){
+      if(!PART_SLOT[piece.kind]||!(piece.hp>0))continue;
+      storeHomePartInstance(state,piece.kind,{uid:piece.uid||nextId(state,"part"),id:piece.id,hp:piece.hp,maxHp:piece.maxHp,used:true});
     }
     const infamyGain=o.orderedRetreat&&o.gold===0?Math.max(1,Math.floor(d.infamy/2)):d.infamy;
     state.gold+=o.gold;state.infamy=(state.infamy||0)+infamyGain;state.scoutIntel=null;
@@ -20274,14 +20615,14 @@
       return {
         kind: "machine_stolen",
         title: "🎰 摇奖机被搬走了",
-        body: "冒险者把祖父留下的投币造物机整个抬出了大门。没有了新部件，空荡荡的地下城再也撑不住下一轮人马，Aldren 只好收拾行李另谋出路。"
+        body: "冒险者把祖父留下来的摇奖机整个抬出了大门。没有了新部件，空荡荡的地下城再也撑不住下一轮人马，Aldren 只好收拾行李另谋出路。"
       };
     }
     if (state?.defeatKind === "machine_destroyed") {
       return {
         kind: "machine_destroyed",
         title: "💥 摇奖机彻底报废",
-        body: "流弹和乱飞的机关把祖父的投币造物机砸成了一堆冒烟的齿轮。看着满地零件，Aldren 叹了口气：这下连看门的家伙都没法摇了。"
+        body: "看着祖父留下来的摇奖机变成了一堆废铁，Aldren 坐在地上，泪水止不住流了下来。"
       };
     }
     if ((state?.infamy || 0) > 0) {
@@ -20294,7 +20635,7 @@
     return {
       kind: "owner_dead",
       title: "💀 宅邸被抄空了",
-      body: "冒险者本来就没打算下死手，只是顺手把 Aldren 打晕在了屋里。等他揉着脑袋醒来，摇奖机和满屋家当早被搬得一干二净，只剩四面空墙和冷掉的碎温泉池。"
+      body: "冒险者本来就没打算下死手，只是顺手把 Aldren 打晕扔在一边。等他醒来，摇奖机和满屋家当早被搬得一干二净，宝物库只剩下四面空墙。"
     };
   }
 
@@ -26172,7 +26513,7 @@
       for(let c=0;c<map.cols;c++){
         if(!inZone(c,r))continue;
         const t=map.tiles[r]?.[c];
-        if(t?.wall&&t.playerBuilt)score+=8;
+        if(t?.wall&&t.playerBuilt&&!t.homePerimeterInitialized&&!t.naturalBreachWall)score+=8;
       }
     }
     for(const g of state.gates||[]){
@@ -26889,7 +27230,7 @@
       }
     }
     const stubSpawns=state.heroes.map(h=>({
-      id:h.id,squadId:h.squadId||"guild-1",delay:h.spawnDelay||1
+      id:h.id,squadId:h.squadId||"guild-1",delay:h.spawnDelay||1,reclaimedGolem:!!h.reclaimedGolem
     }));
     const routed=homeGuildEntryRoster(state,stubSpawns,report);
     const byId=new Map(routed.map(r=>[r.id,r]));

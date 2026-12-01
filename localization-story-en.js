@@ -3,7 +3,7 @@
  const pairs=`
 直到讨伐队杀进地下城——四处乱轰的流弹直接炸毁了岩浆温泉与起居厅，仆从被打散，冒险者抱着宝箱与搜刮来的宝物，匆忙逃向大门！|Then adventurers stormed in. Stray blasts wrecked the hot spring and hall, scattered the servants, and sent the raiders fleeing with Aldren's treasures.
 书柜后面藏着暗室——祖父那台怪脾气的投币造物机竟然完好无损。|Hidden behind the bookcase is a secret room. His grandfather's cranky old slot machine survived without a scratch.
-Aldren 投下一枚硬币，拉下摇杆。第一只魔偶就此诞生！|Aldren dropped in a coin and pulled the lever. His first golem was born!
+Aldren 拉下摇杆，第一只魔偶就此诞生！|Aldren pulled the lever. His first golem was born!
 （冒险者们停在大门外，没人拔武器。Aldren 探出头来看了一眼。）|(The adventurers wait outside the gate, weapons sheathed. Aldren peeks out.)
 “今天怎么不往里冲了？”|“Not charging in today?”
 冒险者团长|Expedition Leader
@@ -49,13 +49,13 @@ Aldren 没出门，冒险者也灰溜溜地走了。没过几天，公会就在�
 冒险者既没摸到 Aldren，也没带走什么值钱东西。宅邸彻底安静了下来，他可以继续独自泡着温泉，或者哪天想开了再主动去镇上露面。|The adventurers found neither Aldren nor any loot. With the estate finally quiet, he could go back to soaking in his hot spring, or head into town whenever he felt like it.
 后来，Aldren 真把魔偶租去了镇上。修水渠、搬石料、夜里帮着照亮街道，生意越做越顺。温泉早早修好了，门口也再没听见过撬锁的动静。|Before long, Aldren really did hire his golems out to the town. Between digging canals, hauling stone, and lighting the streets at night, business boomed. The hot spring was fixed in no time, and nobody ever picked his lock again.
 🎰 摇奖机被搬走了|🎰 The Slot Machine Was Stolen
-冒险者把祖父留下的投币造物机整个抬出了大门。没有了新部件，空荡荡的地下城再也撑不住下一轮人马，Aldren 只好收拾行李另谋出路。|The adventurers hauled his grandfather's slot machine straight out the front gate. Without new parts, the empty dungeon couldn't hold off another wave, leaving Aldren no choice but to pack his bags.
+冒险者把祖父留下来的摇奖机整个抬出了大门。没有了新部件，空荡荡的地下城再也撑不住下一轮人马，Aldren 只好收拾行李另谋出路。|The adventurers hauled Aldren's grandfather's slot machine straight out the front gate. Without new parts, the empty dungeon couldn't hold off another wave, leaving him no choice but to pack his bags.
 💥 摇奖机彻底报废|💥 The Slot Machine Is Wrecked
-流弹和乱飞的机关把祖父的投币造物机砸成了一堆冒烟的齿轮。看着满地零件，Aldren 叹了口气：这下连看门的家伙都没法摇了。|Stray spells and misfiring traps smashed his grandfather's slot machine into a heap of smoking gears. Looking over the scrap, Aldren sighed. No more spinning up door guards now.
+看着祖父留下来的摇奖机变成了一堆废铁，Aldren 坐在地上，泪水止不住流了下来。|His grandfather's slot machine was nothing but a pile of scrap now. Aldren sank to the floor, tears streaming down his face.
 💀 讨伐成功|💀 Bounty Claimed
 公会与王室的悬赏终于兑现了。Aldren 倒在了自己的寝室前，没能撑过这场讨伐——昔日令城镇头疼的地下城，就此彻底沉寂。|The guild and the crown finally collected their bounty. Aldren fell outside his bedchamber, and the dungeon that once plagued the town went silent for good.
 💀 宅邸被抄空了|💀 Cleaned Out
-冒险者本来就没打算下死手，只是顺手把 Aldren 打晕在了屋里。等他揉着脑袋醒来，摇奖机和满屋家当早被搬得一干二净，只剩四面空墙和冷掉的碎温泉池。|The adventurers weren't out for blood. They just knocked Aldren out cold. When he finally came to, the slot machine and everything else were gone, leaving four bare walls and a cold, wrecked hot spring.
+冒险者本来就没打算下死手，只是顺手把 Aldren 打晕扔在一边。等他醒来，摇奖机和满屋家当早被搬得一干二净，宝物库只剩下四面空墙。|The adventurers weren't out for blood. They just knocked Aldren out and tossed him aside. When he came to, the slot machine and everything in the manor were gone, and the vault was stripped down to its bare walls.
 打开宝箱|Open the Chest
 右键点击宝箱领取 500 金。|Right-click the chest to claim 500 gold.
 放下宝箱|Place the Chest

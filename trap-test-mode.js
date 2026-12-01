@@ -47,6 +47,9 @@
   s.unlockedTraps=[...new Set([...s.unlockedTraps,...S.getConstructionBlueprintIds()])];
   const goal=D.cellToWorld(s.map.treasureGoal.c,s.map.treasureGoal.r);
   S.moveChestTo(s,s.chests[0].id,goal.x,goal.y);
+  // Simulate one previously stolen head only for evil-route final-stage testing.
+  // Production roster construction chooses the golem's squad, entry and timing.
+  if(level===7&&infamy>0)s.raidSalvage=[{parts:{headId:'orc'},items:[{kind:'head',id:'orc',uid:'trap-test-captured-head'}],targetId:'dungeon_theft',value:1}];
   S.finishIntermission(s);refill(s);return s;
  }
  function parts(s){

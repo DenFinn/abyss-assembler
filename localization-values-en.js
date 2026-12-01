@@ -1,7 +1,7 @@
 (function(){
  'use strict';
  const pairs=`
-腿部超载：地面移速下降{{0}}|Legs Overloaded · Ground Speed Reduced {{0}}
+腿部超载：地面移速下降{{0}}|Legs Overloaded · Ground Speed -{{0}}
 盔甲蓄热，剩余 {{0}} 次1点火伤；雨水或寒冷能提前冷却。|Hot armor: {{0}} ticks of 1 fire damage left. Rain or frost cools it early.
 吸收剩余 {{0}} 点伤害。|Absorbs {{0}} more damage.
 正面格挡；盾剩余 {{0}} 点。|Frontal guard; {{0}} shield HP left.

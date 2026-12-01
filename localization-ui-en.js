@@ -7,11 +7,11 @@
 受到撞击 · 踉跄站稳|Bumped · Regaining footing
 被地板送回 · 踉跄站稳|Carried back · Regaining footing
 快速地板前排队 · 等待同伴尝试|Queuing at fast conveyor · Waiting for teammate
-速度档位 · 正常可逆行，快速阻挡逆行|Speed · Normal allows upstream running; Fast blocks it
+速度档位 · 正常可逆行，快速阻挡逆行|Speed · Normal allows running against the belt; Fast blocks it
 正常速度|Normal Speed
 快速|Fast
-快速档 · 阻挡冒险者逆行|Fast · Blocks adventurers running upstream
-正常档 · 冒险者可逆向跑过|Normal · Adventurers can run upstream
+快速档 · 阻挡冒险者逆行|Fast · Blocks adventurers running against it
+正常档 · 冒险者可逆向跑过|Normal · Adventurers can run against it
 只能布防时调整动力地板速度|Set conveyor speed before battle
 请选择正常或快速档|Choose Normal or Fast
 已设为快速档|Set to Fast
@@ -306,7 +306,7 @@ Shift 选择机关 · 1–9 切换|Shift to select · 1–9 to toggle
 槽已满|Slots Full
 智慧|Intellect
 智慧不足|Not enough Intellect
-体格不足|Not large enough
+体格不足|Not enough Size
 不可分配|Cannot assign
 条件不足|Requirements not met
 Aldren 已学会|Aldren has learned this
@@ -345,7 +345,7 @@ Aldren 专用：恢复20点生命|Aldren only: restore 20 HP
 🧹 收殓遗骸 · +1普通建材|🧹 Clear Wreckage · +1 Material
 战斗结束进入布防阶段才能清理|Clear wreckage during preparation
 原生魔物已死亡，无法通过修补复活。|This creature is dead. Repairs cannot revive it.
-躯干已毁，或者断腿爬行时间耗尽；死亡魔偶不能通过维修复活。未毁的散件只在战场内供存活魔偶捡拾，不是可自由拼装的库存。|Its body was destroyed or its legless crawl timer ran out; dead golems cannot be repaired. Living golems can scavenge intact parts on the field, but they do not go into storage.
+躯干已毁，或者断腿爬行时间耗尽；死亡魔偶不能通过维修复活。未毁的散件只在战场内供存活魔偶捡拾，不是可自由拼装的库存。|Destroyed when its body broke or it collapsed after losing its legs; dead golems cannot be repaired. Active golems can scavenge intact parts on the field, though scavenged parts do not go into storage.
 注意：清理将同时销毁尚未被存活魔偶捡起的头、腿等散件（包括稀有零件），仅回收普通材料|Clearing destroys all unclaimed parts, including rare ones, for ordinary materials.
 ⚠ 收殓会一并清除这只魔偶尚未被捡起的头、腿散件，包括稀有零件。建议先等幸存魔偶完成捡尸。|⚠ Clearing destroys unclaimed parts, including rare ones. Recover useful parts first.
 收殓魔偶遗骸|Clear Golem Wreckage
@@ -491,7 +491,7 @@ Aldren 专用：恢复20点生命|Aldren only: restore 20 HP
 摇奖完成后会自动展示新结果，操作角色留在机器旁。|Results appear when the spin ends. The operator stays nearby.
 关闭窗口（摇奖继续）|Close (Spin Continues)
 投入金币触媒，三个零件图案窗口高速旋转中……|The reels are spinning…
-提示：点击空白处或按 Space 可跳过转轮动画；普通结果仅入零件库存|Click the backdrop or press Space to skip. Parts go to storage.
+提示：点击空白处或按 Space 可跳过转轮动画；普通结果仅入零件库存|Click outside or press Space to skip. Parts go to storage.
 跳过等待|Skip Wait
 收入待命栏|Keep in Reserve
 派遣这批魔偶|Deploy These Golems

@@ -67,7 +67,7 @@
 石球滚过冒险者·碾压|Boulder Rolled over Adventurer
 💥石球坠坑二次撞击!|💥 Boulder Pit Impact!
 🪨 石球接着坠入坑底，造成二次撞击（敌我不分）！|🪨 Boulder fell into the pit for a second impact. Can hit allies.
-🪨石球沉入坑底|🪨 Boulder Sunk into Pit
+🪨石球沉入坑底|🪨 Boulder Sank into Pit
 🪨石球坠入翻板!|🪨 Boulder Fell Through Trapdoor!
 🪨两石弹性碰撞|🪨 Boulders Collided
 🦴沉重残骸撞击|🦴 Heavy Wreckage Impact

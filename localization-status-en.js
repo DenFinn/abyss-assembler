@@ -3,14 +3,14 @@
   const pairs=`
 ⚡强电失能|⚡ Electric Lock
 强烈放电使动作短暂停止；同一目标4秒内不会再次被强电失能或短路。|A strong discharge briefly stops actions. Electric lock and short circuit share a 4-second recovery per target.
-⚡电控恢复|⚡ Electric Control Recovery
+⚡电控恢复|⚡ Shock Stun Immunity
 强电失能和短路暂不能再次触发；电伤与麻痹仍然有效。|Electric lock and short circuit cannot trigger again yet. Shock damage and paralysis still apply.
 机械核心暂时停机，与强电失能共用4秒恢复间隔。|The mechanical core briefly shuts down. It shares a 4-second recovery with electric lock.
 💥失衡|💥 Staggered
 重击短暂打断架势；同类失衡有恢复间隔，伤害与击退仍会生效。|A heavy hit briefly breaks stance. Repeated weakness staggers have a recovery window. Damage and knockback still apply.
 蓄力受击可中断；重击短暂失衡|Windups can be interrupted; heavy hits briefly stagger
-持续电伤并麻痹；手动接通时短暂强电失能，同一目标4秒内不可重复电控。|Continuous shock damage and paralysis. Switching on causes brief electric lock; electric control has a 4-second recovery per target.
-持续电伤与麻痹；手动接通时短暂强电失能，同一目标4秒内不可重复电控。|Continuous shock damage and paralysis. Switching on causes brief electric lock; electric control has a 4-second recovery per target.
+持续电伤并麻痹；手动接通时短暂强电失能，同一目标4秒内不可重复电控。|Continuous shock damage and paralysis. Switching on causes brief electric lock; shock stun has a 4-second recovery per target.
+持续电伤与麻痹；手动接通时短暂强电失能，同一目标4秒内不可重复电控。|Continuous shock damage and paralysis. Switching on causes brief electric lock; shock stun has a 4-second recovery per target.
 
 元素法师|Elementalist
 冻弹、冻水造路|Freeze bombs or water
@@ -61,7 +61,7 @@
 自带龙翼；近战命中后向近地1格放热3秒，每秒2点火伤并引燃黏胶。|Built-in dragon wings. Body melee hits leave a 1-tile heat field for 3s: 2 fire damage per second, ignites glue.
 轻中躯干可主动侧向机动，保持朝向并恢复原持续攻击；重型躯干无法侧移。|Light or medium bodies can sidestep while keeping aim, then resume fire. Heavy bodies cannot.
 移动快，承重低；搭配重型躯干时更容易断腿。|Fast but low load capacity. Heavy bodies make these legs easier to break.
-可飞行俯冲爪击；主动定向跃击无需翅膀，短跃后沿跃进方向推开周围敌人。|Dive claws while flying. Directed Leap needs no wings and pushes nearby enemies on landing.
+可飞行俯冲爪击；主动定向跃击无需翅膀，短跃后沿跃进方向推开周围敌人。|Diving claw attack while flying. Directed Leap needs no wings and pushes nearby enemies on landing.
 武器：攻击 +3（出售 10金）|Weapon: Attack +3 (Sell: 10g)
 防具：躯干上限 +7，攻击 +1（出售 12金）|Armor: Max Body HP +7, Attack +1 (Sell: 12g)
 装备：移速 +28，躯干 +2（出售 9金）|Equipment: Speed +28, Body HP +2 (Sell: 9g)
@@ -153,7 +153,7 @@ Aldren 主动释放：4格内魔偶攻击间隔缩短32%，持续4秒。|Aldren'
 升力不足：无法起飞|Not Enough Lift · Cannot Fly
 缺少头部：无法起飞|Head Missing · Cannot Fly
 升力充足：可以飞行|Enough Lift · Can Fly
-装翼后可俯冲爪击|Wings Enable Dive Claws
+装翼后可俯冲爪击|Wings Enable Diving Claws
 免疫腿部冻结；地面移动留冰打滑|Freeze-proof Legs · Leaves Ice
 绕后反踢 · 重装冲锋践踏|Rear Kick · Armored Trample
 无需翅膀：可主动定向跃击，推敌入坑|Wingless Directed Leap · Can Push Foes into Pits
@@ -173,7 +173,7 @@ Aldren 主动释放：4格内魔偶攻击间隔缩短32%，持续4秒。|Aldren'
 ❄脚部冻结|❄ Feet Frozen
 不能主动移动；仍可原地攻击与施法。|Cannot move voluntarily. Can still attack and cast in place.
 🔥热甲余温|🔥 Hot Armor
-无法行动，伤害减半，可由队友解救。|Cannot act. Takes half damage. Allies can rescue.
+无法行动，伤害减半，可由队友解救。|Cannot act. Takes half damage. Allies can rescue them.
 暂时无法正常行动。|Temporarily unable to act normally.
 ⚡麻痹 · 动作65%|⚡ Paralyzed · Action Speed 65%
 电击导致移动、攻击与施法变慢，但仍可行动。|Shock slows movement, attacks and spells, but does not prevent action.
@@ -218,7 +218,7 @@ Aldren 主动释放：4格内魔偶攻击间隔缩短32%，持续4秒。|Aldren'
 正在空中移动；仍可能被远程攻击。|Moving through the air. Ranged attacks can still hit.
 无法行动，受到伤害减半。|Cannot act. Takes half damage.
 行动暂时受到压制。|Actions temporarily suppressed.
-电流干扰驱动，移动和出招变慢，但没有被眩晕定住。|Current disrupts movement and attacks, but does not stun.
+电流干扰驱动，移动和出招变慢，但没有被眩晕定住。|Electrical current slows movement and attacks without stunning.
 绊索减速|Tethered
 移动能力受限。|Movement restricted.
 岩壳余热|Heated Shell

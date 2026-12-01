@@ -1126,11 +1126,18 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
 .modal-card li { margin-bottom: 6px; }
 #endingModal [hidden] { display:none !important; }
 #endingModal.evil-victory .modal-card { width:min(1000px,100%); background:linear-gradient(160deg,#1c2136,#151a2b); }
+#endingModal.defeat-screen .modal-card {
+  width:min(820px,100%);
+  background:linear-gradient(165deg,#221625 0%,#161524 58%,#11111d 100%);
+  border:1px solid #634050;
+  box-shadow:0 24px 56px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,200,170,0.08);
+}
 #endingModal.good-comic .modal-card { width:min(1180px,100%); }
 #endingModal.good-comic #endingCanvas { aspect-ratio:3.5; background:#090b12 !important; }
 #endingModal.good-comic #endingBody { font-size:clamp(13px,1.3vw,17px) !important; text-align:center; }
 #endingModal .ending-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 #endingModal.evil-victory #endingTitle { color:#ffd16b; font-size:clamp(19px,2.5vw,27px); }
+#endingModal.defeat-screen #endingTitle { color:#f5b971; font-size:clamp(20px,2.4vw,26px); letter-spacing:0.02em; text-shadow:0 2px 10px rgba(0,0,0,0.55); }
 #startupLanguage { padding:0; background:#1c1631; backdrop-filter:none; }
 #startupLanguage [hidden] { display:none !important; }
 #startupLanguage .title-screen {
@@ -1643,7 +1650,9 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
   #titleGate .title-gate-prompt { animation:none; opacity:1; }
 }
 #endingModal #endingIllustration { width:100%; height:auto; display:block; border-radius:12px; border:1px solid #82708c; margin:8px 0; }
+#endingModal.defeat-screen #endingCanvas { border-radius:12px !important; border:1px solid #754b5c !important; box-shadow:0 12px 28px rgba(0,0,0,0.55); background:#090b12 !important; }
 #endingModal.evil-victory #endingBody { white-space:pre-line; color:#f3e5c9; font-size:clamp(13px,1.55vw,17px) !important; line-height:1.55 !important; }
+#endingModal.defeat-screen #endingBody { color:#e8dce6; font-size:clamp(13.5px,1.45vw,16px) !important; line-height:1.65 !important; margin:12px 0 16px !important; }
 #endingModal .ending-divider { display:flex; align-items:center; gap:8px; color:#ffd16b; margin:8px 0; }
 #endingModal .ending-divider::before,#endingModal .ending-divider::after { content:""; flex:1; height:2px; background:linear-gradient(90deg,transparent,#ffd16b); }
 #endingModal .ending-divider::after { transform:scaleX(-1); }
@@ -2519,13 +2528,13 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
 <script src="./dungeon_map.js?v=learned-route-v1-owner-last-sighting-v1-wet-route-risk-v2-adaptive-approach-v1-raised-roost-risk-v1-south-breach-v1-20261201-20261130-water-ai-v1-target-preview-v1-hero-belt-v1-golem-floor-v1-vault-loot-v2"></script>
 <script src="./arcane-reflector.js?v=20261124-long-ballistics"></script>
 <script src="./machine-haul.js?v=20261130-haul-v2"></script>
-<script src="./sim.js?v=20261201-rc5-breach-specialist-v1-battle-perf-v5-sight-lab-return-home-v1-pit-friendly-trigger-v1-direct-route-v1-repair-pose-v1-yeti-ground-contact-v1-faucet-doorway-v1-bomb-water-v1-bomb-ice-fracture-v1-lava-evap-v1-independent-grid-v1-lava-heat-distance-v2-retreat-progress-v1-owner-piston-v1-natural-thaw-v1"></script>
+<script src="./sim.js?v=20261201-rc5-breach-specialist-v1-battle-perf-v5-sight-lab-return-home-v1-pit-friendly-trigger-v1-direct-route-v1-repair-pose-v1-yeti-ground-contact-v1-faucet-doorway-v1-bomb-water-v1-bomb-ice-fracture-v1-lava-evap-v1-independent-grid-v1-lava-heat-distance-v2-retreat-progress-v1-owner-piston-v1-natural-thaw-v1-raid-gait-v2-raid-systems-v1-raid-parts-v2-guard-parity-v1-raid-reinforcement-v1"></script>
 <script src="./save.js?v=20261129-prep-pause-v1-three-chests-v1-chest-explore-v2"></script>
 <script src="./glue-visuals.js?v=20261129-elements-v1"></script>
 <script src="./character-motion-clock.js"></script>
 <script src="./character-action-catalog.js"></script>
 <script src="./character-runtime-data.js?v=20261127-aldren-directions-v1"></script>
-<script src="./character-runtime.js?v=20261127-aldren-directions-v1-haul-v2"></script>
+<script src="./character-runtime.js?v=20261127-aldren-directions-v1-haul-v2-assassin-facing-v1-raid-gait-v2"></script>
 <script src="./combat-vfx.js?v=20261201-rc5-water-arc-cache-v3-silhouette-ice-fracture-v2-natural-thaw-v1"></script>
 <script src="./sprites.js?v=20261130-slot-unify-v4-common-griffin-yeti-v1-hover-pose-v1-upright-flight-v2"></script>
 <script src="./prep-scout-art.js?v=20261129-limited-counterplay-v1-scout-hazard-v1"></script>
@@ -2544,13 +2553,14 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
 <script src="./investiture-motion-data.js?v=20261124-royal-v11"></script><script src="./investiture-motion.js?v=20261124-royal-v11"></script>
 <script src="./royal-ceremony.js?v=20261124-royal-v11"></script>
 <script src="./cinema-world.js?v=20261124-treasury-defense-v6"></script><script src="./dispatch-film.js?v=20261124-gather-v1-gather-team-v2-gather-speed-skip-v3-combat-audio-v1"></script>
-<script src="./intermission-cinema.js?v=20261201-intermission-ui-v1"></script>
+<script src="./intermission-cinema.js?v=20261201-intermission-ui-v1-raid-gait-v2-raid-systems-v1-raid-parts-v2-return-salvage-v1"></script>
 <script src="./hero-inspector.js?v=20261201-rc5"></script>
 <script src="./unit-inspector.js?v=20261130-inspector-cargo-tabs-v2"></script>
 <script src="./spin-reward-ui.js?v=20261124-prize-icons-tooltip-localized-v2-common-griffin-yeti-v1"></script>
 <script src="./enemy-edge-indicators.js?v=20261201-enemy-hud-v2"></script>
 <script src="./trap-test-mode.js?v=20261127-corona-no-set-v1"></script>
 <script src="./estate-build-art.js?v=20261129-faucet-pause-ux-v1"></script>
-<script src="./main.js?v=20261201-rc5-render-cache-v11-worker-protocol-intermission-ui-v1-return-home-v2-move-label-v1-independent-grid-v1-test-toolbar-v1-floor-layer-v1"></script>
+<script src="./raid-test-mode.js?v=1-raid-history-v1-raid-systems-v1-raid-reinforcement-v1"></script>
+<script src="./main.js?v=20261201-rc5-render-cache-v11-worker-protocol-intermission-ui-v1-return-home-v2-move-label-v1-independent-grid-v1-test-toolbar-v1-floor-layer-v1-raid-test-v1-raid-history-v1"></script>
 </body>
 </html>

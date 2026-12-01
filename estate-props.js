@@ -1167,5 +1167,5 @@
     }
     g.restore();
   }
-  window.EstateProps={contactShadow,drawFurniture,drawMachine,hitsMachine,hitsShelf,drawVault,drawVaultHoard,drawVaultHoardColumnOverlay,drawWarehouses,drawStorage,drawPlanning,drawWorkshop,hitsWorkshop,drawChestSprite};
+  window.EstateProps={contactShadow,drawFurniture,drawMachine,drawHauledMachine,drawPortableMachine,hitsMachine,hitsShelf,drawVault,drawVaultHoard,drawVaultHoardColumnOverlay,drawWarehouses,drawStorage,drawPlanning,drawWorkshop,hitsWorkshop,drawChestSprite};
 }());

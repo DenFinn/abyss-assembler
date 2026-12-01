@@ -6,7 +6,7 @@
 🌲 伐木|🌲 Fell Timber
 只有关间休整时可以派遣|Send expeditions between stages
 请等当前派遣的魔偶回来|Wait for the current expedition to return
-请选择尚能行动、未被派出的魔偶|Choose mobile golems that are not already away
+请选择尚能行动、未被派出的魔偶|Select available golems that can still move
 敌情不明|Unknown Enemy Strength
 注意远程敌人的射界，利用墙角与埋伏截击|Watch enemy firing lines. Corners and ambushes can help.
 敌军前排较硬，宜用迂回路径与多点火力|Durable enemy front line. Consider flanking and several firing angles.
@@ -30,7 +30,7 @@
 魔偶负载过重，无法带回建材|Golems overloaded; cannot carry materials home
 稳推|Steady Advance
 远程骚扰|Skirmish
-拉远消耗、优先保命：受反击伤 -22%，远程保持安全距离，推进稍慢|Stay at range and preserve the team. Return damage taken -22%; slower advance.
+拉远消耗、优先保命：受反击伤 -22%，远程保持安全距离，推进稍慢|Keep your distance and stay safe. Take 22% less counterattack damage; slower advance.
 优先集火|Focus Fire
 立即撤退|Retreat Now
 中止战斗立刻撤离，撤退减伤 25% 并带回已抢战利品|Retreat immediately with stolen loot. Damage taken -25% while withdrawing.
@@ -64,7 +64,7 @@
 · 下次守军|· Next Defenders
 人| units
 城镇务工已取消|Town job cancelled
-旧版派遣已取消，魔偶与派遣机会已归还。|Outdated expedition cancelled. Golems and expedition chance returned.
+旧版派遣已取消，魔偶与派遣机会已归还。|Outdated expedition cancelled. Golems and expedition slot refunded.
 奇遇|Discovery
 意外|Mishap
 ，出售 +|; sold for +

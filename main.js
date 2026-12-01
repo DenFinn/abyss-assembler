@@ -14,6 +14,7 @@
   let state = Sim.enableFlatMechanics(Sim.createGameState());
   const storyPreview=new URLSearchParams(location.search).get("preview");
   const trapTestMode=new URLSearchParams(location.search).get('test')==='traps';
+  const raidTestMode=new URLSearchParams(location.search).get('test')==='raids';
   const workerLabMode=trapTestMode&&new URLSearchParams(location.search).get('worker')==='1';
   let workerLab=null;
   const royalStoryPreview=storyPreview==="royal-story",goodStoryPreview=storyPreview==="good-story";
@@ -163,9 +164,9 @@
     },
     en: {
       bedroomTitle:"⚔ Stand at the Bedchamber",
-      bedroomBody:"The royal expedition finally reached the bedchamber door, only to be beaten back by Aldren and his golems.\nOut of patience, the crown secretly recruited four notorious specialists from across the realm.\nFootsteps gather outside once more—all Aldren ever wanted was a quiet bath, yet they practically crowned him Demon Lord.",
+      bedroomBody:"The royal expedition finally reached the bedchamber door, only to be beaten back by Aldren and his golems.\nOut of patience, the crown secretly recruited four notorious specialists from across the realm.\nFootsteps echo outside once more—all Aldren ever wanted was a quiet soak, yet they practically crowned him Demon Lord.",
       warTitle:"⚔ The Dungeon That Never Falls",
-      warBody:"The expedition never even reached the bedchamber—traps and golems sent them packing long before that.\nToo embarrassed to send regulars again, the crown secretly recruited four notorious specialists.\nFootsteps gather outside once more—all Aldren ever wanted was a quiet bath, yet they practically crowned him Demon Lord.",
+      warBody:"The expedition never even reached the bedchamber—traps and golems sent them packing long before that.\nToo embarrassed to send regulars again, the crown secretly recruited four notorious specialists.\nFootsteps echo outside once more—all Aldren ever wanted was a quiet soak, yet they practically crowned him Demon Lord.",
       tagline:"— The gates swing open again, and the real trouble starts now.",
       close:"View Battle Record", restart:"Play Again", hp:"HP remaining"
     }
@@ -180,12 +181,22 @@
   function updateEndingPresentation(endSum,isDefeat=false){
     const evil=!isDefeat&&isEvilCampaignVictory(state);
     endingModal.classList.toggle("evil-victory",evil);
+    endingModal.classList.toggle("defeat-screen",isDefeat);
     const good=!isDefeat&&endSum.kind==="goodwill_epiphany";
     endingModal.classList.toggle("good-comic",good);
-    setupDPR(endingCanvas,good?1120:640,good?320:220);
+    setupDPR(endingCanvas,good?1120:isDefeat?732:640,good?320:isDefeat?290:220);
     document.getElementById("btnEndingPage").hidden=!good;
     document.getElementById("endingCanvas").hidden=evil;
-    for(const id of ["endingIllustration","endingTagline","endingDivider"])
+    const ill=document.getElementById("endingIllustration");
+    if(evil){
+      ill.src="assets/endings/evil-victory.webp";
+      ill.width=916;
+      ill.height=299;
+      ill.hidden=false;
+    }else{
+      ill.hidden=true;
+    }
+    for(const id of ["endingTagline","endingDivider"])
       document.getElementById(id).hidden=!evil;
     const locale=getEvilEndingLocale();
     const evilCopy=evil?evilEndingCopy[locale]:null;
@@ -7974,82 +7985,573 @@
   function drawEndingCanvas() {
     if(isEvilCampaignVictory(state))return;
     const W = 640, H = 220, g = endingCtx;
-    g.clearRect(0, 0, W, H);
     const t = endingTime;
     if (state.phase === "defeat") {
+      const W2 = 732, H2 = 290;
+      g.clearRect(0, 0, W2, H2);
+      g.fillStyle = "#090b12";
+      g.fillRect(0, 0, W2, H2);
       const defKind = state.defeatKind || "owner_dead";
-      const sky = g.createLinearGradient(0, 0, 0, H);
-      sky.addColorStop(0, "#120f1c");
-      sky.addColorStop(1, "#2a1926");
-      g.fillStyle = sky;
-      g.fillRect(0, 0, W, H);
-      g.fillStyle = "#332433";
-      g.fillRect(0, 168, W, 52);
-      g.strokeStyle = "#694e61";
-      g.lineWidth = 2;
-      g.beginPath(); g.moveTo(0, 168); g.lineTo(W, 168); g.stroke();
-      if (defKind === "machine_stolen") {
-        g.fillStyle = "#171422"; g.strokeStyle = "#5c4d66"; g.lineWidth = 3;
-        g.beginPath(); g.roundRect(42, 64, 96, 104, [48, 48, 0, 0]); g.fill(); g.stroke();
-        const drift = (t * 18) % 60;
-        Sprites.drawDemonLordCharacter(g, 164, 168, 0.85, t, "idle", "sad", { facing: 1 });
-        Sprites.drawAdventurer(g, 370 + drift, 168, 0.82, { cls: "knight", tier: "bronze", gender: "male", ko: false, presentationWalk: true }, t, true);
-        Sprites.drawAdventurer(g, 455 + drift, 168, 0.80, { cls: "breaker", tier: "iron", gender: "male", ko: false, presentationWalk: true }, t, true);
-        g.save();
-        g.translate(412 + drift, 128 + Math.sin(t * 6) * 2);
-        g.fillStyle = "#d99b38"; g.strokeStyle = "#5c3b16"; g.lineWidth = 2;
-        g.beginPath(); g.roundRect(-24, -22, 48, 44, 6); g.fill(); g.stroke();
-        g.fillStyle = "#22182b"; g.fillRect(-16, -12, 32, 16);
-        g.fillStyle = "#ffe694"; g.font = "bold 10px sans-serif"; g.textAlign = "center"; g.fillText("777", 0, 0);
-        g.restore();
-      } else if (defKind === "machine_destroyed") {
-        g.fillStyle = "#231a2c"; g.fillRect(190, 56, 260, 112);
-        g.save();
-        g.translate(335, 146); g.rotate(-0.22);
-        g.fillStyle = "#7a5b3a"; g.strokeStyle = "#3a291a"; g.lineWidth = 2.5;
-        g.beginPath(); g.roundRect(-34, -30, 68, 56, 7); g.fill(); g.stroke();
-        g.fillStyle = "#191520"; g.fillRect(-22, -16, 44, 20);
-        g.strokeStyle = "#ef665b"; g.lineWidth = 2;
-        g.beginPath(); g.moveTo(-18, -24); g.lineTo(14, 10); g.moveTo(16, -20); g.lineTo(-10, 12); g.stroke();
-        g.restore();
-        for (let i = 0; i < 4; i++) {
-          const sy = 112 - ((t * 22 + i * 24) % 68);
-          const sx = 330 + Math.sin(t * 2 + i) * 14 + (i - 1.5) * 8;
-          g.fillStyle = `rgba(170,175,195,${Math.max(0, 0.48 - (112 - sy) / 140)})`;
-          g.beginPath(); g.arc(sx, sy, 8 + (112 - sy) * 0.12, 0, Math.PI * 2); g.fill();
+
+      const drawManorHall = (px, py, pw, ph, opts = {}) => {
+        const floorY = py + (opts.floorOffset ?? 198);
+        const wallH = floorY - 52 - py;
+        const wpGrad = g.createLinearGradient(px, py, px, floorY - 52);
+        wpGrad.addColorStop(0, opts.dim ? "#351520" : "#4d1e2b");
+        wpGrad.addColorStop(1, opts.dim ? "#261018" : "#3b1722");
+        g.fillStyle = wpGrad;
+        g.fillRect(px, py, pw, Math.max(0, wallH));
+
+        g.strokeStyle = opts.dim ? "rgba(218, 170, 95, 0.12)" : "rgba(218, 170, 95, 0.19)";
+        g.lineWidth = 1.2;
+        for (let dy = py + 16; dy < floorY - 56; dy += 26) {
+          for (let dx = px + 18; dx < px + pw - 10; dx += 28) {
+            g.beginPath();
+            g.moveTo(dx, dy - 7); g.lineTo(dx + 6, dy); g.lineTo(dx, dy + 7); g.lineTo(dx - 6, dy);
+            g.closePath(); g.stroke();
+          }
         }
-        Sprites.drawDemonLordCharacter(g, 220, 168, 0.90, t, "idle", "sad", { facing: 1 });
-      } else if ((state.infamy || 0) > 0) {
-        g.fillStyle = "#24111a"; g.fillRect(0, 0, W, 168);
-        g.fillStyle = "#1b1422"; g.strokeStyle = "#5c3b46"; g.lineWidth = 3;
-        g.beginPath(); g.roundRect(410, 64, 116, 104, [56, 56, 0, 0]); g.fill(); g.stroke();
+        g.strokeStyle = "rgba(28, 10, 16, 0.28)";
+        g.lineWidth = 1;
+        for (let sx = px + 56; sx < px + pw - 20; sx += 56) {
+          g.beginPath(); g.moveTo(sx, py); g.lineTo(sx, floorY - 52); g.stroke();
+        }
+
+        // Stone wainscot & molding rail
+        g.fillStyle = "#2b2a3b";
+        g.fillRect(px, floorY - 52, pw, 52);
+        g.fillStyle = "#524c66";
+        g.fillRect(px, floorY - 57, pw, 6);
+        g.strokeStyle = "#191724"; g.lineWidth = 1.5;
+        for (let wx = px + 10; wx < px + pw - 60; wx += 54) {
+          g.strokeRect(wx, floorY - 45, 42, 36);
+        }
+
+        // Peeling wallpaper exposing scarred masonry + soot
+        if (opts.tear) {
+          const wpX = px + opts.tear.x, wpY = py + opts.tear.y;
+          const tearPoly = [
+            [wpX + 26, wpY + 14], [wpX + 94, wpY + 8], [wpX + 110, wpY + 50],
+            [wpX + 88, wpY + 84], [wpX + 34, wpY + 80], [wpX + 14, wpY + 44]
+          ];
+          g.save();
+          g.beginPath();
+          tearPoly.forEach(([tx, ty], i) => i === 0 ? g.moveTo(tx, ty) : g.lineTo(tx, ty));
+          g.closePath();
+          g.fillStyle = "#2b3143"; g.fill();
+          g.save(); g.clip();
+          g.strokeStyle = "#181c29"; g.lineWidth = 1.6;
+          for (let by = wpY + 6; by < wpY + 92; by += 16) {
+            const bOff = ((Math.floor(by / 16) % 2) * 14);
+            for (let bx = wpX + 4 + bOff; bx < wpX + 120; bx += 28) g.strokeRect(bx, by, 28, 16);
+          }
+          const sootG = g.createRadialGradient(wpX + 62, wpY + 46, 2, wpX + 62, wpY + 46, 30);
+          sootG.addColorStop(0, "rgba(12, 10, 14, 0.56)");
+          sootG.addColorStop(1, "rgba(12, 10, 14, 0)");
+          g.fillStyle = sootG;
+          g.fillRect(wpX + 18, wpY + 12, 90, 70);
+          g.restore();
+          g.beginPath();
+          tearPoly.forEach(([tx, ty], i) => i === 0 ? g.moveTo(tx, ty) : g.lineTo(tx, ty));
+          g.closePath();
+          g.strokeStyle = "#1c1016"; g.lineWidth = 1.8; g.stroke();
+          g.fillStyle = "#c9b897"; g.strokeStyle = "#2b1d1c"; g.lineWidth = 1.4;
+          g.beginPath();
+          g.moveTo(wpX + 34, wpY + 80); g.quadraticCurveTo(wpX + 50, wpY + 97, wpX + 74, wpY + 93); g.lineTo(wpX + 88, wpY + 84); g.closePath();
+          g.fill(); g.stroke();
+          g.restore();
+        }
+
+        // Askew demon-crest banner
+        if (opts.bannerX !== undefined) {
+          const banX = px + opts.bannerX, banY = py + 32;
+          g.save();
+          g.fillStyle = "#d9a238"; g.strokeStyle = "#191520"; g.lineWidth = 1.5;
+          g.beginPath(); g.arc(banX, banY - 12, 3, 0, Math.PI * 2); g.fill(); g.stroke();
+          g.strokeStyle = "#cbb68a"; g.lineWidth = 1.4;
+          g.beginPath(); g.moveTo(banX - 15, banY + 2); g.lineTo(banX, banY - 12); g.lineTo(banX + 16, banY - 2); g.stroke();
+          g.translate(banX, banY);
+          g.rotate(0.13);
+          g.fillStyle = "#d9a238"; g.strokeStyle = "#191520"; g.lineWidth = 1.5;
+          g.fillRect(-20, -3, 40, 5); g.strokeRect(-20, -3, 40, 5);
+          g.fillStyle = "#8a1e33"; g.strokeStyle = "#1b1016"; g.lineWidth = 1.7;
+          g.beginPath();
+          g.moveTo(-16, 2); g.lineTo(16, 2); g.lineTo(16, 60); g.lineTo(3, 46); g.lineTo(-1, 56); g.lineTo(-16, 62);
+          g.closePath(); g.fill(); g.stroke();
+          g.strokeStyle = "#f4b94c"; g.lineWidth = 1.4;
+          g.beginPath(); g.moveTo(-12, 5); g.lineTo(-12, 53); g.moveTo(12, 5); g.lineTo(12, 51); g.stroke();
+          g.fillStyle = "#ffe078"; g.strokeStyle = "#7a5112"; g.lineWidth = 1.1;
+          g.beginPath(); g.moveTo(0, 15); g.lineTo(8, 26); g.lineTo(0, 37); g.lineTo(-8, 26); g.closePath(); g.fill(); g.stroke();
+          g.restore();
+        }
+
+        // Wall torch sconces
+        for (const [txOff, tyOff] of (opts.torches || [])) {
+          const trX = px + txOff, trY = py + tyOff;
+          g.fillStyle = "#48516e"; g.fillRect(trX - 3, trY, 6, 17);
+          const tg = g.createRadialGradient(trX, trY - 4, 2, trX, trY - 4, opts.dim ? 24 : 34);
+          tg.addColorStop(0, opts.dim ? "rgba(255, 178, 82, 0.24)" : "rgba(255, 198, 92, 0.36)");
+          tg.addColorStop(1, "rgba(255, 140, 40, 0)");
+          g.fillStyle = tg;
+          g.beginPath(); g.arc(trX, trY - 4, 34, 0, Math.PI * 2); g.fill();
+          g.fillStyle = opts.dim ? "#d97624" : "#ff8c28";
+          g.beginPath(); g.arc(trX, trY - 3, (opts.dim ? 3.8 : 4.8) + Math.sin(t * 13 + txOff) * 0.8, 0, Math.PI * 2); g.fill();
+        }
+
+        // Archway on right (underground staircase exit OR bedchamber door)
+        if (opts.arch) {
+          const archW = 92, archH = 148;
+          const archX = px + pw - archW - 24, archY = floorY - archH;
+          const archCx = archX + archW * 0.5;
+          g.fillStyle = "#464e66"; g.strokeStyle = "#141724"; g.lineWidth = 2.4;
+          g.beginPath(); g.roundRect(archX - 10, archY - 10, archW + 20, archH + 10, [(archW + 20) * 0.5, (archW + 20) * 0.5, 0, 0]); g.fill(); g.stroke();
+          g.save();
+          g.beginPath(); g.roundRect(archX, archY, archW, archH, [archW * 0.5, archW * 0.5, 0, 0]); g.clip();
+          if (opts.arch === "exit") {
+            const tunG = g.createLinearGradient(archX, archY, archX, floorY);
+            tunG.addColorStop(0, "#0b0e17"); tunG.addColorStop(0.55, "#151a28"); tunG.addColorStop(1, "#232a3d");
+            g.fillStyle = tunG; g.fillRect(archX, archY, archW, archH);
+            for (let step = 1; step <= 3; step++) {
+              const inset = step * 11, topOff = step * 18;
+              g.strokeStyle = step === 3 ? "#131724" : "#2e354a"; g.lineWidth = 2;
+              g.beginPath();
+              g.roundRect(archX + inset, archY + topOff, archW - inset * 2, archH - topOff - step * 14, [(archW - inset * 2) * 0.5, (archW - inset * 2) * 0.5, 0, 0]);
+              g.stroke();
+            }
+            for (let st = 0; st < 6; st++) {
+              const stW = archW - st * 10, stX = archCx - stW * 0.5, stY = floorY - (st + 1) * 9;
+              g.fillStyle = st % 2 === 0 ? "#2b3246" : "#222839";
+              g.strokeStyle = "#111420"; g.lineWidth = 1.4;
+              g.fillRect(stX, stY, stW, 9); g.strokeRect(stX, stY, stW, 9);
+            }
+          } else {
+            // Bedchamber interior + ajar oak door
+            const bedG = g.createLinearGradient(archX, archY, archX, floorY);
+            bedG.addColorStop(0, "#120c1a"); bedG.addColorStop(1, "#24162d");
+            g.fillStyle = bedG; g.fillRect(archX, archY, archW, archH);
+            g.fillStyle = "rgba(180, 120, 210, 0.10)";
+            g.beginPath(); g.ellipse(archCx, floorY - 34, 28, 18, 0, 0, Math.PI * 2); g.fill();
+            g.fillStyle = "#4d2f1e"; g.strokeStyle = "#161216"; g.lineWidth = 2;
+            g.beginPath(); g.roundRect(archX + archW - 30, archY + 8, 30, archH - 8, [16, 0, 0, 0]); g.fill(); g.stroke();
+            g.fillStyle = "#7a8499";
+            g.fillRect(archX + archW - 30, archY + 52, 30, 5);
+            g.fillRect(archX + archW - 30, archY + 104, 30, 5);
+            g.fillStyle = "#d9a238"; g.beginPath(); g.arc(archX + archW - 22, archY + 78, 3.2, 0, Math.PI * 2); g.fill();
+          }
+          g.restore();
+          g.strokeStyle = "#1a1f2e"; g.lineWidth = 2;
+          g.beginPath(); g.roundRect(archX, archY, archW, archH, [archW * 0.5, archW * 0.5, 0, 0]); g.stroke();
+        }
+
+        // Slate flagstone floor
+        g.fillStyle = "#3a4158";
+        g.fillRect(px, floorY, pw, ph - (floorY - py));
+        g.fillStyle = "#525b78";
+        g.fillRect(px, floorY, pw, 5);
+        g.strokeStyle = "#232838"; g.lineWidth = 1.7;
+        for (let row = 0; row < 3; row++) {
+          const ry = floorY + 24 + row * 26;
+          g.beginPath(); g.moveTo(px, ry); g.lineTo(px + pw, ry); g.stroke();
+          for (let col = (row % 2) * 28; col < pw; col += 56) {
+            g.beginPath(); g.moveTo(px + col, ry - 24); g.lineTo(px + col - 10, ry); g.stroke();
+          }
+        }
+        return floorY;
+      };
+
+      const drawEmptyPlinth = (cx, floorY) => {
         g.save();
-        g.translate(220, 162); g.rotate(-1.38);
-        Sprites.drawDemonLordCharacter(g, 0, 0, 0.90, t, "idle", "sad", { facing: 1 });
+        g.fillStyle = "rgba(18, 20, 32, 0.45)";
+        g.beginPath(); g.ellipse(cx, floorY + 12, 42, 9, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#2a3042"; g.strokeStyle = "#171b28"; g.lineWidth = 1.8;
+        g.beginPath(); g.roundRect(cx - 34, floorY + 2, 68, 13, 3); g.fill(); g.stroke();
+        g.strokeStyle = "rgba(170, 180, 210, 0.25)"; g.lineWidth = 1.2;
+        g.setLineDash([4, 4]);
+        g.strokeRect(cx - 26, floorY - 4, 52, 8);
+        g.setLineDash([]);
         g.restore();
-        g.strokeStyle = "#dce4f0"; g.lineWidth = 3;
-        g.beginPath(); g.moveTo(350, 106); g.lineTo(350, 168); g.stroke();
-        g.strokeStyle = "#ffd24d"; g.lineWidth = 4;
-        g.beginPath(); g.moveTo(338, 120); g.lineTo(362, 120); g.stroke();
-        g.fillStyle = "#b83b35";
-        g.beginPath(); g.moveTo(350, 108); g.lineTo(392, 118 + Math.sin(t * 3) * 3); g.lineTo(350, 130); g.closePath(); g.fill();
-        g.fillStyle = "#f4efe4"; g.strokeStyle = "#4d3826"; g.lineWidth = 1;
-        g.save(); g.translate(290, 163); g.rotate(0.25); g.fillRect(-12, -8, 24, 16); g.strokeRect(-12, -8, 24, 16); g.restore();
+      };
+
+      if (defKind === "machine_stolen") {
+        drawComicPanel(g, 8, 8, 716, 274, (px, py, pw, ph) => {
+          const floorY = drawManorHall(px, py, pw, ph, {
+            torches: [[76, 102], [460, 102]],
+            bannerX: 280,
+            arch: "exit",
+            floorOffset: 196
+          });
+          drawEmptyPlinth(px + 206, floorY);
+
+          // Dropped gold coins trail
+          for (const [cx, cy] of [[256, 18], [304, 24], [358, 16], [412, 22], [472, 15]]) {
+            g.fillStyle = "#ffd84d"; g.strokeStyle = "#8a5c12"; g.lineWidth = 1.2;
+            g.beginPath(); g.ellipse(px + cx, floorY + cy, 4, 2.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+          }
+
+          // Angry-chasing Aldren from prologue facing right toward the thieves
+          const drewChase = globalThis.CharacterRuntime?.drawIntroOwnerChase?.(g, px + 136, floorY + 26, 0.92, t, true);
+          if (!drewChase) {
+            Sprites.drawDemonLordCharacter(g, px + 136, floorY + 24, 1.04, t, "idle", "sad", { facing: 1 });
+          }
+
+          // Two adventurers hauling the canonical 3D stepped slot machine on two wooden poles
+          const travel = (t * 22) % 62;
+          const kx = px + 318 + travel;
+          const bx = px + 462 + travel;
+          const haulY = floorY + 24;
+          const bob = Math.sin(t * 7) * 1.6;
+          for (let i = 0; i < 3; i++) {
+            const dx = kx - 22 - i * 18 - ((t * 16) % 12);
+            const alpha = Math.max(0.1, 0.34 - i * 0.09);
+            g.fillStyle = `rgba(205, 198, 214, ${alpha})`;
+            g.beginPath(); g.arc(dx, floorY + 22 - i * 2, 6 + i * 2, 0, Math.PI * 2); g.fill();
+          }
+          Sprites.drawAdventurer(g, kx, haulY, 0.94, { cls: "knight", tier: "bronze", gender: "male", ko: false, presentationWalk: true }, t, true);
+          Sprites.drawAdventurer(g, bx, haulY, 0.94, { cls: "breaker", tier: "iron", gender: "male", ko: false, presentationWalk: true }, t, true);
+
+          if (window.EstateProps?.drawHauledMachine) {
+            const haulState = {
+              heroes: [{ id: "a", x: -50, y: 0 }, { id: "b", x: 50, y: 0 }],
+              machineCarrierId: "a",
+              machineHelperId: "b",
+              machineHp: 120,
+              machineMaxHp: 120
+            };
+            g.save();
+            g.translate((kx + bx) * 0.5, haulY);
+            g.scale(1.42, 1.42);
+            window.EstateProps.drawHauledMachine(g, haulState, {
+              x: 0,
+              y: 0,
+              offset: -50 + bob,
+              angle: Math.sin(t * 3.5) * 0.025,
+              carried: true,
+              up: 1,
+              bob
+            });
+            g.restore();
+          } else {
+            g.save();
+            g.translate((kx + bx) * 0.5, floorY - 36 - Math.abs(bob));
+            g.rotate(-0.06 + Math.sin(t * 7) * 0.025);
+            Sprites.drawAlchemySlotMachine(g, -36, -44, 72, 88, { compact: true, t });
+            g.restore();
+          }
+        }, "#d9a04c");
+      } else if (defKind === "machine_destroyed") {
+        drawComicPanel(g, 8, 8, 716, 274, (px, py, pw, ph) => {
+          const floorY = drawManorHall(px, py, pw, ph, {
+            dim: true,
+            tear: { x: 256, y: 26 },
+            torches: [[112, 102], [588, 102]],
+            floorOffset: 196
+          });
+          // Floor scorch & cracked flagstones under wreckage
+          const scG = g.createRadialGradient(px + 448, floorY + 22, 10, px + 448, floorY + 22, 96);
+          scG.addColorStop(0, "rgba(12, 10, 14, 0.62)");
+          scG.addColorStop(1, "rgba(12, 10, 14, 0)");
+          g.fillStyle = scG;
+          g.beginPath(); g.ellipse(px + 448, floorY + 22, 96, 26, 0, 0, Math.PI * 2); g.fill();
+
+          // Aldren sitting/kneeling slumped on the floor crying
+          const ax = px + 194 + Math.sin(t * 14) * 0.6;
+          const ay = floorY + 26;
+          const drewCry = globalThis.CharacterRuntime?.drawOwner?.(g, ax, ay, 1.15, "down_exhausted", 0.64, 1);
+          if (!drewCry) {
+            Sprites.drawDemonLordCharacter(g, ax, ay - 2, 1.04, t, "idle", "sad", { facing: 1 });
+          }
+          // Subtle gloom lines above head
+          g.strokeStyle = "rgba(110, 140, 210, 0.45)";
+          g.lineWidth = 1.4;
+          for (let i = 0; i < 3; i++) {
+            const gx = ax - 10 + i * 10;
+            g.beginPath(); g.moveTo(gx, ay - 62); g.lineTo(gx, ay - 52); g.stroke();
+          }
+          // Animated falling teardrops & tiny floor splashes
+          for (let i = 0; i < 4; i++) {
+            const dropP = (t * 1.15 + i * 0.25) % 1;
+            const side = i % 2 === 0 ? -4 : 6;
+            const tx = ax + 8 + side;
+            const ty = ay - 30 + dropP * 28;
+            if (dropP < 0.82) {
+              g.fillStyle = "#7fd4ff";
+              g.beginPath();
+              g.moveTo(tx, ty - 4);
+              g.quadraticCurveTo(tx + 3, ty + 1, tx, ty + 3);
+              g.quadraticCurveTo(tx - 3, ty + 1, tx, ty - 4);
+              g.fill();
+              g.fillStyle = "#d8f4ff";
+              g.beginPath(); g.arc(tx - 0.5, ty, 0.9, 0, Math.PI * 2); g.fill();
+            } else {
+              const sp = (dropP - 0.82) / 0.18;
+              g.strokeStyle = `rgba(127, 212, 255, ${1 - sp})`;
+              g.lineWidth = 1.2;
+              g.beginPath(); g.ellipse(tx, ay - 1, 2 + sp * 6, 1 + sp * 2, 0, 0, Math.PI * 2); g.stroke();
+            }
+          }
+
+          // Tipped 3D stepped portable slot machine on its side
+          if (window.EstateProps?.drawPortableMachine) {
+            g.save();
+            g.translate(px + 448, floorY + 24);
+            g.scale(1.35, 1.35);
+            window.EstateProps.drawPortableMachine(g, {}, { x: 0, y: 0, offset: -27, angle: -0.78, carried: false });
+            g.strokeStyle = "#19131c"; g.lineWidth = 1.8;
+            g.beginPath();
+            g.moveTo(-22, -32); g.lineTo(-8, -18); g.lineTo(-14, -6);
+            g.moveTo(10, -34); g.lineTo(2, -16);
+            g.stroke();
+            g.restore();
+          } else {
+            g.save();
+            g.translate(px + 448, floorY - 22);
+            g.rotate(-0.19);
+            Sprites.drawAlchemySlotMachine(g, -46, -56, 92, 112, { compact: true, dusty: true, t: 0 });
+            g.restore();
+          }
+
+          // Scattered gears, coiled spring & coins
+          for (const [gx, gy, r] of [[374, 24, 9], [516, 26, 8], [418, 34, 6]]) {
+            g.save();
+            g.translate(px + gx, floorY + gy);
+            g.fillStyle = "#b88438"; g.strokeStyle = "#2b1d12"; g.lineWidth = 1.4;
+            g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill(); g.stroke();
+            g.fillStyle = "#232838"; g.beginPath(); g.arc(0, 0, r * 0.42, 0, Math.PI * 2); g.fill();
+            g.restore();
+          }
+          g.strokeStyle = "#94a0b8"; g.lineWidth = 2;
+          g.beginPath();
+          for (let s = 0; s < 5; s++) {
+            const sx = px + 486 + s * 6, sy = floorY + 24 + (s % 2 === 0 ? -4 : 4);
+            if (s === 0) g.moveTo(sx, sy); else g.lineTo(sx, sy);
+          }
+          g.stroke();
+
+          // Rising smoke plumes & dying embers
+          for (let i = 0; i < 5; i++) {
+            const rise = (t * 24 + i * 20) % 92;
+            const sx = px + 442 + Math.sin(t * 2.4 + i) * 14 + (i - 2) * 9;
+            const sy = floorY - 28 - rise;
+            g.fillStyle = `rgba(176, 182, 202, ${Math.max(0, 0.42 - rise / 210)})`;
+            g.beginPath(); g.arc(sx, sy, 8 + rise * 0.13, 0, Math.PI * 2); g.fill();
+          }
+          for (let i = 0; i < 4; i++) {
+            const rise = (t * 34 + i * 26) % 70;
+            g.fillStyle = `rgba(255, 148, 62, ${Math.max(0, 0.85 - rise / 75)})`;
+            g.beginPath(); g.arc(px + 428 + i * 14 + Math.sin(t * 5 + i) * 5, floorY - 10 - rise, 2, 0, Math.PI * 2); g.fill();
+          }
+        }, "#d96b52");
+      } else if ((state.infamy || 0) > 0) {
+        drawComicPanel(g, 8, 8, 716, 274, (px, py, pw, ph) => {
+          const floorY = drawManorHall(px, py, pw, ph, {
+            dim: true,
+            tear: { x: 164, y: 24 },
+            bannerX: 392,
+            torches: [[88, 102], [534, 102]],
+            arch: "bedchamber",
+            floorOffset: 196
+          });
+
+          // Cracked flagstones around planted banner spear
+          const spX = px + 474, spFloorY = floorY + 26;
+          g.strokeStyle = "#11131d"; g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(spX, spFloorY); g.lineTo(spX - 18, spFloorY + 6);
+          g.moveTo(spX, spFloorY); g.lineTo(spX + 16, spFloorY + 8);
+          g.moveTo(spX, spFloorY); g.lineTo(spX - 6, spFloorY + 12);
+          g.stroke();
+
+          // Real in-game Aldren collapse animation
+          const collapseP = Math.min(1, 0.55 + t * 0.45);
+          const drewOwner = globalThis.CharacterRuntime?.drawOwner?.(g, px + 216, floorY + 26, 1.15, "down_back", collapseP, 1);
+          if (!drewOwner) {
+            g.save();
+            g.translate(px + 216, floorY + 20); g.rotate(-1.38);
+            Sprites.drawDemonLordCharacter(g, 0, 0, 1.02, t, "idle", "sad", { facing: 1 });
+            g.restore();
+          }
+
+          // Crumpled bounty parchment scroll with red wax seal & scattered gold coins
+          g.save();
+          g.translate(px + 332, floorY + 28);
+          g.rotate(0.16);
+          g.fillStyle = "rgba(10, 12, 18, 0.35)";
+          g.beginPath(); g.roundRect(-24, -12, 52, 30, 3); g.fill();
+          g.fillStyle = "#f2e3c2"; g.strokeStyle = "#4d3826"; g.lineWidth = 1.5;
+          g.beginPath(); g.roundRect(-26, -15, 52, 30, 3); g.fill(); g.stroke();
+          g.strokeStyle = "rgba(92, 68, 46, 0.45)"; g.lineWidth = 1.2;
+          g.beginPath(); g.moveTo(-16, -6); g.lineTo(14, -6); g.moveTo(-16, 1); g.lineTo(10, 1); g.stroke();
+          g.fillStyle = "#b8342e"; g.strokeStyle = "#5c1614"; g.lineWidth = 1.1;
+          g.beginPath(); g.arc(13, 8, 5, 0, Math.PI * 2); g.fill(); g.stroke();
+          g.restore();
+          for (const [cx, cy] of [[282, 30], [296, 36], [378, 32]]) {
+            g.fillStyle = "#ffd84d"; g.strokeStyle = "#8a5c12"; g.lineWidth = 1.2;
+            g.beginPath(); g.ellipse(px + cx, floorY + cy, 4, 2.5, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+          }
+
+          // Royal / Guild bounty banner spear planted in the floor
+          g.save();
+          g.fillStyle = "rgba(10, 12, 18, 0.35)";
+          g.beginPath(); g.ellipse(spX + 18, spFloorY + 4, 24, 5, 0, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = "#cfd8e8"; g.lineWidth = 3.6;
+          g.beginPath(); g.moveTo(spX, spFloorY); g.lineTo(spX, py + 58); g.stroke();
+          g.fillStyle = "#e4ebf5"; g.strokeStyle = "#2b3244"; g.lineWidth = 1.5;
+          g.beginPath(); g.moveTo(spX, py + 42); g.lineTo(spX + 7, py + 60); g.lineTo(spX - 7, py + 60); g.closePath(); g.fill(); g.stroke();
+          g.strokeStyle = "#ffd24d"; g.lineWidth = 4;
+          g.beginPath(); g.moveTo(spX - 12, py + 68); g.lineTo(spX + 12, py + 68); g.stroke();
+          const wave = Math.sin(t * 2.8) * 3.5;
+          g.fillStyle = "#a82a2a"; g.strokeStyle = "#2b1014"; g.lineWidth = 1.6;
+          g.beginPath();
+          g.moveTo(spX, py + 72);
+          g.quadraticCurveTo(spX + 34, py + 70 + wave * 0.5, spX + 68, py + 82 + wave);
+          g.lineTo(spX + 54, py + 94 + wave * 0.7);
+          g.lineTo(spX + 66, py + 108 + wave);
+          g.quadraticCurveTo(spX + 32, py + 102 + wave * 0.4, spX, py + 112);
+          g.closePath(); g.fill(); g.stroke();
+          // Golden crown emblem on banner
+          g.fillStyle = "#ffd452";
+          g.beginPath();
+          g.moveTo(spX + 18, py + 98 + wave * 0.25);
+          g.lineTo(spX + 16, py + 86 + wave * 0.25);
+          g.lineTo(spX + 22, py + 91 + wave * 0.25);
+          g.lineTo(spX + 26, py + 84 + wave * 0.25);
+          g.lineTo(spX + 30, py + 91 + wave * 0.25);
+          g.lineTo(spX + 36, py + 86 + wave * 0.25);
+          g.lineTo(spX + 34, py + 98 + wave * 0.25);
+          g.closePath(); g.fill();
+          g.restore();
+
+          // Drifting embers
+          for (let i = 0; i < 6; i++) {
+            const rise = (t * 22 + i * 32) % 160;
+            g.fillStyle = `rgba(255, 160, 72, ${Math.max(0, 0.75 - rise / 180)})`;
+            g.beginPath(); g.arc(px + 545 + i * 18 + Math.sin(t * 3 + i) * 7, floorY + 12 - rise, 1.8, 0, Math.PI * 2); g.fill();
+          }
+        }, "#c85a53");
       } else {
-        g.fillStyle = "#161321"; g.strokeStyle = "#6c5563"; g.lineWidth = 3;
-        g.beginPath(); g.roundRect(410, 64, 116, 104, [56, 56, 0, 0]); g.fill(); g.stroke();
-        g.fillStyle = "#2b2030"; g.fillRect(422, 114, 92, 54);
-        g.fillStyle = "#4d3826"; g.strokeStyle = "#8c6943"; g.lineWidth = 2;
-        g.save(); g.translate(320, 158); g.rotate(-0.18);
-        g.fillRect(-18, -10, 36, 20); g.strokeRect(-18, -10, 36, 20);
-        g.fillStyle = "#1a131c"; g.fillRect(-14, -6, 28, 8);
-        g.restore();
-        g.fillStyle = "#8a7f96";
-        g.beginPath(); g.arc(282, 166, 4, 0, Math.PI * 2); g.arc(362, 165, 3, 0, Math.PI * 2); g.fill();
-        Sprites.drawDemonLordCharacter(g, 190, 170, 0.90, t, "idle", "sad", { facing: 1 });
+        // 2-panel comic split: Left ransacked manor hall + Right actual game broken hot spring
+        drawComicPanel(g, 8, 8, 434, 274, (px, py, pw, ph) => {
+          const floorY = drawManorHall(px, py, pw, ph, {
+            dim: true,
+            tear: { x: 162, y: 22 },
+            bannerX: 356,
+            torches: [[66, 102]],
+            floorOffset: 196
+          });
+          drawEmptyPlinth(px + 230, floorY);
+
+          // Overturned empty wooden treasure chest + scattered pottery shards
+          g.save();
+          g.translate(px + 346, floorY + 24);
+          g.rotate(-0.22);
+          g.fillStyle = "#5c3b24"; g.strokeStyle = "#191218"; g.lineWidth = 1.8;
+          g.beginPath(); g.roundRect(-24, -14, 48, 28, 4); g.fill(); g.stroke();
+          g.fillStyle = "#1d1522"; g.fillRect(-19, -9, 38, 12);
+          g.fillStyle = "#b58640"; g.fillRect(-24, 2, 48, 4);
+          g.restore();
+          for (const [sx, sy, sw] of [[296, 30, 8], [392, 32, 7], [322, 36, 5]]) {
+            g.fillStyle = "#8c5c4b"; g.strokeStyle = "#1d1418"; g.lineWidth = 1.1;
+            g.beginPath(); g.moveTo(px + sx, floorY + sy); g.lineTo(px + sx + sw, floorY + sy - 4); g.lineTo(px + sx + sw - 2, floorY + sy + 4); g.closePath(); g.fill(); g.stroke();
+          }
+
+          // Aldren slumped/dazed on the floor
+          const drewOwner = globalThis.CharacterRuntime?.drawOwner?.(g, px + 114, floorY + 26, 1.10, "down_exhausted", Math.min(1, 0.55 + t * 0.45), 1);
+          if (!drewOwner) {
+            Sprites.drawDemonLordCharacter(g, px + 114, floorY + 24, 1.02, t, "idle", "sad", { facing: 1 });
+          }
+          // Subtle dizzy stars orbiting above Aldren's head
+          for (let i = 0; i < 3; i++) {
+            const ang = t * 2.6 + i * ((Math.PI * 2) / 3);
+            const sx = px + 114 + Math.cos(ang) * 18;
+            const sy = floorY - 38 + Math.sin(ang) * 5;
+            g.fillStyle = "#ffe078";
+            g.beginPath(); g.arc(sx, sy, 2.2, 0, Math.PI * 2); g.fill();
+          }
+        }, "#9a82ab");
+
+        // Right panel: empty ransacked vault chamber matching EstateProps.drawVault
+        drawComicPanel(g, 450, 8, 274, 274, (px, py, pw, ph) => {
+          const vFloorY = py + 178;
+          const vWall = g.createLinearGradient(px, py, px, vFloorY);
+          vWall.addColorStop(0, "#191d29");
+          vWall.addColorStop(1, "#252a38");
+          g.fillStyle = vWall;
+          g.fillRect(px, py, pw, vFloorY - py);
+
+          // Stone masonry blocks & gold-trimmed vault wall border
+          g.strokeStyle = "rgba(196, 181, 151, 0.12)"; g.lineWidth = 1.4;
+          for (let ry = py + 14; ry < vFloorY; ry += 24) {
+            const off = (Math.floor((ry - py) / 24) % 2) * 20;
+            for (let rx = px - 10 + off; rx < px + pw; rx += 40) g.strokeRect(rx, ry, 40, 24);
+          }
+          g.strokeStyle = "#9f875d"; g.lineWidth = 2.4;
+          g.strokeRect(px + 10, py + 10, pw - 20, ph - 20);
+
+          // Hanging torn crimson-and-gold vault tapestry
+          g.strokeStyle = "#d0ad68"; g.lineWidth = 4;
+          g.beginPath(); g.moveTo(px + 86, py + 32); g.lineTo(px + 188, py + 32); g.stroke();
+          g.fillStyle = "#6a3046"; g.strokeStyle = "#b38f60"; g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(px + 94, py + 34); g.lineTo(px + 180, py + 34); g.lineTo(px + 176, py + 94);
+          g.lineTo(px + 150, py + 82); g.lineTo(px + 140, py + 108); g.lineTo(px + 124, py + 86); g.lineTo(px + 98, py + 96);
+          g.closePath(); g.fill(); g.stroke();
+
+          // Empty wooden/gold shelves on left & right walls
+          for (const sx of [px + 20, px + pw - 74]) {
+            g.fillStyle = "#342834"; g.strokeStyle = "#9f875d"; g.lineWidth = 1.6;
+            g.fillRect(sx, py + 62, 54, 88); g.strokeRect(sx, py + 62, 54, 88);
+            g.strokeStyle = "#c0a06a"; g.lineWidth = 2;
+            for (const sy of [py + 90, py + 120]) {
+              g.beginPath(); g.moveTo(sx + 3, sy); g.lineTo(sx + 51, sy); g.stroke();
+            }
+          }
+
+          // Marble-slate tiled vault floor + gold-rimmed diamond inlay
+          const mFloor = g.createLinearGradient(px, vFloorY, px + pw, py + ph);
+          mFloor.addColorStop(0, "#38414c"); mFloor.addColorStop(0.5, "#555361"); mFloor.addColorStop(1, "#292e3d");
+          g.fillStyle = mFloor;
+          g.fillRect(px, vFloorY, pw, ph - (vFloorY - py));
+          g.fillStyle = "#7a7682"; g.fillRect(px, vFloorY, pw, 4);
+          const vcx = px + pw * 0.5, vcy = vFloorY + 46;
+          g.save();
+          g.translate(vcx, vcy);
+          g.scale(1.5, 0.52);
+          g.rotate(Math.PI / 4);
+          g.fillStyle = "#514652"; g.strokeStyle = "#c0a06a"; g.lineWidth = 3.5;
+          g.fillRect(-38, -38, 76, 76); g.strokeRect(-38, -38, 76, 76);
+          g.restore();
+
+          // Center empty velvet crown display pedestal (no crown, no hoard)
+          g.fillStyle = "rgba(10, 12, 18, 0.35)";
+          g.beginPath(); g.roundRect(vcx - 28, vcy - 18, 56, 36, 5); g.fill();
+          g.fillStyle = "#202632"; g.strokeStyle = "#11151d"; g.lineWidth = 1.6;
+          g.beginPath(); g.roundRect(vcx - 28, vcy - 22, 56, 36, 5); g.fill(); g.stroke();
+          g.fillStyle = "#723d50"; g.strokeStyle = "#cfac69"; g.lineWidth = 1.8;
+          g.beginPath(); g.roundRect(vcx - 22, vcy - 19, 44, 24, 4); g.fill(); g.stroke();
+
+          // 2 stray forgotten coins & drifting dust motes in dim overhead light shaft
+          for (const [cx, cy] of [[vcx - 48, vcy + 20], [vcx + 52, vcy + 14]]) {
+            g.fillStyle = "#ffd84d"; g.strokeStyle = "#8a5c12"; g.lineWidth = 1.1;
+            g.beginPath(); g.ellipse(cx, cy, 3.6, 2.2, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+          }
+          const shaft = g.createLinearGradient(vcx, py, vcx, vcy + 10);
+          shaft.addColorStop(0, "rgba(215, 225, 250, 0.09)");
+          shaft.addColorStop(1, "rgba(215, 225, 250, 0)");
+          g.fillStyle = shaft;
+          g.beginPath();
+          g.moveTo(vcx - 24, py); g.lineTo(vcx + 24, py); g.lineTo(vcx + 64, vcy + 20); g.lineTo(vcx - 64, vcy + 20);
+          g.closePath(); g.fill();
+          for (let i = 0; i < 4; i++) {
+            const mx = vcx - 28 + i * 18 + Math.sin(t * 1.4 + i) * 5;
+            const my = py + 55 + ((t * 9 + i * 38) % 130);
+            g.fillStyle = "rgba(235, 226, 200, 0.28)";
+            g.beginPath(); g.arc(mx, my, 1.4, 0, Math.PI * 2); g.fill();
+          }
+        }, "#8c7a62");
       }
       return;
     }
+    g.clearRect(0, 0, W, H);
     const endSum = Sim.getEndingSummary(state);
 
     if (endSum.kind === "infamy_war") {
@@ -11117,7 +11619,7 @@
         }
       }, isPowered ? "#72d6ff" : "#e8c882");
     } else {
-      capEl.textContent = tr("Aldren 投下一枚硬币，拉下摇杆。第一只魔偶就此诞生！","Aldren dropped in a coin and pulled the lever. His first golem was born!");
+      capEl.textContent = tr("Aldren 拉下摇杆，第一只魔偶就此诞生！","Aldren pulled the lever. His first golem was born!");
 
       const starterTrio = Sim.HOME_PROLOGUE_GOLEM;
       const starterMeta = Sim.computeMonsterMeta(starterTrio.headId, starterTrio.bodyId, starterTrio.legId);
@@ -11357,7 +11859,7 @@
   function progressKey(){return `${state.wave}:${state.phase}:${state.homeEncounter||0}:${state.stageEncounter||0}`;}
   function saveProgress(reason='手动保存',notify=false){
     if(trapTestMode){const ok=window.TrapTestSession?.save()??false;if(notify)showToast(ok?'测试布置已独立保存': '测试存档保存失败，请检查浏览器存储权限',!ok);return ok;}
-    if(royalStoryPreview||goodStoryPreview||defeatPreview){if(notify)showToast("剧情预览不保存进度");return false;}
+    if(raidTestMode||royalStoryPreview||goodStoryPreview||defeatPreview){if(notify)showToast("剧情预览不保存进度");return false;}
     if(!saveReady){if(notify)showToast('请先进入游戏',true);return false;}
     let r;try{Sim.syncDiscoveredParts(state);r=Save.write(window.localStorage,state,reason);}catch{r={ok:false,reason:'浏览器未允许保存本地进度'};}
     saveStatus.classList.toggle('failed',!r.ok);
@@ -11366,7 +11868,7 @@
     if(notify||!r.ok)showToast(r.ok?'进度已保存到当前浏览器':r.reason,!r.ok);
     nextAutosave=Date.now()+15000;return r.ok;
   }
-  function readProgress(){if(trapTestMode||royalStoryPreview||goodStoryPreview||defeatPreview)return {ok:false,reason:"测试／预览不读取存档"};try{return Save.read(window.localStorage);}catch{return {ok:false,reason:'浏览器未允许读取本地存档'};}}
+  function readProgress(){if(trapTestMode||raidTestMode||royalStoryPreview||goodStoryPreview||defeatPreview)return {ok:false,reason:"测试／预览不读取存档"};try{return Save.read(window.localStorage);}catch{return {ok:false,reason:'浏览器未允许读取本地存档'};}}
   function openSaveMenu(intent='load',startup=false){
     keysDown.clear();const found=readProgress();saveMenuRecord=found.ok?found.record:null;saveMenuMode=intent;
     const menu=document.getElementById('saveMenu');menu.classList.add('open');
@@ -11978,7 +12480,51 @@
       }).catch(e=>{bar.querySelector('#trapTestSaveStatus').textContent='Worker 实验加载失败：'+e.message;});
     }
   }
-  if(trapTestMode){
+  if(raidTestMode){
+    const params=new URLSearchParams(location.search);
+    const n=Math.max(1,Math.min(6,Math.floor(Number(params.get('stage'))||1)));
+    const presets={progressive:'逐步升级目标',peaceful:'善人 · 无劫掠',caravan:'持续劫掠商队',treasury:'持续劫掠金库',manual:'手动配置'};
+    const explicit=params.get('history');
+    const preset=Object.hasOwn(presets,explicit)?explicit:(!explicit&&['infamy',...Sim.RAID_TARGETS.map(t=>t.id)].some(k=>params.has(k))?'manual':'progressive');
+    const initial=window.RaidTestMode.history(Sim,n,preset,{infamy:params.get('infamy'),wins:Object.fromEntries(Sim.RAID_TARGETS.map(t=>[t.id,params.get(t.id)]))});
+    state=window.RaidTestMode.create(Sim,n,initial.infamy,initial.wins);saveReady=false;
+    dispatchTutorialAcknowledged=true;hideTitleGateNow();
+    startupLanguage.classList.remove('open');introOverlay.classList.remove('open');
+    document.getElementById('saveMenu').classList.remove('open');
+    const bar=document.createElement('div');bar.id='raidTestToolbar';bar.style.cssText='display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;padding:5px 10px;background:#211b2b;color:#f3dfbc;border:1px solid #806d83;font-size:13px;flex:0 0 auto';
+    bar.innerHTML='<b>劫掠测试 · 不保存</b><label>已通关 <select id="raidTestStage">'+Array.from({length:6},(_,i)=>'<option value="'+(i+1)+'">第 '+(i+1)+' 关</option>').join('')+'</select></label><label>历史 <select id="raidTestHistory">'+Object.entries(presets).map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join('')+'</select></label><label>恶名 <input id="raidTestInfamy" type="number" min="0" max="20" style="width:45px"></label>'+Sim.RAID_TARGETS.map((t,i)=>'<label>'+['商队','货栈','金库'][i]+' <input aria-label="'+t.name+'历史成功次数" id="raidTestWin-'+t.id+'" type="number" min="0" style="width:40px"><small id="raidTestGuard-'+t.id+'"></small></label>').join('')+'<button id="raidTestLoad" type="button">载入 / 重试</button><span>'+Sim.getControlledCount(state)+'/'+state.controlCap+' 只</span><a href="./index.html" style="color:#ffe1a5">正式游戏</a>';
+    const card=intermModal.querySelector('.intermission-card');card.insertBefore(bar,card.firstChild);
+    const stageInput=bar.querySelector('#raidTestStage'),historyInput=bar.querySelector('#raidTestHistory'),infamyInput=bar.querySelector('#raidTestInfamy');
+    const winInput=id=>bar.querySelector('#raidTestWin-'+id);
+    stageInput.value=String(n);historyInput.value=preset;
+    let shown=initial;
+    function updateRaidTestHistory(fromInitial=false){
+      const manual=historyInput.value==='manual';
+      shown=fromInitial?initial:window.RaidTestMode.history(Sim,stageInput.value,historyInput.value,{infamy:infamyInput.value,wins:Object.fromEntries(Sim.RAID_TARGETS.map(t=>[t.id,winInput(t.id).value]))});
+      infamyInput.value=String(shown.infamy);infamyInput.disabled=!manual;
+      for(const t of Sim.RAID_TARGETS){
+        const input=winInput(t.id);input.value=String(shown.wins[t.id]);input.disabled=!manual;
+        input.max=String(shown.stage-1-Sim.RAID_TARGETS.filter(other=>other.id!==t.id).reduce((a,other)=>a+shown.wins[other.id],0));
+        bar.querySelector('#raidTestGuard-'+t.id).textContent='→'+shown.guardCounts[t.id]+'守军';
+      }
+    }
+    updateRaidTestHistory(true);
+    stageInput.onchange=()=>updateRaidTestHistory();
+    historyInput.onchange=()=>updateRaidTestHistory();
+    infamyInput.onchange=()=>updateRaidTestHistory();
+    for(const t of Sim.RAID_TARGETS)winInput(t.id).onchange=()=>updateRaidTestHistory();
+    bar.querySelector('#raidTestLoad').onclick=()=>{
+      updateRaidTestHistory();const q=new URLSearchParams(location.search);
+      q.set('test','raids');q.set('stage',String(shown.stage));q.set('history',historyInput.value);
+      for(const k of ['infamy',...Sim.RAID_TARGETS.map(t=>t.id)])q.delete(k);
+      if(historyInput.value==='manual'){q.set('infamy',String(shown.infamy));for(const t of Sim.RAID_TARGETS)q.set(t.id,String(shown.wins[t.id]));}
+      location.search=q.toString();
+    };
+    const back=document.getElementById('btnNextStage');back.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();location.reload();},true);back.textContent='重试本关';
+    fitTacticalCamera();syncUI();
+    selectedRaidMonsterIds.clear();state.monsters.forEach(m=>selectedRaidMonsterIds.add(m.id));syncIntermission();
+    window.RaidTestSession={get state(){return state;}};
+  } else if(trapTestMode){
     installTrapTestMode();
   } else if(goodStoryPreview){
     state.wave=3;state.stageEncounter=2;state.stageEncounterTotal=2;state.infamy=0;state.heroes=[];state.phase="battle";state.paused=false;

@@ -2,12 +2,12 @@
 (function(){
   'use strict';
   const pairs=`
-关闭水龙头|Closing faucet
-破坏水龙头|Destroying faucet
-协助关闭水龙头|Helping shut off faucet
+关闭水龙头|Closing water tap
+破坏水龙头|Destroying water tap
+协助关闭水龙头|Helping shut off water tap
 等待队友处理积水|Waiting for water clearance
-水龙头已关闭|Faucet closed
-接近水龙头|Approaching faucet
+水龙头已关闭|Water tap closed
+接近水龙头|Approaching water tap
 火焰蒸发积水|Evaporating water
 积水地面|Flooded floor
 搜刮财宝|Gathering treasure
@@ -145,7 +145,7 @@
 已发现的部件会永久保留在图鉴中。|Discovered entries stay in the catalog.
 未发现|Undiscovered
 获得后解锁资料|Acquire to reveal details
-＋ 新魔偶|＋ New Golem
+＋ 新魔偶|+ New Golem
 确认修改|Apply Refit
 确认组装|Assemble
 ↶ 重置|↶ Reset
@@ -208,7 +208,7 @@
 更换攻击目标|Change Target
 已取消目标锁定|Target lock cleared
 点击敌人或炸弹 · 右键或 Esc 取消|Click an enemy or bomb · Right-click or Esc cancels
-只能在战斗中指定攻击目标|Focus targets only during battle
+只能在战斗中指定攻击目标|Target focus can only be set during battle
 持续攻击方式|Sustained Attack
 持续攻击 · 选方向|Sustained Attack · Aim
 释放技能 · 选方向|Use Skill · Aim
@@ -301,7 +301,7 @@
 认识程度来自亲眼观察、实战接触、检查和队友／公会情报。|Familiarity is built through observation, encounters, inspection, and squad or guild reports.
 无携带补给|No supplies carried
 宝箱已空：冒险者已完成可疑地点搜索，开始撤离。|The vault is empty: the adventurers have finished searching suspicious sites and are retreating.
-每秒8点电伤并麻痹；积水导电随距离衰减，冻结积水仅弱导电。手动接通时短暂强电失能；同一目标4秒内不可重复电控。|Deals 8 shock damage per second and paralyzes. Water conducts with distance falloff; frozen water conducts weakly. Manual activation briefly disables the target; the same target cannot be shock-controlled again for 4 seconds.
+每秒8点电伤并麻痹；积水导电随距离衰减，冻结积水仅弱导电。手动接通时短暂强电失能；同一目标4秒内不可重复电控。|Deals 8 shock damage per second and paralyzes. Water conducts with distance falloff; frozen water conducts weakly. Manual activation briefly disables the target; the same target cannot be shock-stunned again for 4s.
 无|None
 生命 {{0}} / {{1}}|HP {{0}} / {{1}}
 攻击 {{0}}|Attack {{0}}
@@ -362,7 +362,7 @@
 对近身敌人连续刺击。|Delivers a flurry of close-range stabs.
 向目标区域倾泻箭雨。|Rains arrows down on a targeted area.
 消耗卷轴生成屏障以拦截滚石。|Consumes a scroll to create a barrier against boulders.
-施展护身法术保护自身。|Casts a protective spell on the caster.
+施展护身法术保护自身。|Casts a protective spell on themselves.
 {{0}}魔力|{{0}} MP
 引导{{0}}秒|Cast {{0}}s
 冷却{{0}}秒|Cooldown {{0}}s
@@ -730,10 +730,10 @@
 拆除墙体或设施。|Remove walls or devices.
 扩建房间。|Expand a room.
 铺设道路，加快移动。|Build roads for faster movement.
-伪装宝箱并伏击敌人。|Ambushes enemies disguised as a chest.
+伪装宝箱并伏击敌人。|Disguises itself as a chest to ambush enemies.
 室内外均可放水；发电机进水停止供电，电陷阱在水中正常放电，距离越远电伤越低。|Floods indoor and outdoor floors. Flooded generators stop supplying power; shock floors work in water, with damage falling off over distance.
 只能建在带⚡标记的地热岩面（天然熔岩裂隙）上，普通岩浆和普通地板不能建造。|Build only on geothermal rock marked ⚡ (not on regular lava or normal floors).
-直径56（每格96），按实际圆形扫掠范围撞击；选中魔偶右键推动|Diameter 56 (tile size 96). Hits by physical contact. Select a golem and right-click to push.
+直径56（每格96），按实际圆形扫掠范围撞击；选中魔偶右键推动|Hits anything in its path. Select a golem and right-click to push.
 铁刺、电陷阱可拖拽铺设多格；翻板与宝箱怪逐格安装。每格独立计费与供电。|Drag to place spikes or shock floors. Place trapdoors and mimics one at a time. Cost and power apply per tile.
 断电|Power Off
 暂停回收循环|Pause Recovery Loop
@@ -818,7 +818,7 @@ A开 / B关|A Open / B Closed
 连续摇奖 20 次 (800金)|20 spins (800g)
 连续摇奖 50 次 (2000金)|50 spins (2000g)
 投入金币触媒，三组零件槽高速旋转中……|The reels are spinning…
-提示：点击空白处或下方「跳过／收下」可快速跳过动画|Click the backdrop or Skip / Collect to skip.
+提示：点击空白处或下方「跳过／收下」可快速跳过动画|Click outside or click Skip / Collect to skip.
 ♻️ 回收|♻️ Sell
 🚀 立即出征|🚀 Deploy Now
 跳过 / 收下|Skip / Collect
@@ -1069,7 +1069,7 @@ A开 / B关|A Open / B Closed
 只能布防时恢复自动触发|Restore automatic triggering during preparation
 没有机关|No traps
 先在编组界面拆除该组或将机关移出编组|Remove the group or ungroup this trap first
-尖刺仅支持手动伸缩|Spikes support manual extend / retract only
+尖刺仅支持手动伸缩|Spikes can only be extended and retracted manually.
 已恢复自动触发|Automatic triggering restored
 当前无法操作墙面开关|Cannot use the wall switch now
 战斗已暂停，继续战斗后才能操作机关|Resume battle to operate the mechanism

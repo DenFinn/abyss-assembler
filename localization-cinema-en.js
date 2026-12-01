@@ -76,7 +76,7 @@
 抵达林地，砍伐路边的第一棵树。|At the woods, the golem fells its first tree.
 抵达采石点，击碎路边的岩石。|At the quarry, the golem breaks the first rock.
 在城镇外观察路线，记录情报。|Scouting routes outside town.
-在城镇工地搬运石料、砌墙务工。|Hauling stone and laying walls at the town worksite.
+在城镇工地搬运石料、砌墙务工。|Hauling stone and building walls at the town worksite.
 岩石碎裂，魔偶收集石料。|The rock breaks. The golem gathers the stone.
 树木倒下，魔偶收集木材。|The tree falls. The golem gathers the timber.
 抵达目标，收取本次战利品。|The golem reaches the target and collects the loot.
@@ -99,7 +99,7 @@
 关间纪事 · 派遣回放|Between Stages · Expedition Replay
 关间纪事 · 派遣实况|Between Stages · Expedition Live
 行程动画 · 可跳过动画，或继续关间操作。|Skip the scene or continue preparing.
-公会仅根据返回战报调整专长；招募阵容会用于下一关。|The guild adapts specialties from returned reports. These recruits fight next stage.
+公会仅根据返回战报调整专长；招募阵容会用于下一关。|The guild adjusts its lineup based on battle reports. These recruits deploy next stage.
 战死|Destroyed
 未归|Missing
 受损归来|Returned Damaged

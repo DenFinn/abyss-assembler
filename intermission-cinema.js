@@ -192,11 +192,11 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
    prop(1,x+dx,py,h,{withShadow:false});
   }
  }
- function hero(h,x,y,t,{walk=false,angle=0,scale=1.12,right=true,hit=false,attack=-99,groundY=Y,motion=null,shadowOn=true}={}){
+ function hero(h,x,y,t,{walk=false,angle=0,scale=1.12,right=true,hit=false,attack=-99,groundY=Y,motion=null,shadowOn=true,travel=null}={}){
   const lift=Math.max(0,groundY-y),shScale=Math.max(.35,1-lift/175);
   if(shadowOn)shadow(x,groundY+2,24*scale*shScale,.36*shScale);
   g.save();g.translate(x,y);g.rotate(angle);
-  Sprites.drawAdventurer(g,0,0,scale,{...h,hp:100,ko:false,noShadow:true,hitFlash:hit?.2:0,characterHitChannel:'blunt',characterTime:t,meleeSwing:!motion&&t>=attack&&t-attack<.6?{remaining:Math.max(0,.27-(t-attack))}:null,characterAction:motion&&t>=attack&&t-attack<.85?{motion,at:attack,contact:.35}:null,presentationWalk:walk,characterTravel:walk?t*72:0},t,right);
+  Sprites.drawAdventurer(g,0,0,scale,{...h,hp:100,ko:false,noShadow:true,hitFlash:hit?.2:0,characterHitChannel:'blunt',characterTime:t,meleeSwing:!motion&&t>=attack&&t-attack<.6?{remaining:Math.max(0,.27-(t-attack))}:null,characterAction:motion&&t>=attack&&t-attack<.85?{motion,at:attack,contact:.35}:null,presentationWalk:walk,characterTravel:walk?(travel??t*72):0},t,right);
   g.restore();
  }
  function actor(m,x,y,t,{walk=false,attack=-99,hit=-99,angle=0,right=true,scale=1.15,breath=false,charge=0,breathActive=false,breathPitch=0,onMouth=null,flightAmount,flightSpeed,verticalSpeed,flightDir,attackKind='melee',groundY=Y}={}){
@@ -251,15 +251,15 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
   const DOOR_X=938,DOOR_Y=236;
   // Helper: draw an adventurer entering from the guild archway or exiting out through it!
   function guildMember(h,standX,enterAt,exitAt,{holdPaper=false,salute=false}={}){
-   let x=standX,y=Y,scale=1.12,alpha=1,walk=false,right=true;
+   let x=standX,y=Y,scale=1.12,alpha=1,walk=false,right=true,travel=0;
    if(enterAt!=null){
     if(t<enterAt)return;
     const stepIn=ease((t-enterAt)/.55);
     const walkIn=ease((t-enterAt-.45)/2.0);
     if(t<enterAt+.55){
-     x=DOOR_X;y=DOOR_Y+(Y-DOOR_Y)*stepIn;scale=.78+stepIn*.34;alpha=stepIn;walk=true;right=false;
+     x=DOOR_X;y=DOOR_Y+(Y-DOOR_Y)*stepIn;scale=.78+stepIn*.34;alpha=stepIn;walk=true;right=false;travel=Math.abs(y-DOOR_Y);
     }else if(walkIn<1){
-     x=DOOR_X+(standX-DOOR_X)*walkIn;y=Y;walk=true;right=false;
+     x=DOOR_X+(standX-DOOR_X)*walkIn;y=Y;walk=true;right=false;travel=Math.abs(Y-DOOR_Y)+Math.abs(x-DOOR_X);
     }else{
      x=standX;y=Y;right=standX<520;
     }
@@ -269,16 +269,16 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
     const walkDur=dist/230;
     const walkOut=ease((t-exitAt)/walkDur);
     if(walkOut<1){
-     x=standX+(DOOR_X-standX)*walkOut;y=Y;walk=true;right=true;
+     x=standX+(DOOR_X-standX)*walkOut;y=Y;walk=true;right=true;travel=Math.abs(x-standX);
     }else{
      const stepOut=ease((t-exitAt-walkDur)/.65);
      if(stepOut>=1)return;
-     x=DOOR_X;y=Y-(Y-DOOR_Y)*stepOut;scale=1.12-stepOut*.34;alpha=1-stepOut;walk=true;right=true;
+     x=DOOR_X;y=Y-(Y-DOOR_Y)*stepOut;scale=1.12-stepOut*.34;alpha=1-stepOut;walk=true;right=true;travel=Math.abs(DOOR_X-standX)+Math.abs(Y-y);
     }
    }
    if(walk&&alpha>.5)walkDust(x,t,right?1:-1);
    g.save();g.globalAlpha*=alpha;
-   hero(h,x,y,t,{right,walk,scale,groundY:y,attack:salute&&t>8.1&&t<8.7?8.1:-99});
+   hero(h,x,y,t,{right,walk,scale,travel,groundY:y,attack:salute&&t>8.1&&t<8.7?8.1:-99});
    if(holdPaper&&t<exitAt)prop(a==='guild'||a==='bounty'?6:4,x+16,y-40,26);
    g.restore();
   }
@@ -371,7 +371,7 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
   const camera=Math.max(0,cameraX-350);
   const rate=Math.max(.01,frames.at(-1).t/o.duration),age=e=>(q-e.t)/rate;
   const nearbyEvents=o.events.filter(e=>(e.type==='ballistaFire'&&e.t<=q&&q<=e.impact)||(e.t>=q-1.05*rate&&e.t<=q+.36*rate)),recent=(type,id)=>nearbyEvents.filter(e=>e.type===type&&e.t<=q&&(e.actor===id||e.guard===id)).at(-1);
-  const gx=h=>100+h.x,gy=h=>h.ballista?Y-(h.platformHeight||185):h.elevated?Y-(r.targetId==='treasury'?109:88):Y+(h.fy||0)*.23;
+  const gx=h=>100+(f.guardPositions?.[h.id]!=null?f.guardPositions[h.id]+((n.guardPositions?.[h.id]??f.guardPositions[h.id])-f.guardPositions[h.id])*k:h.x),gy=h=>h.ballista?Y-(h.platformHeight||185):h.elevated?Y-(r.targetId==='treasury'?109:88):Y+(h.fy||0)*.23;
   const ay=(a,ax)=>{
    const following=n.actors.find(z=>z.id===a.id);
    if(Number.isFinite(a.lift)&&Number.isFinite(following?.lift))return Y-(a.lift+(following.lift-a.lift)*k);
@@ -397,7 +397,21 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
   }
   root.CinemaWorld.draw(g,{kind:'raid',camera,target:r.targetId,time:t,gateOpen:f.gate<=0,gateHp:f.gate,innerGateHp:f.innerGate,facilities:o.facilities});
   g.save();g.translate(-camera,0);
-  const vault=r.targetId==='caravan'?540:1060;
+  const vault=100+(o.lootX??(r.targetId==='caravan'?440:960));
+   for(const fire of f.firePatches||[]){
+    const px=100+fire.x;if(px+fire.radius<camera||px-fire.radius>camera+W)continue;
+    const alpha=clamp((fire.until-q)/.6);
+    g.save();g.globalAlpha=.65*alpha;g.fillStyle='rgba(250,107,40,.32)';g.beginPath();g.ellipse(px,Y+2,fire.radius,9,0,0,Math.PI*2);g.fill();
+    for(let j=0;j<5;j++){const xx=px+(j-2)*fire.radius*.38;const yy=Y-5-Math.sin(t*12+j*2)*3;g.fillStyle=j%2?'#ffab4e':'#ff7033';g.beginPath();g.moveTo(xx-4,Y);g.quadraticCurveTo(xx-8,yy-6,xx+2,yy-14);g.quadraticCurveTo(xx+9,yy-2,xx+5,Y);g.closePath();g.fill();}
+    g.restore();
+   }
+   for(const ice of f.icePatches||[]){
+    const px=100+ice.x;if(px+ice.radius<camera||px-ice.radius>camera+W)continue;
+    g.save();g.globalAlpha=.63*clamp((ice.until-q)/8);g.fillStyle='#a4dce9';g.strokeStyle='#e1fbff';g.lineWidth=1.5;
+    g.beginPath();g.ellipse(px,Y+2,ice.radius,11,0,0,Math.PI*2);g.fill();g.stroke();
+    for(let j=0;j<4;j++){const xx=px+(j-1.5)*19;line(xx-8,Y+4,xx+5,Y-4,'#e1fbff',1);}
+    g.restore();
+   }
   if(o.facilities)for(const facility of o.facilities){
    const hp=facility.id==='outer'?f.gate:f.innerGate;
    if(!(hp>0))continue;
@@ -405,7 +419,7 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
    if(px<camera-60||px>camera+W+60)continue;
    hpBar(px,py,hp,facility.maxHp,'#d5b373');
   }
-  if(f.vaultGold>0&&vault-camera<W+70)prop(3,vault+66,Y-4,48);
+  if(f.vaultGold>0&&vault-camera<W+70)prop(3,vault,Y-4,48);
   // Guards occupy fixed world positions, including the outbound AND inbound
   // journey. The defeated remain on the same platform or ground plane.
   const batteries=o.guards.filter(h=>h.ballista);
@@ -453,6 +467,9 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
    if(shooting){g.strokeStyle='#ffdf9a';g.lineWidth=2;g.beginPath();g.arc(27,0,9,0,Math.PI*2);g.stroke();}
    g.restore();
    const batteryHp=f.ballistaHps?.[battery.id]??f.ballistaHp;
+    if(live&&o.guards.some(a=>a.altar&&a.altarKind==='defense'&&f.guardIds.includes(a.id)&&Math.abs(battery.x-a.x)<=a.auraRadius)){
+     g.save();g.fillStyle='#5fb3ff';g.strokeStyle='#142235';g.lineWidth=1.5;g.beginPath();g.moveTo(px-6,roof-72);g.lineTo(px+6,roof-72);g.lineTo(px+6,roof-65);g.lineTo(px,roof-59);g.lineTo(px-6,roof-65);g.closePath();g.fill();g.stroke();g.restore();
+    }
    if(live&&px-camera>-60&&px-camera<W+60)liveRaidTargets.push({id:battery.id,x:px-camera,y:roof-15,rx:48,ry:72,isBallista:true,label:'重弩塔'});
     if(live&&batteryHp!=null)hpBar(px,Math.max(12,roof-55),batteryHp,battery.maxHp,'#d5b373');
    if(aiming){g.save();g.strokeStyle='rgba(255,187,114,.62)';g.lineWidth=1.5;g.setLineDash([7,6]);g.beginPath();g.moveTo(px,roof-19);g.lineTo(tx,ty);g.stroke();g.setLineDash([]);g.restore();}
@@ -522,7 +539,7 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
    const down=o.events.find(e=>e.type==='guardDown'&&e.guard===h.id&&e.t<=q),live=f.guardIds.includes(h.id);
    if(!live&&!down)continue;
    const shot=nearbyEvents.filter(e=>e.type==='guardAttack'&&e.guard===h.id&&age(e)>=-.35&&age(e)<.45).sort((a,b)=>Math.abs(age(a))-Math.abs(age(b)))[0],incoming=nearbyEvents.filter(e=>e.type==='attack'&&e.targets?.includes(h.id)&&e.t<=q).at(-1);
-   const px=gx(h),py=gy(h),target=shot?actorAt(shot.actor):null,dir=target?100+target.x>px:leader?x>px:false;
+   const px=gx(h),float=(f.guardFloating?.[h.id]||0)>q,py=gy(h)-(float?24+3*Math.sin(t*3+h.x):0),target=shot?actorAt(shot.actor):null,dir=target?100+target.x>px:leader?x>px:false;
    if(!live){
     const right=down.dir!=null?down.dir>0:dir,fall=clamp(age(down)/.38);
     // Keep the body on its actual defeat plane. Freeze the pose after
@@ -535,7 +552,16 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
    const rangeMotion=h.cls==='ranger'?'bow_shot':h.cls==='mage'?'ember_cast':h.cls==='cleric'?'holy_bolt':null;
    const motion=rangeMotion&&root.CharacterRuntime?.actor(h)?.clips?.[rangeMotion]?rangeMotion:null;
    liveRaidTargets.push({id:h.id,x:px-camera,y:py-34,rx:28,ry:44,isBallista:false,label:(ranks[h.tier]||'')+(names[h.cls]||h.cls)});
-   hero(h,px,py,t,{scale:.66,right:dir,groundY:py,hit:!!incoming&&age(incoming)<.28,attack:shot?t-Math.max(0,age(shot)+.35):-99,motion});
+   const petrified=(f.guardPetrified?.[h.id]||0)>q;
+    if(f.guardCaged?.[h.id]){
+     const owner=actorAt(f.guardCaged[h.id]);if(owner&&Math.abs(owner.x-(px-100))<=20)continue;
+     if(owner){g.save();g.setLineDash([3,3]);line(100+interp(owner),ay(owner,100+interp(owner))-38,px,py-28,'#c0c6d1',3);g.restore();}
+    }
+    if(float){shadow(px,gy(h)+2,20,.27);g.save();g.strokeStyle='#c7c0ff';g.lineWidth=1.5;g.beginPath();g.ellipse(px,py+5,22,7,0,0,Math.PI*2);g.stroke();g.restore();}
+    g.save();if(petrified)g.filter='grayscale(1) contrast(.85) brightness(1.12)';
+    hero(h,px,py,petrified?0:t,{scale:.66,right:dir,groundY:py,hit:!petrified&&!!incoming&&age(incoming)<.28,attack:!petrified&&shot?t-Math.max(0,age(shot)+.35):-99,motion});
+    g.restore();
+    if(petrified){g.save();g.strokeStyle='#c5c6d8';g.lineWidth=1.3;g.beginPath();g.ellipse(px,py-24,24,32,0,0,Math.PI*2);g.stroke();g.restore();}
    if(h.special){g.save();g.fillStyle='#d6ab63';g.strokeStyle='#493c31';g.lineWidth=1.4;g.beginPath();g.moveTo(px,py-72);g.lineTo(px+5,py-67);g.lineTo(px,py-62);g.lineTo(px-5,py-67);g.closePath();g.fill();g.stroke();g.restore();}
    const buffs=[];
    for(const al of liveAltars){if(Math.abs(h.x-al.x)<=al.auraRadius&&!buffs.includes(al.altarKind))buffs.push(al.altarKind);}
@@ -566,13 +592,17 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
    const vertical=(a.verticalSpeed??0)+((next?.verticalSpeed??a.verticalSpeed??0)-(a.verticalSpeed??0))*k;
    // The raid already projected altitude into py. Do not lift a second time
    // inside the character renderer, but keep the flight pose and wing beat.
-   const m={...base,headHp:a.headHp,bodyHp:Math.max(1,a.hp),legHp:a.legHp,wingHp:a.wingHp,flightState:fall?'falling':a.air||hasFlightPose&&height>1?(a.dive?'dive':'air'):'ground',flightLift:hasFlightPose?0:a.air?20:0,fallTimeLeft:0};
+   const m={...base,headHp:a.headHp,bodyHp:Math.max(1,a.hp),legHp:a.legHp,wingHp:a.wingHp,goldBrace:a.brace==='gold'?{windup:0,active:1,dir:a.dir,hits:0}:null,gargoyleGuard:a.brace==='stone'?{windup:0,active:1,dir:a.dir,hits:0}:null,flightState:fall?'falling':a.air||hasFlightPose&&height>1?(a.dive?'dive':'air'):'ground',flightLift:hasFlightPose?0:a.air?20:0,fallTimeLeft:0};
    const strike=recent('attack',a.id)||recent('gateAttack',a.id),aim=recent('aim',a.id),hit=nearbyEvents.filter(e=>e.type==='guardAttack'&&e.actor===a.id&&e.hit&&e.t<=q).at(-1);
    const plume=activeBreath(a.id),target=plume&&flameTarget(a,plume);
    const angle=carrier?(carrier.dir>0?-.65:.65):fall?(1-(a.fallUntil-q)/.75)*a.dir*.85:0;
    const pitch=target&&a.air?clamp(Math.atan2(target.y-(py-83),Math.max(16,Math.abs(target.x-px)))-.12,.12,1.04):0;
    actor(m,px,py,t,{right:a.dir>0,scale:.72,groundY:Y+lane(a),walk:!carrier&&!a.air&&!fall&&a.moving,angle,breath:!!plume,breathActive:!!plume&&a.headHp>0&&!fall,breathPitch:pitch,flightAmount:hasFlightPose?amount:undefined,flightSpeed:speed,flightDir:a.flightDir??a.dir,verticalSpeed:vertical,attackKind:strike?.channel==='pierce'&&base.bodyId==='crossbow'?'shot':strike?.channel==='pierce'&&base.bodyId==='goblin'?'throw':'melee',onMouth:pt=>mouths.set(a.id,pt),charge:aim?.breath&&aim.release>q?Math.max(.01,aim.release-q):0,attack:strike&&age(strike)<.55?t-age(strike):-99,hit:hit&&age(hit)<.36?t-age(hit):-99});
-   if(a.loot)purse(px+(a.dir>0?-17:17),py-38,.9);
+   if(a.brace){const sx=px+a.dir*23;g.save();g.strokeStyle=a.brace==='gold'?'#f5d77b':'#b9c7d8';g.lineWidth=3;g.beginPath();g.ellipse(sx,py-39,10,26,0,0,Math.PI*2);g.stroke();g.restore();}
+    if(a.loot)purse(px+(a.dir>0?-17:17),py-38,.9);
+    for(const [j,piece] of (a.salvage||[]).entries()){
+     root.DungeonSprites?.drawPartIcon(g,piece.kind,piece.id,px-a.dir*(20+j*12),py-15-j*9,.27,0);
+    }
    // Each number is a stable roster identity, not a level or a new unit.
    // Show a separate health bar for every visible golem. A focus change
    // cannot make one golem appear to regain another golem's HP.
@@ -619,7 +649,12 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
     g.save();g.translate(xx,yy);g.rotate(angle);line(-32,0,12,0,'#352c30',5);line(-32,-1,12,-1,'#bd9c70',2);g.fillStyle='#d9e1e5';g.beginPath();g.moveTo(20,0);g.lineTo(7,-6);g.lineTo(7,6);g.closePath();g.fill();g.restore();
    }else if(e.type==='ballistaImpact'){
     const p=age(e)/.38;if(e.hit&&p>=0&&p<1)sparkBurst(100+e.to,Y-e.lift-30,p,'#ffdf91',true);
-   }else if(e.type==='guardAttack'){
+   }else if(e.type==='petrify'||e.type==='janus'){
+     const p=age(e)/.85;if(p<0||p>1)continue;
+     const target=o.guards.find(h=>h.id===e.guard),source=actorAt(e.actor);if(!target)continue;
+     const sx=100+e.x,sy=(source?ay(source,sx):Y)-55,tx=gx(target),ty=gy(target)-46;
+     g.save();g.globalAlpha=1-p;line(sx,sy,tx,ty,'#dcc3fa',3);sparkBurst(tx,ty,p,'#d9c6ee',false);g.restore();
+    }else if(e.type==='guardAttack'){
     const h=o.guards.find(z=>z.id===e.guard);if(!h)continue;
     const px=gx(h),py=gy(h)-38,tx=100+e.to,ty=Y-(e.lift??(e.dive?16:e.air?(r.targetId!=='caravan'&&Math.abs(tx-500)<120?128:92):0))-37;
     const ranged=['ranger','mage','cleric'].includes(h.cls);
