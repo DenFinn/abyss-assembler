@@ -1,0 +1,28 @@
+{
+  "asset": "knight-carry-walk.png",
+  "generator": "built-in image_gen",
+  "reference": "../adventurer-actions-v1/knight-male-a-silver-core.png",
+  "size": [
+    1536,
+    1024
+  ],
+  "grid": [
+    4,
+    2
+  ],
+  "rows": [
+    "two boxes",
+    "one box"
+  ],
+  "baseline": 470,
+  "anchorsX": [
+    207,
+    188,
+    180,
+    160
+  ],
+  "unitsPerPixel": 0.21951219512195122,
+  "frameSeconds": 0.17,
+  "notes": "Whole-body generated carrying animation; do not overlay procedural arms. True alpha; RGB in transparent regions is not visible.",
+  "targetHeight": 90
+}

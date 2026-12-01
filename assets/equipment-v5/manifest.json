@@ -1,0 +1,411 @@
+{
+  "asset_set": "equipment-v5",
+  "source": "artifacts/equipment-v5/equipment_v5_20_approved_sheet.png",
+  "pixel_size": [
+    256,
+    256
+  ],
+  "status": "approved unified art series; mechanics and UI integrated, full seven-stage playtest pending",
+  "items": [
+    {
+      "id": "amp_iron_crest",
+      "name_zh": "粗铸战徽",
+      "rarity": "common",
+      "category": "attack",
+      "row": 1,
+      "column": 1,
+      "path": "amp_iron_crest.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        0,
+        0,
+        280,
+        280
+      ]
+    },
+    {
+      "id": "amp_steel_crest",
+      "name_zh": "精钢战纹",
+      "rarity": "fine",
+      "category": "attack",
+      "row": 1,
+      "column": 2,
+      "path": "amp_steel_crest.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        280,
+        0,
+        561,
+        280
+      ]
+    },
+    {
+      "id": "amp_mithril_crest",
+      "name_zh": "秘银锋印",
+      "rarity": "rare",
+      "category": "attack",
+      "row": 1,
+      "column": 3,
+      "path": "amp_mithril_crest.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        561,
+        0,
+        841,
+        280
+      ]
+    },
+    {
+      "id": "amp_war_core",
+      "name_zh": "战意核心",
+      "rarity": "epic",
+      "category": "attack",
+      "row": 1,
+      "column": 4,
+      "path": "amp_war_core.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        841,
+        0,
+        1122,
+        280
+      ]
+    },
+    {
+      "id": "amp_crown_core",
+      "name_zh": "王权共鸣核",
+      "rarity": "legendary",
+      "category": "attack",
+      "row": 1,
+      "column": 5,
+      "path": "amp_crown_core.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        1122,
+        0,
+        1402,
+        280
+      ]
+    },
+    {
+      "id": "ward_stone",
+      "name_zh": "卵石护印",
+      "rarity": "common",
+      "category": "physical_defense",
+      "row": 2,
+      "column": 1,
+      "path": "ward_stone.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        0,
+        280,
+        280,
+        561
+      ]
+    },
+    {
+      "id": "ward_bastion",
+      "name_zh": "铁壁护符",
+      "rarity": "fine",
+      "category": "physical_defense",
+      "row": 2,
+      "column": 2,
+      "path": "ward_bastion.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        280,
+        280,
+        561,
+        561
+      ]
+    },
+    {
+      "id": "ward_crystal",
+      "name_zh": "固甲晶核",
+      "rarity": "rare",
+      "category": "physical_defense",
+      "row": 2,
+      "column": 3,
+      "path": "ward_crystal.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        561,
+        280,
+        841,
+        561
+      ]
+    },
+    {
+      "id": "ward_obelisk",
+      "name_zh": "岩卫核心",
+      "rarity": "epic",
+      "category": "physical_defense",
+      "row": 2,
+      "column": 4,
+      "path": "ward_obelisk.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        841,
+        280,
+        1122,
+        561
+      ]
+    },
+    {
+      "id": "ward_eternal",
+      "name_zh": "不灭屏障核",
+      "rarity": "legendary",
+      "category": "physical_defense",
+      "row": 2,
+      "column": 5,
+      "path": "ward_eternal.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        1122,
+        280,
+        1402,
+        561
+      ]
+    },
+    {
+      "id": "ward_magic_glimmer",
+      "name_zh": "微光护印",
+      "rarity": "common",
+      "category": "magic_defense",
+      "row": 3,
+      "column": 1,
+      "path": "ward_magic_glimmer.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        0,
+        561,
+        280,
+        842
+      ]
+    },
+    {
+      "id": "ward_magic_azure",
+      "name_zh": "苍辉护符",
+      "rarity": "fine",
+      "category": "magic_defense",
+      "row": 3,
+      "column": 2,
+      "path": "ward_magic_azure.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        280,
+        561,
+        561,
+        842
+      ]
+    },
+    {
+      "id": "ward_magic_arcane",
+      "name_zh": "奥术屏障核",
+      "rarity": "rare",
+      "category": "magic_defense",
+      "row": 3,
+      "column": 3,
+      "path": "ward_magic_arcane.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        561,
+        561,
+        841,
+        842
+      ]
+    },
+    {
+      "id": "ward_magic_violet",
+      "name_zh": "深紫结界印",
+      "rarity": "epic",
+      "category": "magic_defense",
+      "row": 3,
+      "column": 4,
+      "path": "ward_magic_violet.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        841,
+        561,
+        1122,
+        842
+      ]
+    },
+    {
+      "id": "ward_magic_stellar",
+      "name_zh": "星辉守护核",
+      "rarity": "legendary",
+      "category": "magic_defense",
+      "row": 3,
+      "column": 5,
+      "path": "ward_magic_stellar.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        1122,
+        561,
+        1402,
+        842
+      ]
+    },
+    {
+      "id": "util_quick_coil",
+      "name_zh": "轻步齿轮",
+      "rarity": "common",
+      "category": "utility",
+      "row": 4,
+      "column": 1,
+      "path": "util_quick_coil.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        0,
+        842,
+        280,
+        1122
+      ]
+    },
+    {
+      "id": "util_insulator",
+      "name_zh": "疾雷驱芯",
+      "rarity": "rare",
+      "category": "utility",
+      "row": 4,
+      "column": 2,
+      "path": "util_insulator.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        280,
+        842,
+        561,
+        1122
+      ]
+    },
+    {
+      "id": "util_shadow_engine",
+      "name_zh": "影行驱芯",
+      "rarity": "epic",
+      "category": "utility",
+      "row": 4,
+      "column": 3,
+      "path": "util_shadow_engine.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        561,
+        842,
+        841,
+        1122
+      ]
+    },
+    {
+      "id": "util_anchor",
+      "name_zh": "稳定锚片",
+      "rarity": "fine",
+      "category": "utility",
+      "row": 4,
+      "column": 4,
+      "path": "util_anchor.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        841,
+        842,
+        1122,
+        1122
+      ]
+    },
+    {
+      "id": "util_chrono",
+      "name_zh": "时序共鸣仪",
+      "rarity": "legendary",
+      "category": "utility",
+      "row": 4,
+      "column": 5,
+      "path": "util_chrono.png",
+      "pixel_size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "src_bbox": [
+        1122,
+        842,
+        1402,
+        1122
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<g stroke="#332b3b" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+<!-- Worn plum travel cloak and a leather merchant satchel strap. -->
+<path d="M17 124Q17 101 35 91L49 85H79L94 91Q112 102 112 124Z" fill="#55415f"/>
+<path d="M24 124Q26 104 43 96L65 109 84 95Q99 101 105 124Z" fill="#73546e"/>
+<path d="M36 95L48 88 66 110 55 124H43Z" fill="#99715f"/>
+<!-- Hood silhouette and two compact curved demon horns. -->
+<path d="M28 67Q15 48 29 30Q43 13 65 13Q88 13 102 31Q114 49 101 76L91 94H38Z" fill="#4c3b57"/>
+<path d="M35 34Q16 29 18 10Q27 20 42 19L47 30Z" fill="#a57960"/>
+<path d="M85 30L90 19Q104 20 110 9Q113 29 95 35Z" fill="#a57960"/>
+<path d="M22 20L33 24M98 24L107 19" fill="none" stroke="#e0b18a" stroke-width="2.2"/>
+<!-- Silver hair and pointed ears. -->
+<path d="M35 49Q24 38 19 44Q19 60 34 64M93 49Q104 38 109 44Q109 60 94 64" fill="#a887ac"/>
+<path d="M36 82Q21 65 29 42Q36 23 57 22Q83 15 98 38Q109 64 94 88L79 94 49 94Z" fill="#c5c2cc"/>
+<!-- Broad elderly face, soft violet complexion. -->
+<path d="M41 44Q54 30 78 35Q93 39 93 58V73Q90 92 65 99Q42 94 35 75V58Z" fill="#a987ad"/>
+<path d="M42 47Q38 52 38 63Q34 62 30 55Q26 42 38 30Q53 17 74 24Q96 23 99 42Q89 47 82 39Q72 53 50 44L43 51Z" fill="#e0dae0"/>
+<path d="M42 35Q54 25 66 30M75 27Q87 27 92 36" fill="none" stroke="#a6a1b3" stroke-width="2.8"/>
+<!-- Expressive eyebrows, eyes, wrinkles, broad nose and knowing smile. -->
+<path d="M44 58Q50 53 57 56M73 56Q81 53 86 58" stroke="#ded6df" stroke-width="4" fill="none"/>
+<path d="M45 64Q51 59 58 64M73 64Q80 59 86 64" fill="none" stroke="#3c2c3d"/>
+<path d="M51 64L51 66M79 64L79 66" stroke="#e6bd71" stroke-width="3"/>
+<path d="M66 60Q63 68 59 73Q63 78 70 74" fill="#96759e"/>
+<path d="M49 80Q63 90 78 79Q67 96 53 88Z" fill="#604251"/>
+<path d="M55 82L72 82" stroke="#f0d7b2" stroke-width="2.4"/>
+<path d="M45 69L41 72M84 69L88 72M45 80L42 85M85 80L88 85M56 49L70 49" fill="none" stroke="#795e86" stroke-width="2"/>
+<path d="M36 72Q31 70 31 78Q31 87 38 85M94 72Q99 70 99 78Q99 87 92 85" stroke="#c9a05d" fill="none" stroke-width="3.5"/>
+<!-- Small merchant clasp. -->
+<path d="M58 106L67 101 76 108 72 117 62 117Z" fill="#d9b76a"/>
+<circle cx="67" cy="109" r="3" fill="#74536a" stroke="none"/>
+</g></svg>

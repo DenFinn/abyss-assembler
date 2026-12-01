@@ -1,0 +1,936 @@
+/* Estate UI Polish v3: True Game HUD (Edge-to-Edge Dungeon, 2px Ink Outline + Fine Brass Inner Line,
+   compact left-aligned status badges, and centered floating build bar). */
+
+:root {
+  --estate-bg: #101216;
+  --estate-panel: #191c22;
+  --estate-panel-2: #22262e;
+  --estate-panel-3: #2b303a;
+  --estate-surface: #121419;
+  --estate-ink-line: #07080b;
+  --estate-line: #383f4d;
+  --estate-brass: #dca84e;
+  --estate-brass-line: rgba(220, 168, 78, 0.36);
+  --estate-ink: #efe8da;
+  --estate-muted: #9aa3b2;
+}
+
+body {
+  background: var(--estate-bg);
+  color: var(--estate-ink);
+}
+
+/* --- 1. Edge-to-Edge Shell & Top Game Bar (No Website Brand Banner) --- */
+.home-mode .shell {
+  padding: 0;
+  gap: 0;
+}
+
+.home-mode .hud-bar {
+  background: linear-gradient(180deg, #242831 0%, #171a20 100%);
+  border: 0;
+  border-bottom: 2px solid var(--estate-ink-line);
+  border-radius: 0;
+  padding: 5px 12px;
+  box-shadow: inset 0 -1px 0 var(--estate-brass-line), 0 4px 14px rgba(0, 0, 0, 0.48);
+}
+
+.home-mode .brand-pill {
+  display: none;
+}
+
+.home-mode .stat-chip {
+  background: var(--estate-surface);
+  border: 2px solid var(--estate-ink-line);
+  border-radius: 5px;
+  padding: 3px 9px;
+  color: #dcd6ca;
+  box-shadow: inset 0 0 0 1px #363c49;
+}
+
+.home-mode .stat-chip b {
+  color: #ebb960;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-mode .stat-chip.gold {
+  background: linear-gradient(135deg, #3e2d17 0%, #241b11 100%);
+  border: 2px solid var(--estate-ink-line);
+  color: #ffe3a6;
+  box-shadow: inset 0 0 0 1px #c99640, 0 2px 0 var(--estate-ink-line);
+}
+
+.home-mode .stat-chip.bricks b {
+  color: #8ccdf7;
+}
+
+.home-mode .stat-chip.infamy-hot {
+  background: #30171c;
+  box-shadow: inset 0 0 0 1px rgba(235, 102, 91, 0.65);
+}
+
+/* 2px Ink Outline + Fine Brass/Slate Inner Frame Button Hierarchy */
+.home-mode .shell button:not(.golem-group-icon):not(.active-mode):not(.primary):not(.danger),
+.home-mode .shell .speed-select,
+.home-mode .game-menu > summary {
+  background: linear-gradient(180deg, #282c36 0%, #1d2028 100%);
+  border: 2px solid var(--estate-ink-line);
+  border-radius: 6px;
+  color: var(--estate-ink);
+  box-shadow: inset 0 0 0 1px #444b5c, 0 2px 0 var(--estate-ink-line);
+}
+
+.home-mode .shell button:not(.golem-group-icon):not(.active-mode):not(.primary):not(.danger):hover:not(:disabled),
+.home-mode .game-menu > summary:hover {
+  background: linear-gradient(180deg, #333845 0%, #252933 100%);
+  box-shadow: inset 0 0 0 1px rgba(220, 168, 78, 0.55), 0 2px 0 var(--estate-ink-line);
+}
+
+.home-mode .shell button.primary,
+#intermissionModal button.primary,
+.modal-backdrop:not(#assemblyModal) button.primary {
+  background: linear-gradient(180deg, #f5c565 0%, #d49232 100%);
+  border: 2px solid var(--estate-ink-line);
+  color: #211406;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1px #ffe7ad, 0 2px 0 var(--estate-ink-line);
+}
+
+.home-mode .shell button.primary:hover:not(:disabled),
+#intermissionModal button.primary:hover:not(:disabled),
+.modal-backdrop:not(#assemblyModal) button.primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffd278 0%, #e4a33f 100%);
+}
+
+.home-mode #btnSpin777,
+.home-mode #btnOpenAssembly {
+  background: linear-gradient(180deg, #312a21 0%, #231e18 100%);
+  color: #f6e4c1;
+  box-shadow: inset 0 0 0 1px #9c7b48, 0 2px 0 var(--estate-ink-line);
+}
+
+.home-mode #btnSpin777:hover:not(:disabled),
+.home-mode #btnOpenAssembly:hover:not(:disabled) {
+  background: linear-gradient(180deg, #40372b 0%, #2e2720 100%);
+  box-shadow: inset 0 0 0 1px #d6a456, 0 2px 0 var(--estate-ink-line);
+}
+
+.home-mode .game-menu-body {
+  background: #1b1e25;
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px #6e5c42, 0 10px 26px rgba(0, 0, 0, 0.72);
+}
+
+/* --- 2. Compact Left-Aligned Status Strip (No Full-Width Empty Bar) --- */
+.home-status-strip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px 12px;
+  background: #13151a;
+  border-bottom: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 -1px 0 rgba(220, 168, 78, 0.2);
+}
+
+.home-status-strip:empty {
+  display: none;
+}
+
+.home-mode .home-status-strip .home-goal {
+  flex: 0 1 auto;
+  width: fit-content;
+  min-height: 28px;
+  padding: 3px 10px;
+  gap: 4px 10px;
+  background: #1c1f27;
+  border: 2px solid var(--estate-ink-line);
+  border-left: 3px solid var(--estate-brass);
+  border-radius: 5px;
+  font-size: 15px;
+  line-height: 1.35;
+  color: #efe7d8;
+  box-shadow: inset 0 0 0 1px #363d4c;
+}
+
+.home-mode .home-goal strong {
+  color: #f3c875;
+}
+
+.home-mode .home-goal button {
+  min-height: 23px;
+  padding: 1px 9px;
+  font-size: 14px;
+}
+
+/* Scout badge sits right next to the stage goal, never pushed to far right */
+.home-mode .home-status-strip .stage-briefing-bar {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 3px 10px;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #1c1f27;
+  border: 2px solid var(--estate-ink-line);
+  border-radius: 5px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #e6dfd2;
+  box-shadow: inset 0 0 0 1px rgba(220, 168, 78, 0.34);
+}
+
+.home-mode .stage-briefing-bar.is-battle {
+  background: #26191c;
+  box-shadow: inset 0 0 0 1px rgba(220, 96, 86, 0.48);
+}
+
+.home-mode .stage-briefing-scout {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #efe3cb;
+}
+
+.home-mode .stage-briefing-scout::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  transform: rotate(45deg);
+  background: #6db4ff;
+  border: 1.5px solid var(--estate-ink-line);
+  box-shadow: 0 0 0 1px rgba(109, 180, 255, 0.35);
+}
+
+.home-mode .stage-briefing-scout.escaped::before {
+  background: #ebb04d;
+  box-shadow: 0 0 0 1px rgba(235, 176, 77, 0.4);
+}
+
+.home-mode .stage-briefing-scout.intercepted::before {
+  background: #5bc892;
+  box-shadow: 0 0 0 1px rgba(91, 200, 146, 0.4);
+}
+
+.home-mode .stage-briefing-scout button {
+  min-height: 22px;
+  padding: 1px 8px;
+  font-size: 11.5px;
+}
+
+/* --- 3. Full-Bleed Dungeon Workspace (Zero Box-in-Box) --- */
+.home-mode .workspace {
+  gap: 0;
+}
+
+.home-mode .left-col {
+  position: relative;
+  gap: 0;
+  min-height: 0;
+}
+
+.home-mode .viewport-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #0c0e12;
+  box-shadow: none;
+  gap: 0;
+}
+
+.home-mode .canvas-wrap {
+  border: 0;
+  border-radius: 0;
+  background: #0b0d11;
+  box-shadow: none;
+}
+
+/* Camera controls occupy their own compact strip, never the playable canvas. */
+.home-mode .viewport-top {
+  position: relative;
+  inset: auto;
+  flex: 0 0 auto;
+  min-width: 0;
+  z-index: 6;
+  pointer-events: auto;
+  padding: 5px 8px;
+  min-height: 40px;
+  justify-content: space-between;
+  gap: 5px 8px;
+  flex-wrap: wrap;
+  background: linear-gradient(180deg,#20232e,#171a23);
+  border-bottom: 1px solid #343946;
+}
+.home-mode .viewport-top .cam-controls {
+  position: static;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.home-mode .viewport-top .viewport-status { flex: 0 0 auto; }
+.home-mode .viewport-card { min-width: 0; }
+
+.home-mode .cam-controls button {
+  min-height: 25px;
+  padding: 2px 8px;
+  font-size: 14px;
+  border-radius: 5px;
+  background: rgba(24, 27, 34, 0.92);
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px #444b5c, 0 2px 0 rgba(7, 8, 11, 0.85);
+}
+
+.home-mode .cam-controls button.active-mode {
+  background: linear-gradient(180deg, #254d3e 0%, #1a372c 100%);
+  color: #d6ffea;
+  box-shadow: inset 0 0 0 1px #5bc892, 0 2px 0 var(--estate-ink-line);
+}
+
+.home-mode .viewport-status {
+  min-height: 25px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: rgba(18, 20, 26, 0.86);
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px #39404e;
+  font-size: 11.5px;
+  color: #c3cbd8;
+}
+
+.home-mode .canvas-toast {
+  top: 46px;
+}
+
+/* --- 4. Centered Compact Floating Build Dock (Desktop) --- */
+@media (min-width: 861px) {
+  .home-mode .home-tools {
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    width: fit-content;
+    max-width: calc(100% - 24px);
+    z-index: 14;
+    padding: 5px 7px;
+    gap: 6px;
+    background: rgba(22, 25, 31, 0.95);
+    border: 2px solid var(--estate-ink-line);
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1px var(--estate-brass-line), 0 6px 20px rgba(0, 0, 0, 0.65);
+  }
+
+  .home-mode .home-tool-group,
+  .home-mode .home-furniture-entry {
+    flex: 0 0 auto;
+    min-width: 112px;
+  }
+}
+
+.home-mode .home-tool-group > summary,
+.home-mode .home-furniture-entry {
+  min-height: 32px;
+  padding: 4px 12px;
+  background: linear-gradient(180deg, #272b35 0%, #1d2028 100%);
+  border: 2px solid var(--estate-ink-line);
+  border-radius: 6px;
+  color: #efe7d8;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px #464e60, inset 3px 0 0 #c99645, 0 2px 0 var(--estate-ink-line);
+}
+
+.home-mode .home-tool-group > summary:hover,
+.home-mode .home-furniture-entry:hover {
+  background: linear-gradient(180deg, #323744 0%, #242832 100%);
+  box-shadow: inset 0 0 0 1px rgba(220, 168, 78, 0.6), inset 3px 0 0 #ebb960, 0 2px 0 var(--estate-ink-line);
+}
+
+.home-mode .home-tool-group[open] > summary {
+  background: linear-gradient(180deg, #3e3120 0%, #2a2116 100%);
+  color: #ffe9b5;
+  box-shadow: inset 0 0 0 1px #e2b058, inset 3px 0 0 #ffd787, 0 2px 0 var(--estate-ink-line);
+}
+
+.home-mode .home-tool-menu {
+  background: linear-gradient(180deg, #1f232c 0%, #161920 100%);
+  border: 2px solid var(--estate-ink-line);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px #8a6e45, 0 14px 32px rgba(0, 0, 0, 0.78);
+}
+
+.home-mode .home-tool-menu button {
+  background: #252a34;
+  border: 2px solid var(--estate-ink-line);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #414857;
+}
+
+.home-mode .home-tool-menu button:hover:not(:disabled) {
+  background: #303643;
+  box-shadow: inset 0 0 0 1px #c8984f;
+}
+
+/* --- 5. Persistent Right Dock (#unitDock) Seamless Game Frame --- */
+.home-mode #unitDock {
+  background: linear-gradient(180deg, #1a1d24 0%, #13151a 100%);
+  border: 0;
+  border-left: 2px solid var(--estate-ink-line);
+  border-radius: 0;
+  box-shadow: inset 1px 0 0 rgba(220, 168, 78, 0.22);
+}
+
+.home-mode #unitDock .inspector-main-tabs button {
+  background: #16181e;
+  border: 2px solid var(--estate-ink-line);
+  color: #9da6b5;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px #343a47;
+}
+
+.home-mode #unitDock .inspector-main-tabs button.active {
+  background: linear-gradient(180deg, #3c3020 0%, #282016 100%);
+  color: #ffe6ad;
+  box-shadow: inset 0 0 0 1px #d9a64e;
+}
+
+.home-mode #unitDock #selTitle {
+  color: #f0c97d;
+}
+
+.home-mode #unitDock #inspectPortrait {
+  background: #1e222b;
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px #525b6e;
+}
+
+.home-mode #unitDock #panelInspect {
+  position: relative;
+}
+
+.home-mode #unitDock #panelInspect:empty::before {
+  content: "";
+  position: absolute;
+  inset: 14px 6px;
+  border: 1px dashed rgba(217, 166, 78, 0.16);
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(217, 166, 78, 0.06) 0%, transparent 56%),
+    linear-gradient(135deg, transparent 49.5%, rgba(217, 166, 78, 0.08) 50%, transparent 50.5%),
+    linear-gradient(45deg, transparent 49.5%, rgba(217, 166, 78, 0.08) 50%, transparent 50.5%);
+  background-size: 100% 100%, 38px 38px, 38px 38px;
+  background-position: center, center 42%, center 42%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.home-mode #unitDock .unit-sheet-tabs button {
+  background: #1f232c;
+  border: 2px solid var(--estate-ink-line);
+  color: #aeb7c6;
+  box-shadow: inset 0 0 0 1px #3a4150;
+}
+
+.home-mode #unitDock .unit-sheet-tabs button[aria-pressed="true"] {
+  background: linear-gradient(180deg, #ecc066 0%, #cf9234 100%);
+  color: #211406;
+  box-shadow: inset 0 0 0 1px #ffe2a4;
+}
+
+.home-mode #unitDock .unit-part-tab,
+.home-mode #unitDock .unit-part-heading,
+.home-mode #unitDock .unit-combat-card,
+.home-mode #unitDock .unit-item-card,
+.home-mode #unitDock .unit-status-box,
+.home-mode #unitDock .unit-flight,
+.home-mode #unitDock .unit-resistances > div {
+  background: #161920;
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px #343b49;
+}
+
+.home-mode #unitDock .unit-part-tab[aria-pressed="true"] {
+  background: #e8c785;
+  color: #211406;
+  box-shadow: inset 0 0 0 1px #ffe7b8;
+}
+
+.home-mode #unitDock .unit-actions.show {
+  border-top: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 1px 0 #343b49;
+}
+
+/* --- 6. Intermission Cinema & War-Room (#intermissionModal) --- */
+#intermissionModal .intermission-card {
+  background: radial-gradient(circle at 50% 0%, #22252d 0%, #14161b 54%, #0e1014 100%);
+}
+
+#intermissionModal .interm-topbar {
+  background: linear-gradient(180deg, #232730 0%, #171a20 100%);
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px var(--estate-brass-line), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+#intermissionModal .interm-emblem {
+  background: linear-gradient(145deg, #4b361e, #261c12);
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px #c99a48;
+}
+
+#intermissionModal .interm-shop-btn {
+  background: linear-gradient(180deg, #312a21 0%, #221e18 100%);
+  border: 2px solid var(--estate-ink-line);
+  color: #f5e4c2;
+  box-shadow: inset 0 0 0 1px #9c7b48, 0 2px 0 var(--estate-ink-line);
+}
+
+#intermissionModal .interm-shop-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #40372b 0%, #2e261f 100%);
+  box-shadow: inset 0 0 0 1px #cfa45d, 0 2px 0 var(--estate-ink-line);
+}
+
+#intermissionModal .intermission-cinema {
+  background: #121419;
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px #755f40, 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+#intermissionModal .cinema-heading {
+  padding: 6px 14px;
+  background: linear-gradient(180deg, #20242c 0%, #171a20 100%);
+  border-bottom: 2px solid var(--estate-ink-line);
+}
+
+#intermissionModal .cinema-stage-wrap {
+  background: radial-gradient(circle at 50% 50%, #1b1e25 0%, #0f1115 100%);
+}
+
+#intermissionModal #cinemaCaption {
+  background: linear-gradient(180deg, rgba(22, 24, 30, 0.96) 0%, rgba(16, 18, 22, 0.98) 100%);
+  border-top: 2px solid var(--estate-ink-line);
+  color: #f2dfb8;
+}
+
+#intermissionModal .interm-roster-col {
+  background: linear-gradient(180deg, #1d2027 0%, #14171c 100%);
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px #363d4a, 0 2px 0 var(--estate-ink-line);
+}
+
+#intermissionModal .interm-mon-card {
+  background: #15181e;
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px #343b48;
+}
+
+#intermissionModal .interm-mon-card:hover {
+  background: #1f232c;
+  box-shadow: inset 0 0 0 1px #5b667c;
+}
+
+#intermissionModal .interm-mon-card.selected {
+  background: #182b25;
+  box-shadow: inset 0 0 0 1px #57ba87;
+}
+
+/* Faction contrast: Calm Moss Gather vs High-Risk Crimson Bounty Raid */
+#intermissionModal .interm-gather-section {
+  background: linear-gradient(180deg, #192622 0%, #121b19 100%);
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px #3e6456, inset 3px 0 0 #5eb088, 0 2px 0 var(--estate-ink-line);
+}
+
+#intermissionModal .interm-gather-section .interm-col-head h4 {
+  color: #bce8cf;
+}
+
+#intermissionModal .interm-raid-section {
+  background: linear-gradient(180deg, #26191d 0%, #191114 100%);
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px #78424b, inset 3px 0 0 #d96b5e, 0 2px 0 var(--estate-ink-line);
+}
+
+#intermissionModal .interm-raid-section .interm-col-head h4 {
+  color: #fccbc0;
+}
+
+#intermissionModal .interm-target-card {
+  background: #171114;
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px #4f3139;
+}
+
+#intermissionModal .interm-target-card:hover:not(:disabled) {
+  background: #24171c;
+  box-shadow: inset 0 0 0 1px #c88d50;
+}
+
+#intermissionModal .interm-target-card.selected {
+  background: linear-gradient(180deg, #3b2222 0%, #241417 100%);
+  box-shadow: inset 0 0 0 1.5px #eba94f;
+}
+
+#intermissionModal .interm-view-shop {
+  background: linear-gradient(145deg, #25211e 0%, #181a20 58%, #121418 100%);
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px #8a6e45;
+}
+
+#intermissionModal .interm-view-shop .merchant-item {
+  background: linear-gradient(180deg, #1e2128 0%, #15171c 100%);
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 0 0 0 1px #424856;
+}
+
+/* --- 7. Unified Furniture Popup Menu & Streamlined Monster Inspector --- */
+.home-mode .home-furniture-menu {
+  width: min(560px, 88vw);
+  max-width: min(560px, 88vw);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.home-mode .furniture-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #f0c97d;
+}
+
+.home-mode .home-furniture-menu .furniture-menu-head > span {
+  font-size: 18px;
+  line-height: 1.3;
+}
+
+.home-mode .home-furniture-menu .furniture-menu-head small {
+  color: var(--estate-muted);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.home-mode .home-furniture-menu .home-furniture-build-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  max-height: min(360px, 48vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.home-mode .home-furniture-menu .furniture-build-card {
+  padding: 7px 6px;
+  gap: 4px;
+  min-height: 136px;
+  height: auto;
+  max-height: none;
+  justify-content: flex-start;
+  white-space: normal;
+}
+
+.home-mode .home-furniture-menu .furniture-build-card canvas {
+  height: 48px;
+  flex-shrink: 0;
+}
+
+.home-mode .home-furniture-menu .furniture-build-card strong {
+  width: 100%;
+  flex-shrink: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.home-mode .home-furniture-menu .furniture-build-card small {
+  width: 100%;
+  flex-shrink: 0;
+  margin-top: auto;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  opacity: .9;
+}
+
+.home-mode .home-furniture-menu .furniture-build-card.active-mode {
+  background: linear-gradient(180deg, #3c3020 0%, #282016 100%);
+  box-shadow: inset 0 0 0 1.5px #e8b85c;
+  color: #ffe9b5;
+}
+
+.home-mode .home-furniture-menu .furniture-repair-all {
+  width: 100%;
+  min-height: 42px;
+  font-size: 17px;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.home-mode .home-furniture-menu > small {
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+@media (max-width: 680px) {
+  .home-mode .home-furniture-menu .home-furniture-build-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Streamlined Monster Inspector: 2-column stance, crisp resistance hierarchy, no empty gap */
+.home-mode #unitDock .unit-stance-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.home-mode #unitDock .unit-repair {
+  margin-top: 4px;
+  padding-top: 4px;
+  display: flex;
+  gap: 5px;
+}
+
+.home-mode #unitDock .unit-repair button {
+  flex: 1;
+}
+
+.home-mode #unitDock .unit-resistances > div {
+  background: #14171d;
+  border: 1.5px solid #262b35;
+  box-shadow: none;
+  color: #8892a3;
+}
+
+.home-mode #unitDock .unit-resistances > div.weak {
+  background: #2b181d;
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 3px 0 0 #e26868, inset 0 0 0 1px rgba(226, 104, 104, 0.35);
+  color: #ffb8be;
+}
+
+.home-mode #unitDock .unit-resistances > div.resistant {
+  background: #162533;
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 3px 0 0 #5aa9e6, inset 0 0 0 1px rgba(90, 169, 230, 0.3);
+  color: #b4e0ff;
+}
+
+.home-mode #unitDock .unit-resistances > div.conduct {
+  background: #262016;
+  border: 2px solid var(--estate-ink-line);
+  box-shadow: inset 3px 0 0 #d9a64e, inset 0 0 0 1px rgba(217, 166, 78, 0.28);
+  color: #f2cf8d;
+}
+
+
+/* Large, readable estate HUD: keep the map scale independent. */
+@media(min-width:861px){
+.home-mode .workspace{grid-template-columns:minmax(0,1fr) clamp(370px,27vw,440px);}
+.home-mode .hud-bar{gap:8px;padding:6px 12px;flex-wrap:wrap;}
+.home-mode .hud-bar .stat-chip{font-size:18px;padding:5px 9px;}
+.home-mode .hud-bar button,.home-mode .hud-bar .game-menu>summary,.home-mode .hud-bar .speed-select,.home-mode .hud-bar label{font-size:18px!important;min-height:36px;}
+.home-mode .home-status-strip .home-goal{font-size:18px;min-height:36px;flex-wrap:wrap;}
+.home-mode .home-goal button,.home-mode .stage-briefing-scout button{font-size:16px;min-height:30px;}
+.home-mode .home-status-strip .stage-briefing-bar{font-size:17px;}
+.home-mode .cam-controls button{font-size:17px;min-height:33px;}
+.home-mode .viewport-status{font-size:15px;min-height:32px;}
+.home-mode .canvas-toast{top:58px;}
+.home-mode .home-tool-group>summary,.home-mode .home-furniture-entry,.home-mode .home-tool-menu button{font-size:18px;min-height:40px;}
+.home-mode #unitDock #selTitle{font-size:21px!important;}
+.home-mode #unitDock #panelInspect,.home-mode #unitDock #panelBag{font-size:18px;line-height:1.45;}
+.home-mode #unitDock .inspector-main-tabs button,.home-mode #unitDock .unit-sheet-tabs button{font-size:18px;min-height:40px;white-space:normal;}
+.home-mode #unitDock .unit-part-tab,.home-mode #unitDock .unit-part-tab b,.home-mode #unitDock .unit-part-heading strong,.home-mode #unitDock .unit-part-hp-num{font-size:18px;}
+.home-mode #unitDock .unit-part-tab{min-height:37px;}
+.home-mode #unitDock .unit-resistances{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+.home-mode #unitDock .unit-resistances>div,.home-mode #unitDock .unit-resistances>div b{font-size:17px;min-height:31px;line-height:1.25;}
+.home-mode #unitDock .unit-resistances>div{color:#c5cfdf;}
+.home-mode #unitDock .unit-resistances>div.weak{color:#ffb4be;}
+.home-mode #unitDock .unit-resistances>div.resistant{color:#a4dcfa;}
+.home-mode #unitDock .unit-resistances>div.conduct{color:#f2cf8d;grid-column:1/-1;}
+.home-mode #unitDock .unit-sheet-content{overflow-y:auto;overflow-x:hidden;}
+.home-mode #unitDock .unit-sheet-content>*{flex-shrink:0;}
+.home-mode #unitDock .unit-combat-heading,.home-mode #unitDock .unit-item-card strong,.home-mode #unitDock .bag-name b{font-size:19px;}
+.home-mode #unitDock .unit-combat-card p,.home-mode #unitDock .unit-combat-stats,.home-mode #unitDock .unit-item-card,.home-mode #unitDock .bag-stack small,.home-mode #unitDock .unit-status-box,.home-mode #unitDock .unit-flight-line,.home-mode #unitDock .unit-flight-line strong{font-size:17px;line-height:1.4;}
+.home-mode #unitDock .unit-combat-note,.home-mode #unitDock .unit-combat-group,.home-mode #unitDock .unit-repair small,.home-mode #unitDock .unit-order-status{font-size:15px;white-space:normal;}
+.home-mode #unitDock .unit-repair button,.home-mode #unitDock .unit-actions button,.home-mode #unitDock .unit-stance-row button,.home-mode #unitDock .unit-compact-combat button,.home-mode #unitDock .owner-combat-controls button{font-size:17px;min-height:35px;white-space:normal;line-height:1.25;}
+.home-mode #unitDock #bagCategories button{font-size:14px;min-height:34px;white-space:normal;}
+}
+
+/* Readable expanded menus and secondary information. */
+.home-mode .game-menu-body{width:min(300px,90vw);font-size:18px;max-height:80dvh;overflow-y:auto;}
+.home-mode .game-menu-body button,.home-mode .game-menu-body summary{font-size:18px;min-height:40px;line-height:1.4;}
+.home-mode .game-menu-body .save-status,.home-mode .game-menu-body small{font-size:16px;line-height:1.4;}
+.home-mode .game-menu-body .sound-panel{position:static;width:100%;box-sizing:border-box;box-shadow:none;}
+.home-mode .game-menu-body .sound-panel label{font-size:17px!important;min-height:0;}
+.home-mode .home-tool-menu p,.home-mode .home-tool-menu small,.home-mode .home-tool-menu label,.home-mode .home-tool-menu span{font-size:17px;line-height:1.45;}
+.home-mode .home-tool-menu button{font-size:18px;min-height:42px;}
+.home-mode #unitDock .unit-combat-card p,.home-mode #unitDock .unit-combat-stats{font-size:18px;line-height:1.45;}
+.home-mode #unitDock .unit-combat-heading,.home-mode #unitDock .unit-combat-card strong{font-size:20px;}
+.home-mode #unitDock .unit-combat-note,.home-mode #unitDock .unit-combat-group,.home-mode #unitDock .unit-caution{font-size:16px;line-height:1.4;}
+
+/* Slot machine: clear typography hierarchy; odds remain secondary. */
+#spinModal .spin-closeup-card{width:min(900px,100%);box-sizing:border-box;}
+#spinModal #spinModalTitle{margin:0;color:var(--accent);font-size:22px;line-height:1.3;}
+#spinModal .spin-gold-pill,#spinModal .spin-jackpot-pill{font-size:16px;line-height:1.4;}
+#spinModal #spinCloseupCanvas{max-height:270px;object-fit:contain;}
+#spinModal .spin-rewards-header strong,#spinModal .repeat-title{font-size:18px;line-height:1.4;}
+#spinModal #spinRewardSummary,#spinModal #homeSpinGiftNote{font-size:16px;line-height:1.4;}
+#spinModal .repeat-actions button{font-size:20px;line-height:1.25;min-height:48px;white-space:normal;padding:8px 6px;}
+#spinModal .repeat-actions button:disabled{opacity:.65;}
+#spinModal .pity-meter-top{font-size:16px;line-height:1.4;}
+#spinModal .pity-meter-track{height:6px;}
+#spinModal #homeSpinAgainNote{font-size:13px;line-height:1.5;color:#b2bdd0;}
+#spinModal #spinRevealHeadline{font-size:18px;font-weight:800;color:#ffe69a;line-height:1.35;}
+#spinModal #spinRevealDesc{font-size:16px;color:#c2cce0;line-height:1.45;margin-top:3px;}
+#spinModal .spin-reveal-bar>div:first-child{flex:1 1 300px!important;}
+#spinModal .spin-reveal-actions{display:flex;flex-wrap:wrap;gap:6px;max-width:100%;}
+#spinModal .spin-reveal-actions button{font-size:20px;min-height:44px;line-height:1.25;white-space:normal;}
+#spinModal .spin-reward-title{font-size:16px;line-height:1.25;white-space:normal;overflow-wrap:anywhere;}
+#spinModal .spin-reward-list.single .spin-reward-title{font-size:18px;line-height:1.3;}
+#spinModal .spin-reward-badge,#spinModal .spin-reward-index,#spinModal .spin-reward-pity{font-size:13px;line-height:1.3;}
+#spinModal .spin-reward-card-top{flex-wrap:wrap;}
+#spinModal .spin-reward-card{min-height:115px;}
+#spinModal .home-batch-review{max-height:300px;}
+#spinModal .spin-reward-list{max-height:250px;}
+@media(max-width:720px){#spinModal .repeat-actions{grid-template-columns:repeat(2,minmax(0,1fr));}#spinModal .repeat-actions button,#spinModal .spin-reveal-actions button{font-size:18px;}#spinModal #spinModalTitle{font-size:20px;}}
+
+/* Shared unit information design: readable, quiet surfaces and a pinned command area. */
+.home-mode #unitDock .tab-head{grid-template-columns:64px minmax(0,1fr);gap:8px 12px;margin-bottom:12px;}
+.home-mode #unitDock .tab-head:has(#inspectPortrait[hidden]){grid-template-columns:minmax(0,1fr);}
+.home-mode #unitDock #inspectPortrait{grid-column:1;grid-row:2;width:62px;height:66px;background:#20252e;border:1px solid #424954;border-radius:8px;}
+.home-mode #unitDock #selTitle{grid-column:2;grid-row:2;font-size:22px!important;align-self:center;line-height:1.25;}
+.home-mode #unitDock .tab-head:has(#inspectPortrait[hidden]) #selTitle{grid-column:1/-1;}
+.home-mode #unitDock .inspector-main-tabs button,.home-mode #unitDock .unit-sheet-tabs button{min-height:40px;font-size:17px;line-height:1.25;padding:5px 6px;}
+.home-mode #unitDock .unit-sheet{gap:10px;}
+.home-mode #unitDock .unit-sheet-content{gap:9px;overflow-y:auto;overflow-x:hidden;}
+.home-mode #unitDock .inspector-section-label,.home-mode #unitDock .unit-combat-group,.home-mode #unitDock .unit-item-summary,.home-mode #unitDock .hero-sheet h3{font-size:15px;letter-spacing:.035em;font-weight:700;color:#aeb9ca;margin:5px 0 0;line-height:1.4;}
+.home-mode #unitDock .unit-part-heading,.home-mode #unitDock .owner-health,.home-mode #unitDock .hero-health{padding:10px 11px;background:#20252d;border:0;border-radius:6px;}
+.home-mode #unitDock .unit-hp-track,.home-mode #unitDock .hero-health-track{height:7px;background:#323a45;}
+.home-mode #unitDock .hero-health-track i{background:#65cb94;}
+.home-mode #unitDock .hero-health-track i.low{background:#e36e63;}
+.home-mode #unitDock .unit-resistances{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+.home-mode #unitDock .unit-resistances>div,.home-mode #unitDock .unit-resistances>div.weak,.home-mode #unitDock .unit-resistances>div.resistant,.home-mode #unitDock .unit-resistances>div.conduct{background:#20252d;border:0;box-shadow:none;border-radius:4px;color:#d5dce6;min-height:33px;padding:5px 7px;font-size:16px;gap:4px;flex-wrap:wrap;}
+.home-mode #unitDock .unit-resistances>div b{font-size:16px;min-height:0;color:#aeb6c4;white-space:nowrap;}
+.home-mode #unitDock .unit-resistances>div.weak b{color:#ffb0b3;}
+.home-mode #unitDock .unit-resistances>div.resistant b{color:#9bdafa;}
+.home-mode #unitDock .unit-resistances>div.conduct b{color:#f2cf8d;}
+.home-mode #unitDock .unit-combat-card,.home-mode #unitDock .unit-item-card{padding:11px 12px;border:1px solid #303740;box-shadow:none;background:#20252d;border-radius:7px;}
+.home-mode #unitDock .unit-combat-heading{flex-wrap:wrap;gap:4px;font-size:19px;color:#f4d18b;}
+.home-mode #unitDock .unit-combat-card strong{font-size:19px;line-height:1.3;}
+.home-mode #unitDock .unit-combat-stats{font-size:18px;color:#d6e7fa;margin-top:5px;line-height:1.4;}
+.home-mode #unitDock .unit-combat-card p{font-size:17px;color:#bcc7d7;line-height:1.45;margin-top:6px;}
+.home-mode #unitDock .unit-actions.show,.home-mode #unitDock .owner-combat-controls{padding:9px 0 2px;border-top:1px solid #383e49;gap:7px;flex:none;}
+.home-mode #unitDock .unit-stance-row button,.home-mode #unitDock .unit-compact-combat button,.home-mode #unitDock .owner-combat-controls button{min-height:36px;font-size:16px;padding:5px 7px;}
+.home-mode #unitDock .unit-compact-combat{flex-wrap:wrap;gap:5px;}
+.home-mode #unitDock .unit-compact-combat button{flex:1 1 auto;}
+.home-mode #unitDock .unit-compact-combat select{flex:1 1 100%;width:auto;min-height:34px;font-size:16px;}
+.home-mode #unitDock .owner-sheet{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;}
+.home-mode #unitDock .owner-sheet-content{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:9px;}
+.home-mode #unitDock .owner-sheet-content>*{flex:none;}
+.home-mode #unitDock .owner-sheet-content button{font-size:17px;min-height:38px;white-space:normal;}
+.home-mode #unitDock .owner-sheet-content small{font-size:16px;line-height:1.4;}
+.home-mode #unitDock .owner-arcane-label{flex:1 0 100%;font-size:16px;}
+.home-mode #unitDock .hero-sheet{gap:12px;line-height:1.45;}
+.home-mode #unitDock .hero-health-line{flex-wrap:wrap;}
+.home-mode #unitDock .hero-health-line b{font-size:19px;}
+.home-mode #unitDock .hero-state,.home-mode #unitDock .hero-statline,.home-mode #unitDock .hero-loot{font-size:16px;}
+.home-mode #unitDock .hero-intent{font-size:17px;line-height:1.4;}
+.home-mode #unitDock .hero-defense>div.unit-resistances{display:grid;margin-top:7px;}
+.home-mode #unitDock .hero-defense .unit-resistances>div span{background:none;font-size:16px;padding:0;}
+.home-mode #unitDock .hero-abilities ul{gap:5px;}
+.home-mode #unitDock .hero-abilities li{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;background:#20252d;border-radius:5px;padding:7px 10px;}
+.home-mode #unitDock .hero-abilities li b{font-size:17px;color:#f4d18b;}
+.home-mode #unitDock .hero-abilities li span{font-size:16px;color:#c1cbd9;}
+.home-mode #unitDock .hero-more summary,.home-mode #unitDock .hero-exact{font-size:17px;line-height:1.45;}
+.home-mode #unitDock #bagCategories{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;}
+.home-mode #unitDock #bagCategories button{font-size:15px;min-height:34px;white-space:normal;overflow-wrap:anywhere;}
+.home-mode #unitDock .bag-actions button,.home-mode #unitDock .bag-actions .bag-sell{font-size:14px;min-height:28px;}
+
+/* Compact selected-adventurer sheet. */
+.home-mode #unitDock .hero-knowledge-list .hero-knowledge-group{margin-top:8px;border-top:1px solid #41495f;padding-top:5px;}
+.home-mode #unitDock .hero-knowledge-list p{margin:4px 0;line-height:1.35;}
+.home-mode #unitDock .hero-defense summary{font-size:16px;color:#a8b7d0;cursor:pointer;padding:3px 0;}
+@media(max-height:850px),(max-width:1150px){
+ .home-mode #unitDock .hero-sheet{gap:2px;padding-top:0;padding-bottom:0;}
+ .home-mode #unitDock .hero-health-line{flex-wrap:nowrap;gap:3px;}
+ .home-mode #unitDock .hero-health-track{margin:3px 0;}
+ .home-mode #unitDock .hero-health-line b,.home-mode #unitDock .hero-state{white-space:nowrap;}
+ .home-mode #unitDock .hero-statline{font-size:13px;}
+ .home-mode #unitDock .hero-defense summary{font-size:14px;padding:2px 0;}
+ .home-mode #unitDock .hero-sheet h3{margin-bottom:2px;}
+ .home-mode #unitDock .hero-more{padding-top:2px;}
+ .home-mode #unitDock .hero-more summary{padding:1px 0;}
+ .home-mode #unitDock .hero-health-line b{font-size:16px;}
+ .home-mode #unitDock .hero-state,.home-mode #unitDock .hero-statline,.home-mode #unitDock .hero-loot,.home-mode #unitDock .hero-intent{font-size:14px;line-height:1.35;}
+ .home-mode #unitDock .hero-defense>div.unit-resistances{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px;}
+ .home-mode #unitDock .hero-defense .unit-resistances>div{padding:3px 5px;gap:5px;min-width:0;}
+ .home-mode #unitDock .hero-defense .unit-resistances>div span{font-size:13px;}
+ .home-mode #unitDock .hero-abilities ul{gap:1px;}
+ .home-mode #unitDock .hero-abilities li{grid-template-columns:minmax(0,5em) minmax(0,1fr);gap:4px;padding:3px 5px;}
+ .home-mode #unitDock .hero-abilities li b,.home-mode #unitDock .hero-abilities li span{font-size:13px;line-height:1.3;overflow-wrap:anywhere;}
+ .home-mode #unitDock .hero-more summary,.home-mode #unitDock .hero-exact{font-size:14px;line-height:1.35;}
+}
+/* Familiarity is a visible first-class part of the adventurer sheet. */
+.home-mode #unitDock .hero-knowledge-section{
+ border:1px solid #59657a;background:#202733;border-radius:6px;padding:4px 6px;gap:2px;
+}
+.home-mode #unitDock .hero-knowledge-header{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;}
+.home-mode #unitDock .hero-knowledge-section h3{
+ display:flex;align-items:center;gap:5px;color:#f0d18b;font-size:15px;letter-spacing:.025em;margin:0;white-space:nowrap;
+}
+.home-mode #unitDock .hero-knowledge-count{color:#e2bd75;font-variant-numeric:tabular-nums;}
+.home-mode #unitDock .hero-knowledge-preview{margin:1px 0 0;color:#b9c7d9;font-size:12px;line-height:1.25;}
+.home-mode #unitDock .hero-knowledge-summary{cursor:pointer;color:#e8cb8f;font-size:13px;font-weight:700;padding:0;white-space:nowrap;}
+.home-mode #unitDock .hero-knowledge[open] .hero-knowledge-summary{margin-bottom:3px;}
+.home-mode #unitDock .hero-knowledge-list{font-size:13px;}
+@media(max-height:850px),(max-width:1150px){
+ .home-mode #unitDock .hero-knowledge-section{padding:3px 5px;gap:1px;}
+ .home-mode #unitDock .hero-knowledge-section h3{font-size:14px;}
+ .home-mode #unitDock .hero-knowledge-summary{font-size:12px;}
+ .home-mode #unitDock .hero-knowledge-preview{font-size:12px;line-height:1.2;}
+}
+/* Keep the new adventurer tabs readable in the compact home-mode dock. */
+.home-mode #unitDock .hero-sheet{gap:5px;overflow:hidden;}
+.home-mode #unitDock .hero-tabs{gap:3px;padding:3px;}
+.home-mode #unitDock .hero-tab{min-height:32px;padding:4px 2px;font-size:12px;line-height:1.15;overflow-wrap:anywhere;}
+.home-mode #unitDock .hero-tabpanels{flex:1;min-height:0;overflow:auto;overflow-x:hidden;}
+.home-mode #unitDock .hero-tabpanel{gap:6px;padding:2px 2px 7px 0;}
+.home-mode #unitDock .hero-card{padding:6px 7px;}
+.home-mode #unitDock .hero-card h3{font-size:14px;margin-bottom:5px;}
+.home-mode #unitDock .hero-data-row{font-size:13px;grid-template-columns:minmax(4.8em,auto) minmax(0,1fr);}
+.home-mode #unitDock .hero-knowledge-title>b{font-size:13px;}
+.home-mode #unitDock .hero-knowledge-intro,.home-mode #unitDock .hero-knowledge-note{font-size:12px;}
+@media(max-width:380px){
+ .home-mode #unitDock .hero-tab{font-size:11px;}
+ .home-mode #unitDock .hero-tab-count{min-width:15px;height:15px;font-size:10px;}
+ .home-mode #unitDock .hero-data-row{grid-template-columns:minmax(4.3em,auto) minmax(0,1fr);gap:5px;}
+}
+/* Consistent overview and cargo rows across friendly units. */
+.home-mode #unitDock .inspector-cargo-row{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#20252d;border-radius:5px;padding:8px 11px;color:#c5cfde;font-size:16px;line-height:1.4;flex:none;}
+.home-mode #unitDock .inspector-cargo-row b{color:#f2e3c6;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.home-mode #unitDock .inspector-cargo-row.cargo-full b{color:#ffb0a5;}
+.home-mode #unitDock .inspector-cargo-return{font-size:16px;min-height:36px;white-space:normal;}
+.home-mode #unitDock .owner-page{display:flex;flex-direction:column;gap:9px;min-width:0;}
+.home-mode #unitDock .owner-page[hidden]{display:none!important;}
+.home-mode #unitDock .owner-page #bossLearnedSpells{margin-top:0!important;border-top:0!important;padding-top:0!important;}
+
+/* Map chrome does not alter world coordinates or add map cells. */
+.home-mode .canvas-toast{top:12px;}
+.home-mode .golem-group-bar{top:10px;max-height:calc(100% - 20px);}
+@media(max-width:860px){.home-mode .viewport-card{height:auto;min-height:495px;}.home-mode .canvas-wrap{height:440px;flex:0 0 auto;}}

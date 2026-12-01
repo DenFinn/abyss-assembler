@@ -1,0 +1,17 @@
+# Recorded audio is intentionally excluded.
+/assets/audio/
+*.mp3
+*.ogg
+*.wav
+*.flac
+*.m4a
+
+# Local settings, credentials, and development artifacts.
+.env
+.env.*
+*.pem
+*.key
+node_modules/
+__pycache__/
+.DS_Store
+Thumbs.db

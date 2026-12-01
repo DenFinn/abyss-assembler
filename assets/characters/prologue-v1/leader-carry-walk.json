@@ -1,0 +1,24 @@
+{
+  "asset": "leader-carry-walk.png",
+  "generator": "built-in image_gen",
+  "reference": "../adventurer-actions-v1/ranger-female-a-bronze-core.png",
+  "size": [
+    1536,
+    1024
+  ],
+  "grid": [
+    4,
+    1
+  ],
+  "groundBaseline": 730,
+  "anchorsX": [
+    204,
+    195,
+    183,
+    176
+  ],
+  "unitsPerPixel": 0.2127659574468085,
+  "targetHeight": 90,
+  "frameSeconds": 0.17,
+  "notes": "Ranger with headband is the squad leader. Both hands carry a box; bow stays on back. Match knight and mage height."
+}

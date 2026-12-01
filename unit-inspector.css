@@ -1,0 +1,328 @@
+/* One fixed right dock. */
+.home-mode #homeCommandPanel,.home-mode #homeMachinePanel,.home-mode #tabLog { display:none !important; }
+.home-mode .shell { height:100dvh; max-height:100dvh; overflow:hidden; }
+.home-mode .workspace { display:grid; grid-template-columns:minmax(0,1fr) clamp(310px,28vw,365px); flex:1 1 0; min-height:0; }
+.home-mode .dock { height:100%; min-height:0; overflow:hidden; }
+.home-mode #unitDock { height:100%; min-height:0; flex:1; overflow:hidden; padding:9px 10px; border-color:#44506d; background:linear-gradient(180deg,#1e2436,#131724); container-type:size; container-name:dock; }
+.home-mode #btnSpin777,.home-mode #btnOpenAssembly { width:auto; min-height:34px; font-size:16px; }
+#unitDock [hidden],#unitDock [data-dock-hidden] { display:none !important; }
+
+/* Top dock header: 单位 / 战利品 + Unit Title & Portrait */
+#unitDock .tab-head { display:grid; flex:none; grid-template-columns:minmax(0,1fr) 40px; gap:5px 8px; align-items:center; margin-bottom:6px; }
+.inspector-main-tabs { grid-column:1 / -1; display:flex; gap:6px; }
+.inspector-main-tabs button { flex:1; min-height:30px; font-size:15px; border-radius:6px; }
+.home-mode #unitDock #selTitle { grid-row:2; grid-column:1; margin:0 !important; font-size:15px !important; font-weight:700; color:#f4d38a; line-height:1.3; overflow-wrap:anywhere; }
+#unitDock #inspectPortrait { grid-column:2; grid-row:2; width:38px; height:38px; margin:0; background:#232b40; border:1px solid #4c5a7a; border-radius:6px; }
+
+/* Main body panels (zero scroll) */
+.home-mode #unitDock #panelInspect,.home-mode #unitDock #panelBag { flex:1; min-height:0; overflow:hidden; max-height:none; font-size:15px; gap:5px; }
+#unitDock:has(.unit-sheet) #panelInspect { padding:0; }
+#unitDock #panelBag { display:flex; flex-direction:column; }
+
+/* Compact grouped inventory. Category controls are outside the paginated list. */
+#unitDock #panelBag {display:flex;flex-direction:column;min-height:0;}
+#unitDock #bagCategories {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;flex:none;margin:0 0 4px;}
+#unitDock #bagCategories button{min-width:0;min-height:27px;padding:2px 1px;font-size:11.5px;border-radius:5px;background:#22293c;color:#bac7df;border:1px solid #45516c;}
+#unitDock #bagCategories button[aria-pressed="true"]{color:#201d25;background:#e6ba63;border-color:#f2d38d;font-weight:700;}
+#unitDock #lootList{height:auto;flex:1 1 0;min-height:0;gap:4px;}
+#unitDock .bag-stack{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:6px;padding:6px;min-height:58px;margin:0;}
+#unitDock .bag-art{width:34px;height:34px;display:grid;place-items:center;border-radius:5px;background:#1e2638;border:1px solid #46506a;font-size:19px;}
+#unitDock .bag-art img{width:32px;height:32px;object-fit:contain;}
+#unitDock .bag-copy{min-width:0;}
+#unitDock .bag-name{display:flex;align-items:center;gap:4px;min-width:0;line-height:1.2;}
+#unitDock .bag-name b{min-width:0;font-size:15px;overflow-wrap:anywhere;}
+#unitDock .bag-quantity{color:#f3cf86;font-size:14px;font-weight:700;white-space:nowrap;}
+#unitDock .bag-stack small{font-size:13px;line-height:1.25;color:#aebbd2;margin-top:3px;overflow-wrap:anywhere;}
+#unitDock .bag-actions{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;}
+#unitDock .bag-actions button{min-height:23px;padding:2px 5px;font-size:13px;white-space:nowrap;}
+#unitDock .bag-sell-row{display:flex;align-items:center;justify-content:flex-end;gap:3px;}
+#unitDock .bag-sell-qty{width:46px;min-width:0;padding:2px 1px;font-size:12px;min-height:22px;color:#eee2ca;background:#222b3e;border:1px solid #536078;border-radius:4px;}
+#unitDock .bag-actions .bag-sell{color:#efcf8e;font-size:10.5px;}
+#unitDock .bag-empty{padding:14px 6px;color:#aebbd2;text-align:center;}
+
+#unitDock #lootList { flex:1 1 0; height:auto; min-height:0; max-height:none; overflow:hidden; }
+#unitDock .loot-card { flex:none; font-size:15px; }
+#unitDock .loot-card small { font-size:13px; }
+#unitDock .log-list { overflow:hidden; }
+
+/* Monster Sheet Sub-tabs */
+.unit-sheet { flex:1; display:flex; flex-direction:column; min-height:0; gap:6px; }
+.unit-sheet-tabs { flex:none; display:flex; gap:4px; }
+.unit-sheet-tabs button { flex:1; min-height:28px; padding:3px 4px; font-size:14px; font-weight:600; border-radius:5px; background:#232a3d; border:1px solid #3c4866; color:#b6c2dc; transition:background .12s,border-color .12s,color .12s; }
+.unit-sheet-tabs button:hover { border-color:#687aa6; color:#e5ecfa; }
+.unit-sheet-tabs button[aria-pressed="true"] { background:#e7be6a; border-color:#f6d994; color:#1d160b; font-weight:700; }
+.unit-sheet-content { flex:1; display:flex; flex-direction:column; min-height:0; overflow:hidden; gap:6px; }
+.unit-sheet-tabs button { min-width:0; }
+.unit-sheet-content.unit-combat-list { overflow-y:auto; scrollbar-width:thin; }
+.unit-combat-note { flex:none; color:#a8b5cc; font-size:13px; }
+.unit-combat-group { flex:none; color:#b6c2da; font-size:13px; font-weight:600; margin-top:2px; }
+.unit-combat-card { flex:none; padding:6px 8px; border:1px solid #35405b; border-radius:5px; background:#1c2333; }
+.unit-combat-heading { display:flex; align-items:baseline; justify-content:space-between; gap:6px; color:#f4d79a; font-size:15px; }
+.unit-combat-stats { margin-top:3px; color:#c5d9f4; font-size:14px; font-weight:600; }
+.unit-combat-card p { margin:3px 0 0; color:#a6b3ca; font-size:13px; line-height:1.35; }
+.unit-combat-card.is-blocked { opacity:.7; }
+.unit-part-features { display:flex; flex-direction:column; gap:4px; flex:none; }
+
+
+
+/* Parts overview 2x2 */
+.unit-part-overview { display:grid; flex:none; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+.unit-part-tab { display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0; padding:4px 8px; min-height:28px; color:#c8d3ea; background:#1c2233; border:1px solid #3a4562; border-radius:5px; font-size:14px; font-variant-numeric:tabular-nums; }
+.unit-part-tab b { font-size:14px; font-weight:700; }
+.unit-part-tab[aria-pressed="true"] { color:#1c150a; background:#ebd199; border-color:#f8e2ae; }
+.unit-part-tab.part-damaged:not([aria-pressed="true"]) { border-color:#d96b6b; background:#311e27; color:#ffaea8; }
+
+/* Selected Part Header */
+.unit-part-heading { flex:none; display:flex; gap:8px; align-items:center; min-height:38px; padding:3px 6px; background:#192030; border:1px solid #323c57; border-radius:6px; color:#f4e6cf; }
+.unit-part-heading canvas { width:40px; height:36px; flex:none; background:#263047; border:1px solid #3d4a6b; border-radius:4px; }
+.unit-part-meta { flex:1; min-width:0; display:grid; gap:3px; }
+.unit-part-title-row { display:flex; align-items:baseline; justify-content:space-between; gap:6px; }
+.unit-part-heading strong { font-size:15px; overflow-wrap:anywhere; color:#f7e4bc; }
+.unit-part-hp-num { font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; color:#cfd9ee; flex:none; }
+.unit-hp-track { height:5px; background:#2e3852; border-radius:3px; overflow:hidden; }
+.unit-hp-track i { display:block; height:100%; background:#64c98a; border-radius:3px; }
+.unit-hp-track i.mid { background:#e6b655; }
+.unit-hp-track i.low { background:#e36868; }
+.unit-caution { color:#ff9e85; font-size:13px; line-height:1.2; }
+
+/* Resistances & Weaknesses */
+.unit-resistances { display:grid; flex:none; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+.unit-resistances>div { min-height:24px; display:flex; align-items:center; justify-content:space-between; gap:4px; padding:2px 7px; border:1px solid #343e59; background:#1b2131; color:#9ba8c4; font-size:14px; border-radius:4px; }
+.unit-resistances>div b { font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; }
+.unit-resistances .weak { background:#3c1f28; border-color:#a84e5e; color:#ffb4be; }
+.unit-resistances .resistant { background:#1c3144; border-color:#44739a; color:#a4dcfa; }
+.unit-resistances .conduct { grid-column:1 / -1; background:#31281b; border-color:#7d6237; color:#f2cf8d; }
+
+/* Repair bar (pinned cleanly at bottom of parts page) */
+.unit-repair { flex:none; margin-top:auto; display:flex; align-items:center; gap:7px; padding-top:2px; }
+.unit-repair button { flex:none; min-height:30px; padding:4px 10px; font-size:14px; font-weight:700; border-radius:5px; background:#2f4c3f; border:1px solid #599478; color:#e2f9ec; }
+.unit-repair button:hover:not(:disabled) { background:#3a6150; border-color:#78ba9a; }
+.unit-repair button:disabled { opacity:.55; background:#232a3b; border-color:#3a4561; color:#93a0bc; }
+.unit-repair small { flex:1; min-width:0; color:#9aa7c4; font-size:13px; line-height:1.3; }
+
+/* Items / Skills / Status cards */
+.unit-empty { color:#9aa7c4; font-size:14px; line-height:1.5; margin:2px 0; }
+.unit-open-bag { align-self:flex-start; min-height:30px; padding:4px 12px; font-size:14px; border-radius:5px; background:#28344f; border:1px solid #4c618e; color:#dce6fa; }
+.unit-item-summary { flex:none; color:#d2dcf0; font-size:14px; font-weight:600; }
+.unit-item-card { padding:8px 10px; display:flex; flex-direction:column; gap:6px; border:1px solid #4a5778; background:#1c2336; color:#dce4f5; border-radius:6px; font-size:14px; line-height:1.45; }
+.unit-item-card-head { display:flex; align-items:center; gap:9px; }
+.unit-item-card-head img { width:46px; height:46px; flex:none; object-fit:contain; background:#131827; border:1px solid #3a4663; border-radius:5px; padding:3px; }
+.unit-item-card-title { flex:1; min-width:0; display:grid; gap:2px; }
+.unit-item-kind { color:#e8be6a; font-size:13px; font-weight:600; }
+.unit-item-card strong { font-size:16px; color:#f7ebd2; }
+.unit-item-cd { color:#9ad7f5; font-size:13px; }
+.unit-item-card p { margin:0; color:#c2cde3; }
+.unit-item-card button { align-self:flex-start; min-height:26px; padding:3px 10px; font-size:14px; border-radius:4px; background:#364261; border:1px solid #596c99; color:#eef3ff; }
+/* All equipment slots are on one page, with scroll fallback for short windows. */
+.unit-sheet-content.unit-equipment-list { overflow-y:auto; overflow-x:hidden; gap:4px; scrollbar-width:thin; }
+.unit-equipment-row { flex:none; padding:5px 7px; gap:3px; line-height:1.3; }
+.unit-equipment-row .unit-item-card-head { gap:6px; }
+.unit-equipment-row .unit-item-card-head img { width:32px; height:32px; padding:2px; }
+.unit-equipment-row strong { font-size:14px; overflow-wrap:anywhere; }
+.unit-equipment-row button { flex:none; align-self:center; min-height:23px; padding:2px 6px; font-size:13px; white-space:nowrap; }
+.unit-equipment-empty { color:#8794af; border-style:dashed; background:transparent; min-height:24px; justify-content:center; }
+.unit-status-box { padding:7px 9px; border-radius:5px; background:#1b2234; border:1px solid #394462; color:#cfd8ec; font-size:14px; line-height:1.4; }
+.unit-inline-status {display:flex;flex-wrap:wrap;gap:5px;}
+.unit-item-pager,.dock-page-controls { display:flex; flex:none; align-items:center; justify-content:space-between; gap:8px; color:#b6c2dc; font-size:14px; margin-top:auto; }
+.unit-item-pager button,.dock-page-controls button { min-height:26px; padding:2px 9px; font-size:14px; border-radius:4px; }
+.dock-page-controls { margin-top:5px; }
+
+/* Bottom Command Console (compact, always reachable) */
+.home-mode #unitDock .unit-actions.show { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); flex:none; gap:5px; padding:7px 0 0; margin-top:6px; border:0; border-top:1px solid #3c4866; border-radius:0; background:none; }
+.home-mode #unitDock .unit-actions button { min-width:0; min-height:28px; padding:3px 6px; font-size:14px; border-radius:5px; }
+.home-mode #unitDock .unit-actions>button { background:#232b40; border:1px solid #445375; color:#d3ddf2; font-weight:600; }
+.home-mode #unitDock .unit-actions>button.active-mode { background:#e7be6a; border-color:#f7db98; color:#1d160b; font-weight:700; }
+/* Compact flight command: persistent controls, separate actual state. */
+.unit-flight {grid-column:1/-1;display:grid;gap:4px;padding:5px 6px;background:#192031;border:1px solid #3c4866;border-radius:6px;}
+.unit-flight-line {display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;color:#aebbd3;line-height:1.3;}
+.unit-flight-line strong{flex:none;font-size:13px;color:#e6d6b4;}
+.unit-flight-state {flex:1;min-width:0;overflow-wrap:anywhere;color:#a6e3dc;}
+.unit-flight-state.flight-warning{color:#ffae92;}
+.unit-flight-load{flex:none;font-variant-numeric:tabular-nums;color:#aebbd3;}
+.unit-flight-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;}
+.home-mode #unitDock .unit-flight-buttons button{background:#252e43;border:1px solid #495978;color:#cbd7eb;font-size:13px;padding:3px 2px;line-height:1.15;min-height:27px;white-space:normal;}
+.home-mode #unitDock .unit-flight-buttons button[aria-pressed="true"]{color:#1d160b;background:#e7be6a;border-color:#f7db98;font-weight:700;}
+.unit-part-tab{position:relative;padding-bottom:7px;overflow:hidden;}
+.unit-part-mini-hp{position:absolute;left:5px;right:5px;bottom:3px;height:2px;border-radius:2px;background:#526079;overflow:hidden;}
+.unit-part-mini-hp i{display:block;height:100%;background:#70c89b;}
+.unit-part-mini-hp i.mid{background:#dbad54;}
+.unit-part-mini-hp i.low{background:#df7773;}
+.unit-part-tab[aria-pressed="true"] .unit-part-mini-hp{background:#ac965f;}
+@container dock (max-height:490px){.unit-flight{gap:2px;padding:3px 4px}.unit-flight-line{font-size:12px;gap:4px}.unit-flight-line strong{font-size:12px}.unit-part-mini-hp{bottom:1px}.unit-part-tab{padding-bottom:4px!important}}
+.unit-fire { grid-column:1 / -1; display:grid; gap:4px; }
+.unit-fire-select-row { display:flex; gap:5px; align-items:stretch; }
+.unit-fire select { flex:1; min-width:0; min-height:28px; padding:2px 6px; font-size:14px; color:#eef3ff; background:#192031; border:1px solid #4a597d; border-radius:5px; }
+.home-mode #unitDock #btnUnitRepeatDirection { flex:none; min-height:28px; padding:2px 8px; background:#242d44; border:1px solid #52638a; color:#d4e0f7; font-size:14px; white-space:nowrap; }
+.unit-fire-buttons { display:grid; grid-template-columns:minmax(0,1fr) 54px; gap:5px; }
+.home-mode #unitDock #btnUnitContinuous { background:#df8754; color:#1f1108; border:1px solid #f6b58b; font-weight:700; }
+.home-mode #unitDock #btnUnitContinuous:hover:not(:disabled) { background:#ec9662; }
+.home-mode #unitDock #btnUnitStopContinuous { background:#2d2230; border:1px solid #7d4c5b; color:#f2b6c0; }
+.home-mode #unitDock #btnUnitDetonate,.home-mode #unitDock #btnUnitGargoyle { grid-column:1 / -1; margin:0 !important; min-height:26px; font-size:14px; }
+.home-mode #unitDock #btnUnitDetonate { background:#472026; border:1px solid #a84955; color:#ffd0d4; }
+.home-mode #unitDock #btnUnitDetonate:disabled { opacity:.55; background:#271c24; border-color:#593742; color:#b38d96; }
+.unit-order-status { grid-column:1 / -1; color:#96a4c2; font-size:13px; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.unit-order-status.is-firing { color:#f6b58b; font-weight:600; }
+
+/* Responsive: Narrow & Short Viewports (Zero Clipping Guarantee) */
+@media(max-width:860px) {
+  .home-mode .workspace { grid-template-columns:minmax(0,1fr) min(318px,54vw); flex:1 1 0; }
+  .home-mode .canvas-wrap { min-height:0; }
+  .home-mode .dock { height:100%; }
+  .home-mode .home-goal { min-height:0; padding:6px 9px; font-size:15px; }
+  .home-mode .home-tools { padding:4px; gap:5px; }
+  .home-mode #unitDock { padding:7px; }
+}
+@media(max-height:740px) {
+  #unitDock .tab-head { gap:4px 6px; margin-bottom:5px; }
+  #unitDock #inspectPortrait { width:34px; height:34px; }
+  .unit-sheet,.unit-sheet-content { gap:5px; }
+  .unit-part-tab { padding:3px 6px; min-height:25px; }
+  .unit-part-heading { min-height:34px; padding:2px 5px; }
+  .unit-part-heading canvas { width:34px; height:30px; }
+  .unit-resistances>div { min-height:22px; padding:2px 6px; }
+  .home-mode #unitDock .unit-actions.show { gap:4px; margin-top:5px; padding-top:5px; }
+  .home-mode #unitDock .unit-actions button { min-height:26px; }
+  .unit-fire select { min-height:26px; }
+}
+@container dock (max-height: 490px) {
+  .tab-head { gap:3px 6px; margin-bottom:4px; }
+  .inspector-main-tabs button { min-height:25px; font-size:14px; }
+  #selTitle { font-size:15px !important; }
+  #inspectPortrait { width:26px; height:26px; }
+  .unit-sheet,.unit-sheet-content { gap:3px; }
+  .unit-sheet-tabs button { min-height:22px; font-size:13px; padding:2px; }
+  .unit-part-overview { grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px; }
+  .unit-part-tab { flex-direction:column; align-items:center; gap:0; padding:2px; min-height:28px; font-size:12px; }
+  .unit-part-tab b { font-size:12px; }
+  .unit-resistances { grid-template-columns:repeat(3,minmax(0,1fr)); gap:2px; }
+  .unit-resistances>div { padding:1px 4px; font-size:12px; min-height:19px; }
+  .unit-resistances>div b { font-size:12px; }
+  .unit-resistances .conduct { grid-column:span 2; }
+  .unit-part-heading { min-height:26px; padding:2px 4px; }
+  .unit-part-heading canvas { width:26px; height:23px; }
+  .unit-part-heading strong,.unit-part-hp-num { font-size:14px; }
+  .unit-repair button { min-height:23px; padding:2px 7px; font-size:13px; }
+  .unit-repair small { font-size:12px; }
+  .unit-actions.show { gap:3px !important; margin-top:4px !important; padding-top:4px !important; }
+  .unit-actions button { min-height:22px !important; font-size:13px !important; padding:2px 5px !important; }
+  .unit-fire { gap:3px; }
+  .unit-fire select { min-height:22px; font-size:13px; padding:1px 5px; }
+  #btnUnitRepeatDirection { min-height:22px !important; font-size:13px !important; }
+  #btnUnitDetonate,#btnUnitGargoyle { min-height:21px !important; font-size:13px !important; }
+  .unit-order-status { font-size:12px; }
+}
+
+.unit-repair{flex-wrap:wrap;}
+.unit-repair button{white-space:nowrap;max-width:100%;}
+
+/* Keep both explicit repair labels together in the narrow inspector. */
+.unit-repair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+.unit-repair button{min-width:0;white-space:normal;padding:4px 3px;line-height:1.3;}
+/* Adventurer reconnaissance: one continuous sheet, details only on request. */
+#unitDock .hero-sheet {flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:6px;padding:2px 3px 6px 0;scrollbar-width:thin;scrollbar-color:#64708a transparent;color:#dce3ef;line-height:1.45;}
+#unitDock .hero-sheet>* {flex:none;min-width:0;}
+#unitDock .hero-health-line {display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
+#unitDock .hero-health-line b {font-size:16px;color:#f5dfb4;font-variant-numeric:tabular-nums;}
+#unitDock .hero-state {color:#e7bd75;font-size:14px;}
+#unitDock .hero-health-track {height:6px;background:#34313e;border-radius:3px;overflow:hidden;margin:5px 0;}
+#unitDock .hero-health-track i {display:block;height:100%;background:#c88e74;}
+#unitDock .hero-health-track i.low {background:#e36e63;}
+#unitDock .hero-statline {font-size:15px;color:#b6c3d8;}
+#unitDock .hero-intent {margin:0;color:#e7d8b7;padding-left:9px;border-left:2px solid #8e7654;}
+#unitDock .hero-effects {display:flex;flex-wrap:wrap;gap:5px;}
+#unitDock .hero-effects .effect-pill {font-size:14px;padding:4px 6px;}
+#unitDock .hero-sheet h3 {font-size:14px;letter-spacing:.08em;color:#a8b7d0;margin:0 0 5px;font-weight:600;}
+#unitDock .hero-abilities ul {list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;}
+#unitDock .hero-abilities li {display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:8px;align-items:baseline;}
+#unitDock .hero-abilities li b {font-size:15px;font-weight:600;color:#edf0f6;}
+#unitDock .hero-abilities li span {font-size:14px;color:#b6c3d8;}
+#unitDock .hero-defense>div {display:flex;flex-wrap:wrap;gap:5px;}
+#unitDock .hero-defense span {font-size:14px;padding:3px 6px;border-radius:3px;background:#252e40;}
+#unitDock .hero-defense .hero-weak {color:#f7b7a1;background:#482f34;}
+#unitDock .hero-defense .hero-resistant {color:#b1d3ce;background:#243c3e;}
+#unitDock .hero-loot {margin:0;color:#d5bc8c;font-size:15px;}
+#unitDock .hero-loot.stolen {color:#ffd273;}
+#unitDock .hero-more {border-top:1px solid #41495f;padding-top:7px;}
+#unitDock .hero-more summary {cursor:pointer;color:#becbe0;font-size:15px;padding:3px 0;}
+#unitDock .hero-more summary:hover,#unitDock .hero-more summary:focus-visible {color:#f2d49c;}
+#unitDock .hero-exact {font-size:14px;color:#b5c1d4;overflow-wrap:anywhere;}
+#unitDock .hero-exact p {margin:10px 0 0;}
+#unitDock .hero-exact b {font-weight:600;color:#e1e7f0;}
+/* Adventurer inspector tabs: persistent health header, independently scrolling page. */
+#unitDock .hero-sheet{overflow:hidden;gap:6px;}
+#unitDock .hero-fixed-header{flex:none;min-width:0;}
+#unitDock .hero-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;flex:none;padding:3px;background:#171d29;border:1px solid #3b465d;border-radius:7px;}
+#unitDock .hero-tab{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:34px;padding:5px 3px;border:1px solid transparent;border-radius:5px;background:#242d3d;color:#bfcadd;font-size:13px;font-weight:700;line-height:1.2;white-space:normal;cursor:pointer;}
+#unitDock .hero-tab:hover{background:#303b4e;color:#f2e3c6;}
+#unitDock .hero-tab[aria-selected="true"]{background:#57452f;border-color:#c59b5a;color:#ffe0a2;box-shadow:inset 0 -2px #e1b968;}
+#unitDock .hero-tab:focus-visible{outline:2px solid #f1ce86;outline-offset:1px;}
+#unitDock .hero-tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#45536a;color:#f0d8a5;font-size:11px;font-variant-numeric:tabular-nums;}
+#unitDock .hero-tab[aria-selected="true"] .hero-tab-count{background:#e0b86d;color:#211a10;}
+#unitDock .hero-tabpanels{flex:1;min-height:0;min-width:0;overflow:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#64708a transparent;}
+#unitDock .hero-tabpanel{display:flex;flex-direction:column;gap:8px;min-width:0;padding:3px 3px 8px 0;}
+#unitDock .hero-tabpanel[hidden]{display:none!important;}
+#unitDock .hero-card{min-width:0;padding:7px 8px;background:#1c2431;border:1px solid #39465c;border-radius:6px;}
+#unitDock .hero-card h3{margin:0 0 6px;color:#e6c98e;font-size:14px;letter-spacing:.025em;}
+#unitDock .hero-overview-card .hero-intent{font-size:14px;line-height:1.4;}
+#unitDock .hero-cargo{display:flex;flex-direction:column;gap:5px;color:#d8c69f;font-size:14px;}
+#unitDock .hero-cargo-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px;}
+#unitDock .hero-cargo-row b{color:#f0d69b;}
+#unitDock .hero-cargo-value{font-variant-numeric:tabular-nums;color:#f4dcae;}
+#unitDock .hero-cargo-load{font-size:12px;color:#9eacc1;}
+#unitDock .hero-data-list{display:flex;flex-direction:column;gap:5px;}
+#unitDock .hero-data-row{display:grid;grid-template-columns:minmax(5.2em,auto) minmax(0,1fr);gap:7px;align-items:start;padding:4px 0;border-bottom:1px solid #303b4e;font-size:13px;line-height:1.4;}
+#unitDock .hero-data-row:last-child{border-bottom:0;}
+#unitDock .hero-data-row>b{color:#f0d69b;}
+#unitDock .hero-data-row>span{color:#d0d9e7;overflow-wrap:anywhere;}
+#unitDock .hero-supply-list{display:flex;flex-wrap:wrap;gap:6px;}
+#unitDock .hero-supply-pill{display:inline-flex;align-items:center;gap:7px;padding:4px 7px;border:1px solid #45546d;border-radius:5px;background:#222d3d;color:#d6e0ee;font-size:13px;}
+#unitDock .hero-supply-pill b{color:#f0d18b;font-variant-numeric:tabular-nums;}
+#unitDock .hero-muted{color:#9ba9bd;font-size:13px;}
+#unitDock .hero-knowledge-intro,#unitDock .hero-knowledge-note{margin:0;padding:7px 8px;border-radius:5px;background:#202a39;color:#b9c7da;font-size:12px;line-height:1.45;}
+#unitDock .hero-knowledge-group{padding:7px 8px;background:#1c2431;border:1px solid #39465c;border-radius:6px;}
+#unitDock .hero-knowledge-group h4{margin:0 0 6px;color:#e8c98b;font-size:13px;}
+#unitDock .hero-knowledge-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:6px 0;border-top:1px solid #303b4e;}
+#unitDock .hero-knowledge-row:first-of-type{border-top:0;}
+#unitDock .hero-knowledge-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;min-width:0;}
+#unitDock .hero-knowledge-title>b{color:#e3eaf4;font-size:13px;overflow-wrap:anywhere;}
+#unitDock .hero-knowledge-level{color:#f0cf8d;font-size:12px;white-space:nowrap;}
+#unitDock .hero-knowledge-meter{display:flex;align-items:center;gap:3px;}
+#unitDock .hero-knowledge-meter i{display:block;width:13px;height:5px;border-radius:3px;background:#3b4658;}
+#unitDock .hero-knowledge-meter i.filled{background:#d2a95f;}
+#unitDock .hero-knowledge-evidence{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;}
+#unitDock .hero-knowledge-evidence span{padding:2px 5px;border-radius:4px;background:#263447;color:#aebed3;font-size:11px;}
+#unitDock .hero-knowledge-empty{padding:14px 9px;border:1px dashed #4a5870;border-radius:6px;color:#aab8cc;text-align:center;font-size:13px;}
+#unitDock .hero-abilities ul{gap:6px;}
+#unitDock .hero-abilities .hero-skill-row{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:7px 8px;background:#202a39;border:1px solid #34445b;border-radius:5px;}
+#unitDock .hero-abilities .hero-skill-name{font-size:14px;color:#f1d18f;}
+#unitDock .hero-abilities .hero-skill-note{font-size:12px;color:#c6d1e0;}
+#unitDock .hero-abilities .hero-skill-meta{font-size:11px;color:#98abc4;}
+#unitDock .hero-abilities .hero-skill-desc{margin:0;color:#aebbd0;font-size:12px;line-height:1.4;}
+
+@media (max-height:800px) {
+  #unitDock .hero-sheet {gap:3px;padding-bottom:3px;}
+  #unitDock .hero-more {padding-top:4px;}
+  #unitDock .hero-abilities ul {gap:2px;}
+  #unitDock .hero-health-track {margin:4px 0;}
+  #unitDock .hero-effects .effect-pill {padding:3px 6px;}
+}
+
+
+/* Two compact command rows, with full tooltips for abbreviated controls. */
+.unit-stance-row,.unit-compact-combat{grid-column:1/-1;display:flex;gap:4px;align-items:stretch;min-width:0;}
+.unit-stance-row[hidden],.unit-compact-combat[hidden],.unit-compact-combat [hidden]{display:none!important;}
+.unit-stance-row button{flex:1 1 0;min-width:0;white-space:nowrap;}
+.home-mode #unitDock .unit-stance-row button,.home-mode #unitDock .owner-combat-controls button{min-height:25px;padding:2px 4px;font-size:13px;border-radius:5px;background:#232b40;border:1px solid #445375;color:#d3ddf2;font-weight:600;line-height:1.2;}
+.home-mode #unitDock .unit-stance-row button.active-mode,.home-mode #unitDock .unit-compact-combat button.active-mode{background:#e7be6a;border-color:#f7db98;color:#1d160b;font-weight:700;}
+.unit-compact-combat button{flex:0 0 auto;white-space:nowrap;}
+.unit-compact-combat select{flex:1 1 0;min-width:0;width:0;min-height:25px;padding:2px 4px;font-size:13px;color:#eef3ff;background:#192031;border:1px solid #4a597d;border-radius:5px;}
+.home-mode #unitDock .unit-compact-combat #btnUnitRepeatDirection{padding:2px 4px;min-height:25px;}
+.home-mode #unitDock .unit-compact-combat #btnUnitFocusTarget,.home-mode #unitDock #btnBossFocusTarget{padding:2px 5px;}
+.owner-combat-controls{display:grid;gap:4px;margin-top:8px;}
+.owner-arcane-label{flex:1 1 auto;min-width:0;align-self:center;color:#e7d5ff;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.home-mode #unitDock .unit-compact-combat #btnUnitContinuous,.home-mode #unitDock #btnBossArcaneRepeat{background:#df8754;color:#1f1108;border-color:#f6b58b;font-weight:700;}
+.home-mode #unitDock .unit-compact-combat #btnUnitContinuous.active-mode,.home-mode #unitDock #btnBossArcaneRepeat.active-mode{background:#e7be6a;color:#1d160b;border-color:#f7db98;}
+@container dock (max-width:310px){.home-mode #unitDock .unit-stance-row button,.home-mode #unitDock .unit-compact-combat button{font-size:12px;padding-inline:3px}.unit-compact-combat{gap:3px}.unit-stance-row{gap:3px}}
+
+#unitDock .scout-sheet .hero-abilities li {grid-template-columns:1fr;gap:1px;margin-bottom:5px;}
+#unitDock .scout-sheet .hero-health-track i {background:#be92e6;}

@@ -1,0 +1,50 @@
+{
+  "asset": "owner-angry-chase.png",
+  "generator": "built-in image_gen",
+  "reference": "../dungeon-owner/design-v1/owner-child-atlas.png",
+  "size": [
+    1536,
+    1024
+  ],
+  "grid": [
+    4,
+    2
+  ],
+  "rows": [
+    "angry running, shaking both fists",
+    "planted angry two-arm shaking"
+  ],
+  "unitsPerPixel": 0.1729490022172949,
+  "runFrameSeconds": 0.13,
+  "standingFrameSeconds": 0.16,
+  "registrations": [
+    {
+      "anchorX": [
+        238,
+        226,
+        237,
+        225
+      ],
+      "feet": [
+        473,
+        460,
+        472,
+        466
+      ]
+    },
+    {
+      "anchorX": [
+        220,
+        209,
+        218,
+        207
+      ],
+      "feet": [
+        483,
+        483,
+        483,
+        483
+      ]
+    }
+  ]
+}

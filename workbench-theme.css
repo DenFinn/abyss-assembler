@@ -1,0 +1,333 @@
+/* Illustrated estate workshop: soot, cut stone, bone and coral enamel. */
+#assemblyModal {
+  --surface:#f3eee6; --line:#b4a7b8; --muted:#716479; --accent:#f3977e;
+  --brass:#f3977e; --brass-soft:#9b768a; --accent-ink:#231521;
+  color:#eee5ed; background:#17131d;
+}
+#assemblyModal .assembly-card {
+  background:radial-gradient(ellipse at 38% 35%,#3d3044 0%,#25202d 48%,#19161f 100%);
+  box-shadow:inset 0 0 0 5px #100d16,inset 0 0 0 6px #564355;
+}
+#assemblyModal .assembly-header { padding-bottom:10px; border-bottom:1px solid #6a5268; gap:24px; }
+#assemblyModal .assembly-header h2 { display:flex; align-items:center; gap:12px; color:#f5e9de; font-size:21px; font-weight:800; }
+.workshop-sigil { position:relative; flex:none; display:inline-block; width:26px; height:26px; border:3px solid #f19381; border-radius:6px; transform:rotate(45deg); box-shadow:0 0 0 3px #231922,inset 0 0 0 3px #2f2234; background:#c7adc9; }
+.workshop-sigil::after { content:""; position:absolute; inset:5px; background:#312038; border:1px solid #f0d4dc; border-radius:50%; }
+#assemblyModal button, #assemblyModal .slot-select {
+  background:#322a3a; color:#f1e5ee; border:1px solid #7d657d; border-radius:3px 8px 3px 8px;
+  box-shadow:0 2px 0 #0d0a12; transition:background-color .12s,border-color .12s;
+}
+#assemblyModal button:hover:not(:disabled) { background:#514055; border-color:#edbac5; }
+#assemblyModal button:focus-visible, #assemblyModal select:focus-visible { outline:2px solid #fb9a83; outline-offset:3px; }
+#assemblyModal button:disabled { opacity:.42; box-shadow:none; }
+#assemblyModal button[aria-pressed="true"], #assemblyModal .assembly-pages button[aria-pressed="true"] {
+  background:#e58c7a; border-color:#f8c4b0; color:#281c2b; box-shadow:0 3px 0 #683d4c,inset 0 1px #ffe5cf;
+}
+#assemblyModal .assembly-pages { gap:8px; max-width:510px; }
+#assemblyModal .assembly-pages button { background:transparent; border-color:transparent; box-shadow:none; font-size:15px; font-weight:700; }
+#assemblyModal .assembly-pages button:hover:not([aria-pressed="true"]) { background:#443346; border-color:#7d657d; }
+#assemblyModal #btnCloseAssembly { background:transparent; border-color:#73586d; color:#d7c4d3; box-shadow:none; }
+#assemblyStats { color:#bca9c0; letter-spacing:.01em; }
+#assemblyToyBox { border:0; border-radius:0; padding:0; gap:9px; background:transparent; box-shadow:none; }
+#assemblyModal .toy-heading { padding:0 0 2px; }
+.toy-heading label { color:#bfa7be; }
+#assemblyToyCount { color:#edc4b4; font-size:15px; }
+#assemblyModal #btnAssemblyToyClear { color:#cdb8cc; background:transparent; border-color:#74596f; box-shadow:none; }
+.assembly-stage {
+  position:relative; background:radial-gradient(ellipse at 50% 50%,#49364c,#201a28 75%);
+  border:3px solid #110e17; border-radius:4px 14px 4px 14px;
+  box-shadow:0 0 0 1px #a8879a,inset 0 0 0 3px #665266,0 5px 0 #110e17;
+}
+.assembly-stage::after { content:""; position:absolute; inset:5px; pointer-events:none; border:1px solid #b58ca54d; border-radius:2px 8px 2px 8px; }
+#assemblyToyCanvas { border:0; background:transparent; }
+#assemblyToyHint { color:#c9b5c8; padding:3px 2px 0; }
+#assemblyToyHint.toy-error { color:#ffb398; }
+#assemblyToyTray { gap:7px; }
+#assemblyToyTray .toy-group-toggle { display:grid; grid-template-columns:28px 1fr auto; gap:5px; text-align:left; padding:7px 10px; color:#e9dce5; background:#332a39; border:1px solid #7d6479; border-bottom:3px solid #100d16; border-radius:3px 8px 3px 8px; }
+.toy-category-seal { width:28px; height:28px; pointer-events:none; }
+#assemblyToyTray .toy-group-toggle>span { color:#c4a8c2; }
+#assemblyToyTray .toy-group-toggle[aria-expanded="true"] { color:#352436; background:#ead8ca; border-color:#f5c9b2; box-shadow:inset 0 0 0 1px #be8a90,0 2px 0 #100d16; }
+#assemblyToyTray .toy-group-toggle[aria-expanded="true"]>span { color:#77536d; }
+.toy-stock-page { background:#211a28; border:1px solid #92748d; border-radius:3px 9px 3px 9px; box-shadow:0 3px 0 #100c15; }
+#assemblyToyTray .toy-part { position:relative; background:#3c3044; border-color:#7e607b; color:#f3e5e9; box-shadow:inset 0 0 0 1px #221b2a; }
+#assemblyToyTray .toy-part:hover { background:#59405b; border-color:#f8b5a8; }
+#assemblyToyTray .toy-part.toy-mounted { background:#624253; border-color:#e9a28f; box-shadow:inset 0 0 0 1px #b8737d; }
+#assemblyToyTray .toy-part.toy-mounted::after { content:"✓"; position:absolute; right:5px; top:3px; color:#ffd2b6; font-size:14px; font-weight:800; }
+#assemblyToyTray .toy-part-name { color:#f1e3e8; }
+#assemblyToyTray .toy-part small { color:#c8b4cb; }
+.toy-stock-pager, .toy-empty { color:#bca4bd; }
+#assemblyModal .toy-stock-pager button { background:transparent; border-color:#6f526b; color:#d5bdd1; box-shadow:none; }
+#assemblyEmptyState { color:#efdfd9; background:#372635f2; border-color:#bb8a97; box-shadow:0 3px 0 #130e1a; }
+.assembly-inspector { color:#382c3e; background:#e4dace; border:2px solid #17101d; border-radius:5px 12px 5px 12px; box-shadow:0 0 0 1px #a58a9e,0 5px 0 #100c15; }
+.assembly-inspector-tabs { background:#cdbfc7; border-bottom:2px solid #a58a9e; gap:4px; padding:8px; }
+#assemblyModal .assembly-inspector-tabs button { background:transparent; border-color:transparent; color:#665168; box-shadow:none; font-weight:700; }
+#assemblyModal .assembly-inspector-tabs button[aria-pressed="true"] { background:#49334e; border-color:#2c1e34; color:#fff0e6; box-shadow:0 2px 0 #25162f; }
+#assemblyModal .assembly-inspector-tabs button:hover:not([aria-pressed="true"]) { background:#ddd0d4; border-color:#ac8fa8; }
+.assembly-inspector>[data-inspector-panel] { padding:12px; }
+#assemblyModal [data-inspector-panel="loadout"] { padding:12px; }
+#assemblyMountedParts { flex:1; min-height:0; display:grid; grid-template-rows:repeat(4,minmax(0,1fr)); gap:9px; }
+#assemblyMountedParts>div {
+  grid-template-columns:62px minmax(0,1fr) 25px; gap:8px; padding:8px;
+  border:1px solid #bbacbc; border-left:3px solid #ab8aad; border-radius:2px 7px 2px 7px;
+  color:#78667f; background:#f4ede4; box-shadow:0 2px 0 #b8a8b7;
+}
+#assemblyMountedParts>div.is-mounted { border-left-color:#925e93; }
+.mounted-part-icon { display:block; width:62px; height:62px; background:#e5dbe4; border:1px solid #c9b7cd; border-radius:4px; }
+.mounted-part-copy { min-width:0; display:flex; flex-direction:column; gap:3px; }
+.mounted-part-copy>span { color:#8d728d; font-size:14px; }
+#assemblyMountedParts strong, #assemblyMountedParts .is-mounted strong { color:#3c2843; font-weight:700; font-size:16px; text-align:left; line-height:1.3; overflow-wrap:anywhere; }
+#assemblyModal #assemblyMountedParts button { background:transparent; color:#a16a80; border-color:transparent; box-shadow:none; font-size:18px; align-self:start; }
+#assemblyModal #assemblyMountedParts button:hover:not(:disabled) { color:#9e304e; background:#f4d2c9; border-color:#cb919e; }
+.mounted-part-health { color:#8b738b; font-size:13px !important; font-variant-numeric:tabular-nums; }
+.mounted-hp-track { height:3px; background:#d5c4d6; border-radius:1px; display:block; margin-top:3px; }
+.mounted-hp-track i { height:100%; display:block; background:#97729f; }
+#assemblyRolePreview { color:#5a465f; font-size:15px; }
+#assemblyRolePreview>strong { color:#694373; font-size:20px; }
+.assembly-role-pager, .assembly-detail-pager { color:#7a5d7d; }
+.assembly-inspector .assembly-role-pager button, .assembly-inspector .assembly-detail-pager button { background:#d8c7d9 !important; border-color:#b89cba !important; color:#66436d !important; box-shadow:none !important; }
+.assembly-action-controls label { color:#705674; }
+#assemblyModal .assembly-action-controls select { background:#f7f0e9; color:#4c3356; border-color:#b79bb8; box-shadow:0 2px 0 #cab4cb; }
+#assemblyModal #btnReplayAssemblyAction { background:#8b638e; border-color:#69496e; color:#fff0eb; }
+#assemblyActionCanvas { border-color:#8a6e90; border-radius:3px 8px 3px 8px; }
+#assemblyActionHint, .assembly-preview-empty { color:#715677; }
+#assemblyPartNotes>div { color:#48334f; background:#f7f1e8; border-color:#c1a7c1; border-radius:2px 8px 2px 8px; }
+#assemblyPartNotes .resist-caption { color:#8b647b; }
+#assemblyModal .resist-chip { background:#e8e0e8; border-color:#c4b5c6; color:#79657d; border-radius:2px; }
+#assemblyModal .resist-good { background:#e0d3ed; border-color:#a988bd; color:#72528a; }
+#assemblyModal .resist-bad { background:#f4dbd4; border-color:#d5a091; color:#9b4b51; }
+#assemblyModal .resist-conduct { background:#e9d9d9; border-color:#be9ab2; color:#895b7d; }
+.assembly-confirm { background:#cdbdc9; border-top:2px solid #b19aad; padding:12px; }
+#assemblyCommitNote { color:#765674; font-size:14px; }
+#assemblyModal #btnAssemblyBuild {
+  color:#321f2d; background:linear-gradient(#f7ad90,#e88774); border:2px solid #7c495b; border-radius:3px 9px 3px 9px;
+  box-shadow:inset 0 1px #ffe5bf,0 3px 0 #583348; font-size:17px; font-weight:800;
+}
+#assemblyModal #btnAssemblyBuild:not(:disabled):hover { background:linear-gradient(#ffc5a1,#ef9b82); border-color:#54334d; }
+#assemblyModal #btnAssemblyBuild:disabled { opacity:1; background:#cbb9c6; color:#9e839d; border-color:#ad94aa; box-shadow:inset 0 1px #e4d2dc; }
+#assemblyModal [data-assembly-panel="catalog"] { background:#dfd3d1; border:2px solid #18101e; border-radius:4px 12px 4px 12px; box-shadow:0 0 0 1px #9c7a98; }
+#assemblyModal .assembly-catalog-nav button { background:#cdbcc9; color:#775778; border-color:#b297ad; box-shadow:0 2px #ae93aa; }
+#assemblyModal .assembly-catalog-nav button[aria-pressed="true"] { background:#59405e; color:#fff0e5; border-color:#402948; }
+#assemblyCatalogGrid .catalog-part { background:#f0e6da !important; color:#56405a; border:1px solid #bda2b7 !important; border-radius:3px 16px 3px 16px !important; box-shadow:0 4px 0 #bba4b6; }
+#assemblyCatalogGrid .catalog-part:not(:has(canvas)) { grid-template-columns:minmax(0,1fr); }
+#assemblyCatalogGrid canvas { background:#d9c8d7; border:1px solid #ad8eaa; border-radius:3px 12px 3px 12px; }
+#assemblyCatalogGrid .catalog-copy strong { color:#55355f; }
+#assemblyCatalogGrid .catalog-copy p { color:#735578; }
+.assembly-catalog-pager { color:#7a5d78; }
+#assemblyModal [data-assembly-panel="sell"] { color:#eee0eb; }
+#assemblyModal [data-assembly-panel="sell"] h3 { color:#edac9d; font-size:23px; }
+#assemblyModal #btnAssemblySell { background:#e99680; color:#352034; border-color:#f5c2a7; font-weight:700; }
+#assemblySellNote { color:#bba3bc; }
+.assembly-sale-card { display:grid; grid-template-columns:240px minmax(0,1fr); align-items:center; gap:26px; padding:28px; border:2px solid #130e1c; outline:1px solid #ad88a6; border-radius:4px 20px 4px 20px; background:#e4d5cd; box-shadow:0 6px 0 #100b17; }
+#assemblySaleCanvas { display:block; width:240px; height:240px; }
+.assembly-sale-ticket { min-width:0; display:grid; gap:16px; }
+#assemblyModal .assembly-sale-ticket h3 { margin:0; color:#70416f; }
+#assemblyModal .assembly-sale-ticket select { background:#f8eee3; border-color:#b99abb; color:#65426b; box-shadow:0 2px #baa0b8; }
+#assemblyModal .assembly-sale-ticket button { background:#87628d; border-color:#63446c; color:#fff0e6; box-shadow:0 2px #b09aaf; }
+#assemblyModal .assembly-sale-ticket #btnAssemblySell { background:#e99680; border-color:#a16b7b; color:#4e2c48; }
+.assembly-sale-ticket #assemblySellNote { color:#8c6b87; }
+@media(max-width:1000px) {
+  #assemblyModal .assembly-header { gap:12px; padding-bottom:6px; }
+  #assemblyModal .assembly-header h2 { font-size:18px; gap:9px; }
+  .workshop-sigil { width:22px; height:22px; }
+  #assemblyToyTray .toy-group-toggle { grid-template-columns:22px 1fr auto; padding:6px 5px; gap:3px; }
+  .toy-category-seal { width:22px; height:22px; }
+  #assemblyMountedParts>div { grid-template-columns:50px minmax(0,1fr) 20px; padding:7px; gap:6px; }
+  .mounted-part-icon { width:50px; height:50px; }
+}
+@media(max-width:700px) {
+  #assemblyModal .assembly-header { gap:6px; padding-bottom:6px; }
+  #assemblyModal .assembly-header h2 { font-size:17px; }
+  .workshop-sigil { width:19px; height:19px; border-width:2px; }
+  .workshop-sigil::after { inset:4px; }
+  #assemblyModal .assembly-pages button { font-size:16px; }
+  #assemblyToyBox { gap:6px; }
+  #assemblyToyTray .toy-group-toggle { grid-template-columns:22px 1fr auto; }
+  .assembly-inspector-tabs { padding:5px; }
+  #assemblyModal [data-inspector-panel="loadout"] { padding:7px; }
+  #assemblyMountedParts { grid-template-rows:repeat(2,minmax(0,1fr)); gap:6px; }
+  #assemblyMountedParts>div { grid-template-columns:40px minmax(0,1fr) 20px; padding:4px; gap:5px; }
+  .mounted-part-icon { width:40px; height:40px; }
+  .mounted-part-copy { gap:1px; }
+  .is-mounted .mounted-part-copy>span, .mounted-hp-track { display:none; }
+  #assemblyMountedParts strong { font-size:15px; }
+  .mounted-part-health { font-size:12px !important; }
+  .assembly-confirm { padding:7px 10px; }
+  #assemblyModal #btnAssemblyBuild { font-size:15px; }
+  .assembly-sale-card { grid-template-columns:minmax(0,1fr); padding:20px; gap:15px; }
+  #assemblySaleCanvas { width:150px; height:150px; justify-self:center; }
+}
+@media(max-height:620px) and (min-width:701px) {
+  #assemblyModal .assembly-header { padding-bottom:5px; }
+  #assemblyMountedParts { gap:6px; }
+  #assemblyMountedParts>div { grid-template-columns:44px minmax(0,1fr) 20px; padding:4px; gap:5px; }
+  .mounted-part-icon { width:44px; height:44px; }
+  .mounted-part-copy { gap:1px; }
+  .mounted-hp-track { display:none; }
+  .assembly-confirm { padding:9px; }
+}
+@media(prefers-reduced-motion:reduce) { #assemblyModal button { transition:none; } }
+
+/* Warm toy-workbench finish, reference palette. */
+#assemblyModal .assembly-card{background:radial-gradient(ellipse at 45% 15%,#51314e 0%,#321f40 48%,#25182f 100%);color:#f5e1d8;}
+#assemblyModal .assembly-header{border-bottom-color:#c18a86;}
+#assemblyModal .assembly-header h2{color:#ffe4bd;}
+#assemblyModal .assembly-pages button[aria-pressed="true"]{background:linear-gradient(#ffb08c,#ee876e);border:1px solid #ffdb9f;color:#402336;box-shadow:0 2px 0 #a85c55,inset 0 1px #ffe6b6;}
+#assemblyModal .assembly-stage{border:2px solid #edb47a;border-radius:12px;background:#52345d;box-shadow:0 0 0 1px #884b70,0 3px 0 #21132d;}
+#assemblyModal .assembly-stage::after{inset:3px;border-color:#f4be8a66;border-radius:8px;}
+#assemblyModal #assemblyToyTray .toy-group-toggle{background:linear-gradient(#604061,#432f50);border-color:#ba8ba9;border-bottom-color:#291831;color:#fff0df;border-radius:7px;}
+#assemblyModal #assemblyToyTray .toy-group-toggle[aria-expanded="true"]{background:#f5d6ad;color:#4d304d;}
+#assemblyModal .assembly-inspector{background:#f1dcc0;border:1px solid #e5bca4;border-radius:11px;box-shadow:0 3px 0 #291b35;}
+#assemblyModal .assembly-inspector-tabs{background:#d9b7be;border-bottom-color:#b68a9e;border-radius:10px 10px 0 0;}
+#assemblyModal #assemblyMountedParts>div{background:linear-gradient(135deg,#fff1d9,#f8e4cb);border:1px solid #c5a0ac;border-left:3px solid #c69aa7;border-radius:8px;box-shadow:0 2px 0 #c4a0a5;}
+#assemblyModal #assemblyMountedParts>div.is-mounted{border-left-color:#df9b62;}
+#assemblyModal .mounted-part-icon{background:#e8cdd7;border-color:#c7a2b8;border-radius:6px;}
+#assemblyModal .assembly-confirm{background:#d9bac2;border-top-color:#bc91a5;border-radius:0 0 10px 10px;}
+#assemblyModal #btnAssemblyBuild:not(:disabled){background:linear-gradient(#ffd29d,#ee9876);border-color:#c88467;}
+#assemblyModal #btnAssemblyBuild:disabled{background:#d4b7c6;color:#93718d;}
+
+
+/* Stacked inventory: eight cards per page; floating tray never resizes the stage. */
+#assemblyModal #assemblyToyTray .toy-shelf{
+  --stock-row:clamp(82px,11.5vh,112px);
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-template-rows:repeat(2,var(--stock-row));
+  grid-auto-rows:var(--stock-row);
+  height:calc(var(--stock-row) * 2 + 5px);
+  max-height:none;gap:5px;
+}
+#assemblyModal #assemblyToyTray .toy-part{
+  grid-template-columns:64px minmax(0,1fr);
+  grid-template-rows:auto auto minmax(0,1fr);
+  align-items:start;align-content:start;gap:2px 6px;
+  padding:6px;overflow:hidden;text-align:left;
+}
+#assemblyModal #assemblyToyTray .toy-part canvas{
+  grid-column:1;grid-row:1/4;width:62px;height:62px;align-self:center;
+}
+#assemblyModal #assemblyToyTray .toy-part-name{padding-right:30px;font-size:15px;line-height:1.25;min-width:0;}
+#assemblyModal #assemblyToyTray .toy-part small{font-size:13px;white-space:normal;line-height:1.25;}
+#assemblyModal #assemblyToyTray .toy-part-note{font-size:13px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;}
+#assemblyModal #assemblyToyTray .toy-stack-count{
+  position:absolute;top:5px;right:5px;
+  padding:1px 5px;border:1px solid #b88b9f;border-radius:4px;
+  background:#211927;color:#f5d6ad;font-weight:700;font-size:14px;line-height:1.4;
+  font-variant-numeric:tabular-nums;pointer-events:none;
+}
+#assemblyModal #assemblyToyTray .toy-part.toy-mounted::after{top:auto;bottom:4px;right:6px;}
+#assemblyModal #assemblyToyTray .toy-part[data-rarity="3"]{border-color:#e8c17e;}
+#assemblyModal #assemblyToyTray .toy-part[data-rarity="2"]{border-color:#cfa660;}
+@media(max-width:1000px){
+  #assemblyModal #assemblyToyTray .toy-shelf{--stock-row:90px;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,var(--stock-row));height:calc(var(--stock-row) * 4 + 15px);}
+  #assemblyModal #assemblyToyTray .toy-part{grid-template-columns:48px minmax(0,1fr);padding:4px;gap:2px 4px;}
+  #assemblyModal #assemblyToyTray .toy-part canvas{width:46px;height:46px;}
+}
+@media(max-width:700px){
+  #assemblyModal #assemblyToyTray .toy-shelf{--stock-row:63px;}
+  #assemblyModal #assemblyToyTray .toy-part{grid-template-columns:36px minmax(0,1fr);gap:1px 4px;}
+  #assemblyModal #assemblyToyTray .toy-part canvas{width:34px;height:34px;}
+  #assemblyModal #assemblyToyTray .toy-part-name{font-size:13px;}
+  #assemblyModal #assemblyToyTray .toy-part-note{font-size:12px;-webkit-line-clamp:1;}
+}
+@media(max-height:620px) and (min-width:701px){
+  #assemblyModal #assemblyToyTray .toy-shelf{--stock-row:73px;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,var(--stock-row));height:calc(var(--stock-row) * 2 + 5px);}
+  #assemblyModal #assemblyToyTray .toy-part{grid-template-columns:40px minmax(0,1fr);padding:4px;gap:1px 4px;}
+  #assemblyModal #assemblyToyTray .toy-part canvas{width:38px;height:38px;}
+  #assemblyModal #assemblyToyTray .toy-part-note{-webkit-line-clamp:1;}
+}
+
+/* Workbench readability pass */
+@media(min-width:701px){
+  #assemblyModal .assembly-header h2{font-size:24px;}
+  #assemblyModal .assembly-pages button{font-size:19px;}
+  #assemblyModal #assemblyToyTray .toy-shelf{--stock-row:clamp(120px,16vh,160px);}
+  #assemblyModal #assemblyToyTray .toy-part-name{font-size:19px;line-height:1.2;}
+  #assemblyModal #assemblyToyTray .toy-part small{font-size:16px;}
+  #assemblyModal #assemblyToyTray .toy-part-note{font-size:16px;line-height:1.3;-webkit-line-clamp:3;}
+  #assemblyModal #assemblyToyTray .toy-stack-count{font-size:16px;}
+  #assemblyModal .toy-group-toggle strong{font-size:19px;}
+  #assemblyModal .toy-group-toggle>span{font-size:16px;}
+  #assemblyModal .assembly-inspector-tabs button{font-size:16px;}
+  #assemblyModal .mounted-part-copy>span{font-size:16px;}
+  #assemblyModal #assemblyMountedParts strong{font-size:19px;}
+  #assemblyModal .mounted-part-health{font-size:16px !important;}
+  #assemblyModal #assemblyStats,#assemblyModal .toy-heading label,#assemblyModal #assemblyToyCount,#assemblyModal #assemblyCommitNote{font-size:16px;}
+  #assemblyModal #btnAssemblyBuild{font-size:20px;}
+  #assemblyModal #assemblyPartNotes>div,#assemblyModal #assemblyActionHint,#assemblyModal #assemblyRolePreview{font-size:16px;}
+  #assemblyModal .toy-stock-pager,#assemblyModal .toy-stock-pager button{font-size:16px;}
+}
+
+/* Full readable notes: icon beside the heading, description uses the full card width. */
+#assemblyModal #assemblyToyTray .toy-shelf{grid-template-rows:none;grid-auto-rows:max-content;align-content:start;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;}
+#assemblyModal #assemblyToyTray .toy-part{grid-template-columns:48px minmax(0,1fr);grid-template-rows:auto auto auto;align-content:start;min-height:var(--stock-row);height:auto;overflow:visible;}
+#assemblyModal #assemblyToyTray .toy-part canvas{grid-column:1;grid-row:1/3;width:46px;height:46px;align-self:center;}
+#assemblyModal #assemblyToyTray .toy-part-name{grid-column:2;grid-row:1;align-self:end;}
+#assemblyModal #assemblyToyTray .toy-part small{grid-column:2;grid-row:2;align-self:start;}
+#assemblyModal #assemblyToyTray .toy-part-note{grid-column:1/-1;grid-row:3;display:block;-webkit-line-clamp:unset;overflow:visible;min-width:0;padding:4px 0 6px;line-height:1.35;}
+@media(max-width:1000px){#assemblyModal #assemblyToyTray .toy-shelf{height:min(340px,40dvh);}}
+@media(max-width:700px){#assemblyModal #assemblyToyTray .toy-part{grid-template-columns:36px minmax(0,1fr);}#assemblyModal #assemblyToyTray .toy-part canvas{width:34px;height:34px;}#assemblyModal #assemblyToyTray .toy-part-note{font-size:14px;}}
+
+
+/* Collection reference: all cards in a category, independent of inventory. */
+#assemblyModal [data-assembly-panel="catalog"]{gap:10px;}
+#assemblyModal .assembly-catalog-nav button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:105px;padding:8px 12px;}
+#assemblyModal .catalog-count{font-size:13px;opacity:.86;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.assembly-catalog-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none;color:#65486b;font-size:14px;padding:1px 3px 5px;}
+.assembly-catalog-summary progress{width:120px;height:7px;accent-color:#795584;}
+.assembly-catalog-summary small{margin-left:auto;color:#775d78;font-size:13px;}
+#assemblyModal #assemblyCatalogGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));align-content:start;align-items:stretch;justify-content:start;gap:12px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding:2px 5px 8px 2px;}
+#assemblyModal #assemblyCatalogGrid .catalog-part{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px;min-width:0;max-width:none;width:auto;padding:12px !important;font-size:15px !important;}
+#assemblyModal #assemblyCatalogGrid .catalog-card-heading{display:flex;align-items:center;gap:12px;min-width:0;}
+#assemblyModal #assemblyCatalogGrid .catalog-card-heading canvas{width:64px;height:62px;flex:none;}
+#assemblyModal .catalog-card-title{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;}
+#assemblyModal .catalog-card-title strong{font-size:18px;line-height:1.2;color:#55355f;}
+#assemblyModal .catalog-card-title small{font-size:14px;color:#735578;}
+#assemblyModal #assemblyCatalogGrid .catalog-copy{display:flex;flex-direction:column;gap:8px;flex:1;min-width:0;}
+#assemblyModal .catalog-stat-grid{display:flex;flex-wrap:wrap;gap:5px;}
+#assemblyModal .catalog-stat-grid .catalog-stat{display:flex;gap:5px;align-items:baseline;background:#e6d9df;border:1px solid #d0becb;border-radius:4px;padding:3px 6px;font-size:13px;}
+#assemblyModal .catalog-stat-grid b{color:#4e3458;font-variant-numeric:tabular-nums;}
+#assemblyModal #assemblyCatalogGrid .catalog-note{margin:0;line-height:1.45;font-size:15px;overflow-wrap:anywhere;}
+#assemblyModal #assemblyCatalogGrid .catalog-resist{margin-top:auto;}
+#assemblyModal #assemblyCatalogGrid .resistance-strip{display:flex;flex-wrap:wrap;gap:4px;}
+#assemblyModal #assemblyCatalogGrid .resist-chip{font-size:12px;white-space:normal;}
+#assemblyModal #assemblyCatalogGrid .catalog-unknown{min-height:150px;align-items:center;justify-content:center;gap:8px;background:#d6c9d1 !important;color:#795e79;box-shadow:none;border-style:dashed !important;}
+#assemblyModal .catalog-unknown-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;border:1px solid #b59fb5;background:#e4d8e0;font-size:26px;font-weight:700;}
+#assemblyModal .catalog-unknown small{font-size:13px;}
+@media(max-width:700px){#assemblyModal .assembly-catalog-nav button{flex:1 1 29%;min-width:0;font-size:13px;padding:5px 7px;}#assemblyModal .catalog-count{font-size:12px;}#assemblyModal .assembly-catalog-summary small{margin-left:0;}}
+
+/* Inventory sales: keep selection visible and separate from actual commit. */
+#assemblyModal [data-assembly-panel="sell"]{max-width:none;width:100%;margin:0;justify-content:flex-start;gap:10px;background:#dfd3d1;border:2px solid #18101e;border-radius:4px 12px 4px 12px;padding:12px;color:#55355f;}
+#assemblyModal .sale-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:none;}
+#assemblyModal .sale-toolbar select,#assemblyModal .sale-toolbar button,#assemblyModal .sale-summary button{background:#e9dce5;color:#624369;border-color:#b59ab3;padding:7px 10px;}
+#assemblyModal .sale-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,270px);gap:12px;min-height:0;flex:1;}
+#assemblySellGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:9px;align-content:start;overflow-y:auto;overflow-x:hidden;min-height:0;padding:2px 4px 6px;}
+#assemblyModal .sale-part-card{display:grid;grid-template-columns:20px 54px minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px;min-width:0;cursor:pointer;background:#f0e6da;border:1px solid #bda2b7;border-radius:4px 12px 4px 12px;box-shadow:0 2px #bba4b6;}
+#assemblyModal .sale-part-card.selected{border-color:#8f5379;box-shadow:inset 0 0 0 2px #bb8da8;background:#f9e4cf;}
+#assemblyModal .sale-part-card input{width:18px;height:18px;accent-color:#795584;margin:0;}
+#assemblyModal .sale-part-card canvas{width:54px;height:54px;background:#dac9d7;border:1px solid #ad8eaa;border-radius:4px;}
+#assemblyModal .sale-part-copy{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;}
+#assemblyModal .sale-part-copy strong{font-size:16px;color:#55355f;}
+#assemblyModal .sale-part-copy small{font-size:13px;color:#795e79;}
+#assemblyModal .sale-price{font-size:15px;color:#80532d;white-space:nowrap;}
+#assemblyModal .sale-summary{background:#f0e6da;border:1px solid #bda2b7;border-radius:4px 12px 4px 12px;padding:14px;display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto;}
+#assemblyModal .sale-summary h3{font-size:18px;margin:0;color:#55355f;}
+.sale-summary-count,.sale-summary-total{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.sale-summary-total{border-top:1px solid #c8b3c5;padding-top:12px;}
+.sale-summary-total strong{font-size:23px;color:#80532d;}
+.sale-breakdown{display:grid;grid-template-columns:1fr auto;gap:7px;font-size:14px;color:#735578;}
+#assemblyModal #assemblySellNote{font-size:13px;color:#735578;}
+#assemblyModal #btnAssemblySell,#assemblyModal #assemblySellCommit{background:#e99680;color:#352034;border-color:#a16b7b;font-weight:700;}
+#assemblySellConfirm{border-top:1px solid #c8b3c5;padding-top:10px;display:grid;gap:8px;}
+#assemblySellConfirm p{margin:0;font-size:13px;}
+@media(max-width:700px){#assemblyModal .sale-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,auto);}#assemblyModal .sale-summary{max-height:38dvh;gap:6px;}#assemblyModal .sale-summary .sale-breakdown{grid-template-columns:repeat(4,1fr auto);font-size:12px;gap:4px;}#assemblyModal #assemblySellGrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));}}
+
+/* Identical stored instances share one card; quantity controls still pick exact UIDs. */
+#assemblyModal .sale-toolbar select{width:auto;min-width:140px;max-width:100%;flex:0 1 220px;}
+#assemblyModal #assemblySellGrid .sale-stack{display:flex;flex-direction:column;align-items:stretch;gap:7px;padding:8px;cursor:default;}
+#assemblyModal .sale-stack-head{display:grid;grid-template-columns:18px 46px minmax(0,1fr) auto;gap:7px;align-items:center;cursor:pointer;min-width:0;}
+#assemblyModal .sale-stack-head canvas{width:46px;height:46px;}
+#assemblyModal .sale-stack-info{display:grid;gap:3px;text-align:right;white-space:nowrap;}
+#assemblyModal .sale-stack-count{font-size:17px;color:#55355f;}
+#assemblyModal .sale-stack-info .sale-price{font-size:13px;}
+#assemblyModal .sale-stack-footer{display:flex;align-items:center;gap:6px;border-top:1px solid #cfbecb;padding-top:6px;}
+#assemblyModal .sale-stack-footer button{width:30px;min-width:30px;height:28px;padding:0;line-height:1;font-size:18px;background:#e9dce5;color:#624369;border-color:#b59ab3;}
+#assemblyModal .sale-stack-quantity{min-width:42px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums;}
+#assemblyModal .sale-stack-subtotal{margin-left:auto;color:#80532d;font-size:14px;white-space:nowrap;}
