@@ -1,8 +1,16 @@
 (function(root){
   'use strict';
   const KEY='abyss-assembler.language', catalog=Object.create(null), patterns=[];
-  const missing=new Set(), cache=new Map(), originals=new WeakMap();
-  let locale='en', observer=null;
+  const missing=new Set(), warned=new Set(), cache=new Map(), originals=new WeakMap();
+  const isDevHost=typeof location!=='undefined'&&(/^(localhost|127\.0\.0\.1|\[::1\]|)$/.test(location.hostname)||new URLSearchParams(location.search).has('i18nDebug'));
+  function reportMissing(source,output){
+    missing.add(source);
+    if(isDevHost&&!warned.has(source)&&typeof console!=='undefined'&&console.warn){
+      warned.add(source);
+      console.warn('[i18n missing]',JSON.stringify(source),output&&output!==source?('-> '+JSON.stringify(output)):'');
+    }
+  }
+  let locale='en', observer=null, renderRevision=0;
   try{locale=localStorage.getItem(KEY)==='zh'?'zh':'en';}catch{}
   const override=typeof location!=='undefined'&&new URLSearchParams(location.search).get('lang');
   if(override==='zh'||override==='en')locale=override;
@@ -27,14 +35,14 @@
         patterns.push({regex:new RegExp('^'+escaped+'$','s'),slots,target,weight:source.replace(/\{\{\d+\}\}/g,'').length});
       }
     }
-    patterns.sort((a,b)=>b.weight-a.weight);cache.clear();
+    patterns.sort((a,b)=>b.weight-a.weight);cache.clear();renderRevision++;
   }
   function english(source,depth=0){
     if(typeof source!=='string')return source;
     if(Object.prototype.hasOwnProperty.call(catalog,source))return catalog[source];
     // Dialogue and other standalone labels append a full-width colon to the catalog key.
     // Translate the label without changing its stored source, so locale switching stays reversible.
-    const label=source.match(/^([^：:\r\n]+)：$/);
+    const label=source.endsWith('：')?source.match(/^([^：:\r\n]+)：$/):null;
     if(label){
       const name=label[1];
       if(Object.prototype.hasOwnProperty.call(catalog,name))return catalog[name]+': ';
@@ -45,6 +53,45 @@
     // Translate each named quantity, not the entire variable-length list as a single key.
     if(/^(?:铜矿|银矿|金矿|宝石)×\d+(?:[、，,　\s]+(?:铜矿|银矿|金矿|宝石)×\d+)*$/.test(source)){
       return [...source.matchAll(/(铜矿|银矿|金矿|宝石)×(\d+)/g)].map(m=>(catalog[m[1]]||m[1])+' ×'+m[2]).join(' · ');
+    }
+
+    // Chest rewards combine independently named items and currency. Resolve
+    // the components before the generic "Gained {{0}}" template can capture
+    // the entire list. Log wrappers may surround a book's own 【type】 label.
+    if(depth<5){
+      const rewards=value=>{
+        const entries=value.split(/\s+\+\s+/).map(part=>{
+          const wrapped=part.match(/^【([\s\S]+)】$/);
+          return english(wrapped?wrapped[1]:part,depth+1);
+        });
+        return entries.every(s=>!han.test(s))?entries.join(' + '):null;
+      };
+      const opened=source.match(/^📦 开启【([^】]+)】(?:，获得 (.+))?。$/s);
+      if(opened){
+        const name=english(opened[1],depth+1),reward=opened[2]?rewards(opened[2]):'';
+        if(!han.test(name)&&reward!==null)return '📦 Opened '+name+(reward?'; gained '+reward:'')+'.';
+      }
+      const gained=source.match(/^获得 (.+)$/s);
+      if(gained&&/\s+\+\s+/.test(gained[1])){
+        const reward=rewards(gained[1]);
+        if(reward!==null)return 'Gained '+reward;
+      }
+    }
+
+    // The raid estimator appends independent warnings to its base severity.
+    // Both the standalone loss badge and the full hover forecast use this translation.
+    const forecast=source.match(/^成功机会：([^·]+?) · 损失风险：(.+)$/s);
+    if(forecast){
+      const out='Chance of Success: '+english(forecast[1],depth+1)+' · Risk of Loss: '+english(forecast[2],depth+1);
+      if(!han.test(out))return out;
+    }
+    const risk=source.match(/^([^（·]+?)(（低概率(?:全灭|重损)）)?( · 稀有部件有损失风险)?$/);
+    if(risk&&(risk[2]||risk[3])){
+      const base=english(risk[1],depth+1);
+      const extra=risk[2]?' '+english(risk[2],depth+1):'';
+      const rare=risk[3]?' '+english(risk[3].trim(),depth+1):'';
+      const out=base+extra+rare;
+      if(!han.test(out))return out;
     }
 
     // Settlement journals have optional minerals, adjusted proceeds and an event.
@@ -60,11 +107,25 @@
     if(cache.has(source))return cache.get(source);
     const trimmed=source.trim();
     if(trimmed!==source){const result=source.replace(trimmed,english(trimmed,depth+1));cache.set(source,result);return result;}
+    let partial=null;
     if(depth<5){
       for(const p of patterns){const m=source.match(p.regex);if(m){
         const values=Object.fromEntries(p.slots.map((s,i)=>[s,english(m[i+1],depth+1)]));
-        const result=p.target.replace(/\{\{\d+\}\}/g,s=>values[s]??s);cache.set(source,result);return result;
+        const result=p.target.replace(/\{\{\d+\}\}/g,s=>values[s]??s);
+        if(!han.test(result)){cache.set(source,result);return result;}
+        // A partial template match is not proof that all dynamic fields translated.
+        // Keep looking for a more complete match; retain the old partial result
+        // only as a fallback, rather than discarding useful translations.
+        partial??=result;
       }}
+      // Roster summaries keep their role list inside brackets. Translate it
+      // as a unit before splitting the outer status/stat separators.
+      const roster=source.match(/^\[([^\]\r\n]+)\]\s*·\s*([\s\S]+)$/);
+      if(roster){
+        const role=english(roster[1],depth+1),detail=english(roster[2],depth+1);
+        const result='['+role+'] · '+detail;
+        if(!han.test(result)){cache.set(source,result);return result;}
+      }
       // Display-only compositions: icons, list separators, and numeric stat suffixes.
       const icon=source.match(/^([^\p{L}\p{N}\u3400-\u9fff]+)([\s\S]+)$/u);
       if(icon){const rest=english(icon[2],depth+1);if(rest!==icon[2])return icon[1]+(/\s$/.test(icon[1])||!/^\w/.test(rest)?'':' ')+rest;}
@@ -79,16 +140,23 @@
       const number=source.match(/^(.*?)(\s*[：:]?\s*[+\-]?\d[\d.,/%×\s+\-]*(?:金|金币|秒|格|件|只|份|抽|次|建材|电力)?)$/);
       if(number&&catalog[number[1]]){const result=catalog[number[1]]+english(number[2],depth+1);cache.set(source,result);return result;}
     }
-    missing.add(source);cache.set(source,source);return source;
+    missing.add(source);const fallback=partial??source;cache.set(source,fallback);return fallback;
   }
-  function text(source){return locale==='en'?english(source):source;}
+  function text(source){
+    if(locale!=='en')return source;
+    const result=english(source);
+    // Audit final output too: a translated prefix does not mean success.
+    if(typeof result==='string'&&han.test(result))reportMissing(source,result);
+    return result;
+  }
   const attrs=['title','aria-label','placeholder','alt','label'];
   function render(node){
     if(node.nodeType===3){
       if(node.parentElement?.closest('script,style,[data-no-localize],textarea,input,[contenteditable="true"]'))return;
       const current=node.data, old=originals.get(node);
+      if(old&&current===old.output&&old.revision===renderRevision&&(locale!=='en'||!han.test(current)))return;
       const source=old&&current===old.output?old.source:current;
-      const output=text(source);originals.set(node,{source,output});if(output!==current)node.data=output;
+      const output=text(source);originals.set(node,{source,output,revision:renderRevision});if(output!==current)node.data=output;
     }else if(node.nodeType===1){
       if(node.matches('script,style,[data-no-localize]'))return;
       // Text-only options derive their value from their label. Freeze that value
@@ -97,8 +165,9 @@
       let record=originals.get(node)||{};
       for(const attr of attrs){if(!node.hasAttribute(attr))continue;
         const current=node.getAttribute(attr),old=record[attr];
+        if(old&&old.output===current&&old.revision===renderRevision&&(locale!=='en'||!han.test(current)))continue;
         const source=old&&old.output===current?old.source:current,output=text(source);
-        record[attr]={source,output};if(output!==current)node.setAttribute(attr,output);
+        record[attr]={source,output,revision:renderRevision};if(output!==current)node.setAttribute(attr,output);
       }
       originals.set(node,record);
       for(const child of node.childNodes)render(child);
@@ -106,7 +175,7 @@
   }
   function flush(){if(typeof document!=='undefined')render(document.documentElement);}
   function setLocale(value,{persist=true}={}){
-    locale=value==='zh'?'zh':'en';cache.clear();missing.clear();
+    locale=value==='zh'?'zh':'en';cache.clear();missing.clear();renderRevision++;
     if(typeof document!=='undefined')document.documentElement.lang=locale==='zh'?'zh-CN':'en';
     if(persist&&!override)try{localStorage.setItem(KEY,locale);}catch{}
     flush();
@@ -120,7 +189,23 @@
     });
     observer.observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attrs});
   }
-  const api={text,add,setLocale,flush,get locale(){return locale;},missing:()=>[...missing].sort()};
+  function auditDom(){
+    if(typeof document==='undefined'||locale!=='en')return [];
+    const leaks=new Set();
+    const walk=node=>{
+      if(node.nodeType===3){
+        if(node.parentElement?.closest('script,style,[data-no-localize],textarea,input,[contenteditable="true"]'))return;
+        if(han.test(node.data))leaks.add(node.data.trim());
+      }else if(node.nodeType===1){
+        if(node.matches('script,style,[data-no-localize]'))return;
+        for(const attr of attrs){const v=node.getAttribute(attr);if(v&&han.test(v))leaks.add(`[${attr}] ${v.trim()}`);}
+        for(const child of node.childNodes)walk(child);
+      }
+    };
+    walk(document.documentElement);
+    return [...leaks].sort();
+  }
+  const api={text,add,setLocale,flush,auditDom,get locale(){return locale;},missing:()=>[...missing].sort()};
   root.GameI18n=api;
   if(typeof module!=='undefined')module.exports=api;
   if(typeof document!=='undefined'){

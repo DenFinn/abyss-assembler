@@ -871,6 +871,11 @@ A开 / B关|A Open / B Closed
 魔族老妇行商|Wandering Merchant
 🔄 刷新10件 · 50金币|🔄 Restock 10 Items · 50g
 支付50金币，更换全部10件商品。已永久学会的设计图与法术不会重售。|Pay 50g to restock all 10 slots. Learned blueprints and spells do not reappear.
+建材交易|Materials Trade
+购买建材数量|Materials to Buy
+购买 · 3金/份|Buy · 3g each
+出售 · 1金/份|Sell · 1g each
+最多|Max
 出售建材|Sell Materials
 出售建材数量|Materials to Sell
 · 1金/份|· 1g each

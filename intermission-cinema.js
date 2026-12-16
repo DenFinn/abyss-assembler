@@ -23,12 +23,21 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
  const im=new Image();art[name]=im;im.onload=resolve;im.onerror=()=>{failures.push(name);resolve();};im.src=new URL(({king:'../investiture-v6/spade-king.png',kingBody:'../investiture-v6/spade-king-body-v9.png',kingArm:'../investiture-v6/spade-king-arm-v9.png',throne:'../investiture-v6/royal-throne-v11.png',witnesses:'../investiture-v6/royal-witnesses-grounded-v13.png',guildBoard:'../guild-boards-v15/guild.png',bountyBoard:'../guild-boards-v15/bounty.png',captainBoard:'../guild-boards-v15/captain.png'}[name]||name+'.png'),assetBase).href;
 }))]);
 
+// The ceremony also renders a silver cleric herald whose identity may not
+// occur in the actual roster. Share this exact warm path with the title gate.
+function warmRecruitment(plan,{priority=false}={}){
+ if(!plan)return Promise.resolve([]);
+ const cast=[...plan.roster];
+ if(plan.authority==='crown')for(const gender of ['female','male'])cast.push({cls:'cleric',tier:'silver',gender,appearanceVariant:'A'});
+ return root.CharacterRuntime?.warmHeroes?.(cast,{priority,cinema:true})||Promise.resolve([]);
+}
+
  function create({canvas,Sim,Sprites}){
  const g=canvas.getContext('2d'),W=1120,H=320,Y=264;
  const caption=document.getElementById('cinemaCaption'),title=document.getElementById('raidStageTitle');
  const recruitButton=document.getElementById('cinemaRecruit'),dispatchButton=document.getElementById('cinemaDispatch'),skipButton=document.getElementById('cinemaSkip');
  let owner=null,key='',plan=null,start=0,mode='recruit',lastRaid=null,finishedAt=null,replayStart=0,lastCaption='',filmStart=0,lastResult=null,liveRaidTargets=[],lastHoverGuardId=null;
- let recruitWarmPending=false,recruitWarmAt=0,recruitWarmGeneration=0;
+ let recruitWarmPending=false,recruitWarmGeneration=0,recruitWarmJustFinished=false;
  function drawTargetReticle(cx,cy,radius,pulse,color='#ff3b3b',dashed=false){
   const r=radius+Math.sin(pulse*6)*2;
   g.save();
@@ -338,12 +347,11 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
   g.fillText((globalThis.GameI18n?.text || (text=>text))('出征 '+r.actors.length+'只 · '+(f.alive+f.escaped)+'只尚存'),22,28);
   g.fillText((globalThis.GameI18n?.text || (text=>text))('守军 '+f.enemies+'/'+o.guardCount+' · 金币 '+f.secured),W-280,28);
   if(done){
-   g.fillStyle='rgba(25,22,29,.9)';g.fillRect(250,82,620,150);g.textAlign='center';
+   g.fillStyle='rgba(25,22,29,.9)';g.fillRect(250,92,620,108);g.textAlign='center';
    g.fillStyle=o.gold?'#e8c579':'#dca8a2';g.font='bold 30px sans-serif';g.fillText((globalThis.GameI18n?.text || (text=>text))(o.gold?'劫掠归来 · +'+o.gold+' 金币':'劫掠失败'),560,117);
    g.fillStyle='#f2e3cc';g.font='19px sans-serif';
    const escaped=o.results.filter(x=>x.escaped).length,dead=o.results.filter(x=>x.dead).length,lost=o.results.filter(x=>x.stranded).length;
    g.fillText((globalThis.GameI18n?.text || (text=>text))('归来 '+escaped+'只 · 战死 '+dead+'只 · 未归 '+lost+'只 · 守军倒下 '+o.guardDead+'人'),560,158);
-   g.font='15px sans-serif';g.fillText((globalThis.GameI18n?.text || (text=>text))('兵力估值 '+o.teamValue+' · 估算损失 '+o.losses+' · 估算净收益 '+(o.gold-o.losses)),560,192);
   }
   g.restore();
   say(done?r.summary:ret?(f.secured>0?'夺取财物后撤离。':'魔偶撤退。'):f.phase==='vault'?'前方魔偶接近财物，迎战守备人员。':f.phase==='gate'?(air?'飞行突袭，越过防御设施。':'地面队伍攻打城门。'):'魔偶队伍接近目标。');
@@ -724,13 +732,12 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
   g.fillStyle='#ffe8b8';g.font='bold 14px sans-serif';g.textAlign='center';
   g.fillText((globalThis.GameI18n?.text || (text=>text))(tacticText),W/2,27);g.textAlign='start';
   if(done){
-   g.fillStyle='rgba(25,22,29,.9)';g.fillRect(250,82,620,150);g.textAlign='center';
+   g.fillStyle='rgba(25,22,29,.9)';g.fillRect(250,92,620,108);g.textAlign='center';
    const escaped=o.results.filter(x=>x.escaped).length,dead=o.results.filter(x=>x.dead).length,lost=o.results.filter(x=>x.stranded).length;
    const bannerTitle=o.gold?'劫掠归来 · +'+o.gold+' 金币':(o.orderedRetreat&&dead===0&&lost===0?'战术撤退 · 全员生还':'劫掠失败');
    g.fillStyle=o.gold?'#e8c579':(o.orderedRetreat&&dead===0&&lost===0?'#9ad4b5':'#dca8a2');g.font='bold 30px sans-serif';g.fillText((globalThis.GameI18n?.text || (text=>text))(bannerTitle),560,117);
    g.fillStyle='#f2e3cc';g.font='19px sans-serif';
    g.fillText((globalThis.GameI18n?.text || (text=>text))('归来 '+escaped+'只 · 战死 '+dead+'只 · 未归 '+lost+'只 · 守军倒下 '+o.guardDead+'人'),560,158);
-   g.font='15px sans-serif';g.fillText((globalThis.GameI18n?.text || (text=>text))('兵力估值 '+o.teamValue+' · 估算损失 '+o.losses+' · 估算净收益 '+(o.gold-o.losses)),560,192);
   }
   g.restore();
   const tacticHint=activeTactic==='retreat'?'已下令全员撤退！':activeTactic==='focus_fire'?'【优先集火】':activeTactic==='harass'?'【远程骚扰】':'';
@@ -935,9 +942,10 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
    owner=state;key=signature;plan=Sim.previewGuildRecruitment(state);start=now;if(!state.raid)mode='recruit';
    const generation=++recruitWarmGeneration;
    recruitWarmPending=Boolean(root.CharacterRuntime?.warmHeroes);
-   recruitWarmAt=now;
-   const warming=root.CharacterRuntime?.warmHeroes?.(plan.roster);
-   Promise.resolve(warming).then(()=>{if(generation===recruitWarmGeneration)recruitWarmPending=false;},()=>{if(generation===recruitWarmGeneration)recruitWarmPending=false;});
+   recruitWarmJustFinished=false;
+   const warming=warmRecruitment(plan,{priority:true});
+   const warmed=()=>{if(generation===recruitWarmGeneration){recruitWarmPending=false;recruitWarmJustFinished=true;}};
+   Promise.resolve(warming).then(warmed,warmed);
    const counts={};for(const h of plan.roster){const n=(ranks[h.tier]||'')+(names[h.cls]||h.cls);counts[n]=(counts[n]||0)+1;}
    const planTitle=document.getElementById('cinemaPlanTitle');
    const planText=document.getElementById('cinemaPlanText');
@@ -970,8 +978,12 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
   if(r!==lastRaid){lastRaid=r;finishedAt=null;filmStart=now;if(r)mode='dispatch';}
   if(r?.status==='running'){mode='dispatch';finishedAt=null;}
   else if(r&&finishedAt===null)finishedAt=now;
-  if(mode==='dispatch'&&r&&r.status!=='running'&&now-filmStart>root.DispatchFilm.build(r).duration+2){mode=r.groupRaid||r.groupGather?'result':'recruit';start=now;}
-  if(skipButton){
+  // Completed group dispatches must not fall back to wall time and replay their tail.
+  if(r&&r.status!=='running'){
+   if(mode==='dispatch'&&(r.groupRaid||r.groupGather)){mode='result';start=now;}
+   else if(mode==='dispatch'&&now-filmStart>root.DispatchFilm.build(r).duration+2){mode='recruit';start=now;}
+   else if(mode==='replay'&&now-replayStart>=root.DispatchFilm.build(r).duration){mode='result';start=now;}
+  }  if(skipButton){
    const canSkip=!!r&&(r.status==='running'||mode==='dispatch'||mode==='replay');
    skipButton.disabled=!canSkip;
    skipButton.hidden=!canSkip;
@@ -1009,19 +1021,20 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
   }
    else if(mode==='recruit'){
     stopAudio();
-    if(recruitWarmPending&&now-recruitWarmAt<8){
+    if(recruitWarmJustFinished){start=now;recruitWarmJustFinished=false;}
+     // Do not time out into the procedural legacy models while art is loading.
+     if(recruitWarmPending){
      start=now;
      backdrop(plan.authority==='crown'?'royal':'guild',0,'caravan',3200,plan.authority,0);
      board(plan.authority,0);
-     g.save();g.fillStyle='rgba(16,20,30,.78)';g.fillRect(360,136,400,48);
-     g.fillStyle='#f4e1bd';g.font='bold 16px sans-serif';g.textAlign='center';
-     g.fillText(document.documentElement.lang==='en'?'Loading adventurers…':'正在加载冒险者…',560,166);g.restore();
+     // A cold or unusually slow connection gets the scene's establishing
+     // shot, not a loading overlay or a legacy character that changes skin.
     }else recruitment(reduced?.matches?(plan.authority==='crown'?root.RoyalCeremony.duration:13):Math.min(plan.authority==='crown'?root.RoyalCeremony.duration:13,now-start));
    }
   else if(r){
    const film=root.DispatchFilm.build(r);
-   const liveGroupRaid=r.groupRaid&&r.status==='running'&&mode==='dispatch';
-   const elapsed=mode==='result'?film.duration:mode==='replay'?Math.min(film.duration,now-replayStart):liveGroupRaid?Math.min(film.duration,r.t):Math.min(film.duration,now-filmStart);
+   const liveGroupDispatch=(r.groupRaid||r.groupGather)&&r.status==='running'&&mode==='dispatch';
+   const elapsed=mode==='result'?film.duration:mode==='replay'?Math.max(0,Math.min(film.duration,now-replayStart)):liveGroupDispatch?Math.min(film.duration,r.t):Math.min(film.duration,now-filmStart);
    dispatchAudio(r,elapsed,mode!=='result'&&elapsed<film.duration?mode:'');
    dispatch(r,elapsed);
   }else stopAudio();
@@ -1033,5 +1046,5 @@ const ready=Promise.all([root.InvestitureMotion.ready,...['king','kingBody','kin
  }
  return {draw,showResult,stopAudio,pickRaidTarget};
 }
-root.IntermissionCinema={create,ready,art,get failures(){return [...failures,...root.InvestitureMotion.failures];},kingHeight:116};
+root.IntermissionCinema={create,ready,art,warmRecruitment,get failures(){return [...failures,...root.InvestitureMotion.failures];},kingHeight:116};
 })(window);

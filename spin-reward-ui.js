@@ -86,7 +86,7 @@
   function hideTooltip() {
     if (tooltip) tooltip.hidden = true;
   }
-  function showTooltip(text, x, y) {
+  function showTooltip(text, x, y, isDetail) {
     if (!tooltip) {
       tooltip = document.createElement("div");
       tooltip.id = "spinRewardTooltip";
@@ -101,21 +101,22 @@
       }).observe(modal, {attributes:true, attributeFilter:["class"]});
     }
     tooltip.textContent = text;
+    tooltip.classList.toggle("is-detail", Boolean(isDetail));
     tooltip.hidden = false;
     const w = tooltip.offsetWidth, h = tooltip.offsetHeight;
     tooltip.style.left = Math.max(8, Math.min(x + 14, window.innerWidth - w - 8)) + "px";
     tooltip.style.top = Math.max(8, y + 16 + h > window.innerHeight - 8 ? y - h - 12 : y + 16) + "px";
   }
-  function attachTooltip(card, getText) {
+  function attachTooltip(card, getText, isDetail) {
     card.setAttribute("aria-label", getText());
     card.tabIndex = 0;
-    const atPointer = e => showTooltip(getText(), e.clientX, e.clientY);
+    const atPointer = e => showTooltip(getText(), e.clientX, e.clientY, isDetail);
     card.addEventListener("pointerenter", atPointer);
     card.addEventListener("pointermove", atPointer);
     card.addEventListener("pointerleave", hideTooltip);
     card.addEventListener("focus", () => {
       const r = card.getBoundingClientRect();
-      showTooltip(getText(), r.left + r.width / 2, r.bottom);
+      showTooltip(getText(), r.left + r.width / 2, r.bottom, isDetail);
     });
     card.addEventListener("blur", hideTooltip);
   }
@@ -180,11 +181,22 @@
       artwork.width = 208; artwork.height = 176;
       artwork.setAttribute("aria-hidden", "true");
       const e = outcome.entry || outcome.monster;
-      const tooltipText = () => whole && e?.headId && e?.bodyId && e?.legId ?
+      const shortName = whole ? tr("整机大奖") : nameOf(outcome.award, Sim);
+      const isDetail = Boolean(whole && e?.headId && e?.bodyId && e?.legId);
+      const tooltipText = () => isDetail ?
         tr("整机：").trimEnd() + " " + ["head", "body", "leg", ...(e.wingId ? ["wing"] : [])].map((k) => nameOf({type:k, id:e[k + "Id"]}, Sim)).join(" + ") :
-        whole ? tr("整机大奖") : nameOf(outcome.award, Sim);
-      attachTooltip(card, tooltipText);
-      card.append(top, artwork);
+        shortName;
+      attachTooltip(card, tooltipText, isDetail);
+
+      const stage = document.createElement("div");
+      stage.className = "spin-reward-stage";
+      stage.append(artwork);
+
+      const label = document.createElement("div");
+      label.className = "spin-reward-name";
+      label.textContent = shortName;
+
+      card.append(top, stage, label);
       list.append(card);
       drawReward(artwork, outcome, Sim, Sprites);
     });

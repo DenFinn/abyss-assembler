@@ -1,0 +1,2745 @@
+/* ==========================================================================
+   Local Bundled Game Fonts (Fredoka + Fraunces, SIL OFL, 100% Offline)
+   Paired with LXGW WenKai Screen / KaiTi for Simplified Chinese
+   ========================================================================== */
+@font-face { font-family: 'Fredoka'; src: url('./assets/fonts/fredoka-500.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: block; }
+@font-face { font-family: 'Fredoka'; src: url('./assets/fonts/fredoka-600.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: block; }
+@font-face { font-family: 'Fredoka'; src: url('./assets/fonts/fredoka-700.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: 'Fraunces'; src: url('./assets/fonts/fraunces-900.woff2') format('woff2'); font-weight: 900; font-style: normal; font-display: block; }
+
+/* ==========================================================================
+   Abyss Assembler — Cozy Demon-Dungeon Storybook UI (Unified All-Screen Kit)
+   ========================================================================== */
+
+:root {
+  --font-display: 'Fredoka', 'LXGW WenKai Screen', 'LXGW WenKai', 'STKaiti', 'KaiTi', sans-serif;
+  --font-body: 'Fredoka', 'LXGW WenKai Screen', 'LXGW WenKai', 'STKaiti', 'KaiTi', sans-serif;
+  --dh-ink: #2b1e16;
+  --dh-ink-soft: #5c4738;
+  --dh-cream: #f7ebd5;
+  --dh-cream-deep: #ead9bc;
+  --dh-stone: #5c5658;
+  --dh-gold: #e6a83e;
+  --dh-amber: #df7d46;
+
+  /* Hand-painted 2D storybook game icons (128x128 transparent PNGs) */
+  --ico-gold: url("./assets/ui/ico-gold.png");
+  --ico-bricks: url("./assets/ui/ico-bricks.png");
+  --ico-power: url("./assets/ui/ico-power.png");
+  --ico-defenders: url("./assets/ui/ico-defenders.png");
+  --ico-spin: url("./assets/ui/ico-spin.png");
+  --ico-bench: url("./assets/ui/ico-bench.png");
+  --ico-compass: url("./assets/ui/ico-compass.png");
+  --ico-traps: url("./assets/ui/ico-traps.png");
+  --ico-build: url("./assets/ui/ico-build.png");
+  --ico-furniture: url("./assets/ui/ico-furniture.png");
+}
+
+/* --- Global Storybook Typography Across All Screens --- */
+body,
+.home-mode,
+.home-mode *,
+#spinModal,
+#spinModal *,
+#assemblyModal,
+#assemblyModal *,
+#intermissionModal,
+#intermissionModal *,
+#introOverlay,
+#introOverlay *,
+#rulesModal,
+#rulesModal *,
+#saveMenu,
+#saveMenu *,
+#endingModal,
+#endingModal *,
+#midgameStoryBubble,
+#midgameStoryBubble * {
+  font-family: var(--font-body) !important;
+}
+
+#startupLanguage h1,
+#startupLanguage h1 * {
+  font-family: 'Fraunces', 'LXGW WenKai Screen', Georgia, serif !important;
+}
+
+/* Override dark-theme CSS variables on all warm-parchment storybook panels
+   so var(--muted), var(--danger), var(--good), var(--accent) stay crisp & readable */
+.home-mode #unitDock,
+.home-mode .home-goal,
+.home-mode .game-menu-body,
+.home-mode .home-tool-menu,
+.home-mode .raid-target-legend,
+#spinModal .spin-closeup-card,
+#intermissionModal .intermission-card {
+  --ink: #2b1e16;
+  --text: #2b1e16;
+  --muted: #5c4738;
+  --accent: #8c4b14;
+  --good: #1f6b43;
+  --danger: #a82020;
+  --line: rgba(92, 71, 56, 0.34);
+  --surface: rgba(232, 216, 188, 0.72);
+  --panel: #efe2c8;
+  --panel-2: #e5d4b4;
+}
+
+/* --- Prevent accidental blue text selection during Shift+Click unit multi-select --- */
+.home-mode .shell,
+.home-mode #unitDock {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.home-mode input,
+.home-mode textarea,
+.home-mode select {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* --- Global Consistent Hover/Active Polish for Every Interactive Control --- */
+.home-mode .shell button:not(:disabled),
+.home-mode .shell select,
+.home-mode .shell summary {
+  transition: transform .12s cubic-bezier(0.22, 1, 0.36, 1), filter .14s ease, box-shadow .14s ease !important;
+}
+.home-mode .shell button:not(:disabled):hover,
+.home-mode .shell select:hover,
+.home-mode .shell summary:hover {
+  transform: translateY(-1.5px);
+  filter: brightness(1.06) drop-shadow(0 3px 6px rgba(32, 20, 12, 0.36));
+}
+.home-mode .shell button:not(:disabled):active,
+.home-mode .shell summary:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+/* Right-edge Bag bookmark (shown on desktop) */
+.hud-bag-bookmark { display: none; }
+
+/* Rooms dropdown hidden per user request (buttons kept in DOM for compatibility) */
+.hud-rooms-drawer { display: none !important; }
+
+/* Close button on floating right inspector */
+.inspector-close-btn {
+  flex: 0 0 32px !important;
+  width: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  font-size: 18px !important;
+  line-height: 1 !important;
+  color: var(--dh-ink) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: transparent !important;
+  border: 6px solid transparent !important;
+  border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 8px stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Game Menu Dropdown Body (Unified Stone & Cream) */
+.home-mode .game-menu-body {
+  background: transparent !important;
+  border: 14px solid transparent !important;
+  border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 fill / 14px 16px stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: var(--dh-ink) !important;
+  filter: drop-shadow(0 10px 24px rgba(18, 12, 10, 0.55));
+}
+.home-mode .game-menu-body button,
+.home-mode .game-menu-body summary {
+  background: transparent !important;
+  border: 7px solid transparent !important;
+  border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 7px 10px stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: var(--dh-ink) !important;
+  font-weight: 700;
+}
+.home-mode .game-menu-body .save-status,
+.home-mode .game-menu-body small,
+.home-mode .game-menu-body label {
+  color: var(--dh-ink-soft) !important;
+}
+.home-mode .game-menu-body .sound-panel {
+  background: #f5e8cf !important;
+  border: 2px solid #6b5e58 !important;
+  color: var(--dh-ink) !important;
+}
+
+/* ==========================================================================
+   1. DESKTOP FULL-SCREEN FLOATING HUD (Cozy Demon-Dungeon Storybook)
+   ========================================================================== */
+@media (min-width: 861px) {
+  .home-mode .shell {
+    position: relative;
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .home-mode .workspace {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    grid-template-columns: none;
+  }
+
+  .home-mode .left-col,
+  .home-mode .viewport-card,
+  .home-mode .canvas-wrap {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .home-mode .canvas-wrap::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    box-shadow: inset 0 -20px 54px rgba(10, 8, 14, 0.34);
+  }
+
+  /* --- TOP BAR CONTAINER (Pass-through pointer events) --- */
+  .home-mode .hud-bar {
+    position: fixed;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    z-index: 30;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 12px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    pointer-events: none;
+  }
+
+  /* TOP-LEFT: 2-Piece Horned Imp Shield + 9-Slice Stone-Framed Parchment Resource Bar */
+  .home-mode .hud-left {
+    position: relative;
+    pointer-events: auto;
+    display: grid;
+    grid-template-columns: auto auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    align-content: center;
+    column-gap: 18px;
+    row-gap: 4px;
+    margin-left: 46px;
+    margin-top: 0;
+    width: auto;
+    min-height: 74px;
+    height: auto;
+    padding: 3px 16px 3px 60px;
+    background: transparent !important;
+    border: 13px solid transparent !important;
+    border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 fill / 13px 16px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 5px 10px rgba(16, 10, 8, 0.48));
+  }
+
+  /* Standalone Horned Demon Shield overlapping left edge of resource bar */
+  .home-mode #chipWave {
+    position: absolute;
+    left: -56px;
+    top: 50%;
+    transform: translateY(-48%);
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0 !important;
+    width: 102px;
+    height: 122px;
+    margin: 0;
+    padding: 26px 0 14px;
+    font-size: 0 !important;
+    line-height: 0 !important;
+    background: url("./assets/ui/dh-stage-shield.png") center / contain no-repeat !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 4px 7px rgba(16, 10, 8, 0.45));
+  }
+  .home-mode #chipWave::before {
+    content: "STAGE";
+    display: block;
+    font-family: var(--font-body);
+    font-size: 11px;
+    line-height: 1.1;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #7d5b3a;
+    margin-bottom: 4px;
+  }
+  .home-mode #chipWave::after {
+    content: "";
+    display: block;
+    width: 30px;
+    height: 2.5px;
+    margin-top: 5px;
+    background: linear-gradient(90deg, transparent, #c98b32, transparent);
+  }
+  .home-mode #chipWave > b {
+    font-size: 30px;
+    line-height: 1.0;
+    font-weight: 700;
+    color: #2b1e16 !important;
+    text-shadow: 0 1px 0 rgba(255, 250, 238, 0.85);
+    letter-spacing: -0.02em;
+  }
+
+  /* 2x2 Resource Icons + Clear Short Label + Bold Dark-Espresso Number */
+  .home-mode .hud-left .stat-chip:not(#chipWave) {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 1px 2px;
+    margin: 0;
+    font-size: 16.5px !important;
+    font-weight: 600;
+    color: var(--dh-ink-soft) !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    white-space: nowrap;
+  }
+  .home-mode .hud-left .stat-chip:not(#chipWave)::before {
+    content: "";
+    width: 26px;
+    height: 26px;
+    flex: none;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
+  }
+  .home-mode #chipGold::before { background-image: var(--ico-gold); }
+  .home-mode #chipBricks::before { background-image: var(--ico-bricks); }
+  .home-mode #chipPower::before { background-image: var(--ico-power); }
+  .home-mode #chipDefenders::before { background-image: var(--ico-defenders); }
+
+  .home-mode .hud-left .stat-chip:not(#chipWave) > b {
+    font-size: 20.5px;
+    line-height: 1.15;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #2b1e16 !important;
+    text-shadow: 0 1px 0 rgba(255, 250, 238, 0.75);
+  }
+  .home-mode #chipGold > b { color: #8c520d !important; }
+  .home-mode #chipPower > b { color: #195f85 !important; }
+  .home-mode #chipDefenders > b { color: #7a3420 !important; }
+
+  /* TOP-RIGHT: Stone-Framed Cream Battle Control Bar + Lantern-Amber Start Ribbon */
+  .home-mode .hud-actions {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 0 8px;
+    background: transparent !important;
+    border: 13px solid transparent !important;
+    border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 fill / 13px 16px stretch !important;
+    border-radius: 0 !important;
+    filter: drop-shadow(0 5px 10px rgba(16, 10, 8, 0.48));
+  }
+
+  .home-mode #btnSpin777,
+  .home-mode #btnOpenAssembly {
+    width: 50px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    font-size: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    background: transparent !important;
+    border: 6px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 8px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 2px 2px rgba(43, 30, 22, 0.25));
+  }
+  .home-mode #btnSpin777::before,
+  .home-mode #btnOpenAssembly::before {
+    content: "";
+    width: 32px;
+    height: 32px;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
+  }
+  .home-mode #btnSpin777::before { background-image: var(--ico-spin); }
+  .home-mode #btnOpenAssembly::before { background-image: var(--ico-bench); }
+
+  /* Clear labeled Menu button so Save / Load / Restart / Guide are immediately discoverable */
+  .home-mode #gameMenu > summary {
+    height: 48px;
+    min-height: 48px;
+    padding: 0 14px;
+    font-size: 19px !important;
+    font-weight: 700;
+    color: var(--dh-ink) !important;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    background: transparent !important;
+    border: 6px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 8px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 2px 2px rgba(43, 30, 22, 0.25));
+  }
+  .home-mode #gameMenu > summary::-webkit-details-marker { display: none; }
+  .home-mode .game-menu-body #btnReset {
+    border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 7px 10px stretch !important;
+    color: #5c1c12 !important;
+  }
+
+  .home-mode .hud-actions label[for="btnSpeed"] {
+    font-size: 0 !important;
+    gap: 0 !important;
+  }
+  .home-mode .hud-actions .speed-select {
+    height: 48px;
+    min-height: 48px;
+    padding: 0 12px;
+    font-size: 19px !important;
+    font-weight: 700;
+    color: var(--dh-ink) !important;
+    text-align: center;
+    background: transparent !important;
+    border: 6px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 8px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 2px 2px rgba(43, 30, 22, 0.25));
+  }
+  .home-mode #btnPrepPause {
+    width: 50px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    font-size: 19px !important;
+    color: var(--dh-ink) !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent !important;
+    border: 6px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 8px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 2px 2px rgba(43, 30, 22, 0.25));
+  }
+
+  /* Lantern-Amber Storybook Folded Ribbon for Start Battle */
+  .home-mode #btnPlayPause {
+    height: 58px;
+    min-height: 58px;
+    min-width: 244px;
+    padding: 0 38px 3px;
+    font-size: 20.5px !important;
+    font-weight: 700;
+    color: #fffdf6 !important;
+    text-shadow: 0 1.5px 3px rgba(58, 22, 8, 0.95), 0 0 2px rgba(58, 22, 8, 0.85);
+    white-space: nowrap;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: url("./assets/ui/dh-ribbon-amber.png?v=2") center / 100% 100% no-repeat !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 3px 5px rgba(32, 18, 10, 0.38));
+  }
+  .home-mode #btnPlayPause:hover:not(:disabled) {
+    filter: brightness(1.08) drop-shadow(0 4px 9px rgba(232, 168, 72, 0.42));
+  }
+
+  /* --- TOP-CENTER OBJECTIVE / TUTORIAL CARD (Stone-Framed Cream Parchment) --- */
+  .home-mode .home-status-strip {
+    position: fixed;
+    top: 10px;
+    left: 0;
+    right: 0;
+    z-index: 26;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    pointer-events: none;
+    display: block;
+  }
+
+  .home-mode .home-status-strip .home-goal {
+    position: fixed;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: auto;
+    max-width: min(560px, calc(100vw - 1060px));
+    min-width: 280px;
+    width: fit-content;
+    padding: 6px 16px;
+    font-size: 18px;
+    line-height: 1.4;
+    color: var(--dh-ink) !important;
+    background: transparent !important;
+    border: 15px solid transparent !important;
+    border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 fill / 15px 18px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 5px 12px rgba(16, 10, 8, 0.48));
+  }
+  @media (min-width: 861px) and (max-width: 1559px) {
+    .home-mode .home-status-strip .home-goal {
+      top: 102px;
+      left: 50%;
+      max-width: min(620px, calc(100vw - 48px));
+      min-width: 0;
+      font-size: 16.5px;
+      padding: 5px 14px;
+    }
+  }
+  @media (min-width: 861px) and (max-width: 1240px) {
+    .home-mode .hud-left {
+      column-gap: 12px;
+      padding: 3px 12px 3px 54px;
+      margin-left: 40px;
+    }
+    .home-mode .hud-left .stat-chip:not(#chipWave) {
+      font-size: 14.5px !important;
+      gap: 5px;
+    }
+    .home-mode .hud-left .stat-chip:not(#chipWave) > b {
+      font-size: 18px;
+    }
+    .home-mode .hud-actions {
+      gap: 4px;
+      padding: 0 5px;
+    }
+    .home-mode .home-tool-group {
+      min-width: 120px;
+    }
+    .home-mode .home-tool-group > summary {
+      min-width: 122px;
+      min-height: 70px;
+      padding: 5px 10px 4px;
+      font-size: 16px !important;
+    }
+    .home-mode .home-tool-group > summary::before {
+      width: 38px;
+      height: 38px;
+    }
+  }
+
+  .home-mode .home-status-strip .home-goal::before {
+    display: none;
+  }
+
+  .home-mode .home-goal strong {
+    color: #7d3f18 !important;
+    font-weight: 700;
+  }
+
+  /* Clear Button Hierarchy inside Cream Quest Card */
+  .home-mode .shell .home-status-strip .home-goal button {
+    font-weight: 700;
+    font-size: 18px !important;
+    padding: 0 15px;
+    min-height: 40px;
+    border-radius: 0 !important;
+    background: transparent !important;
+    border: 8px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 8px 11px stretch !important;
+    color: var(--dh-ink) !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 2px 2px rgba(43, 30, 22, 0.22));
+  }
+  .home-mode .shell .home-status-strip .home-goal button:first-of-type {
+    border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 8px 11px stretch !important;
+    color: #2b1808 !important;
+    text-shadow: 0 1px 0 rgba(255, 248, 220, 0.65);
+  }
+  .home-mode .shell .home-status-strip .home-goal button:nth-of-type(n+3) {
+    border-image: none !important;
+    border: 1.5px dashed rgba(92, 71, 56, 0.42) !important;
+    border-radius: 6px !important;
+    background: rgba(230, 212, 184, 0.55) !important;
+    padding: 4px 12px;
+    min-height: 34px;
+    font-size: 16.5px !important;
+    color: #5c4738 !important;
+    font-weight: 600;
+    filter: none;
+  }
+  .home-mode .shell .home-status-strip .home-goal button:nth-of-type(n+3):hover {
+    background: rgba(230, 212, 184, 0.92) !important;
+    color: #2b1e16 !important;
+  }
+
+  /* Scout Status Badge neatly under compact Top-Left Resource Bar */
+  .home-mode .home-status-strip .stage-briefing-bar {
+    position: fixed;
+    top: 156px;
+    left: 16px;
+    pointer-events: auto;
+    padding: 3px 12px;
+    font-size: 17.5px !important;
+    color: var(--dh-ink) !important;
+    background: transparent !important;
+    border: 8px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 8px 12px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 3px 6px rgba(16, 10, 8, 0.42));
+    transition: opacity 0.9s ease, transform 0.9s ease;
+  }
+  .home-mode .home-status-strip .stage-briefing-bar.is-fading {
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none !important;
+  }
+  .home-mode .stage-briefing-scout {
+    color: var(--dh-ink) !important;
+    font-weight: 700;
+  }
+
+  /* --- BOTTOM-LEFT: Stone-Framed Cream Camera Cluster --- */
+  .home-mode .viewport-top {
+    position: fixed;
+    left: 12px;
+    bottom: 10px;
+    top: auto;
+    right: auto;
+    z-index: 24;
+    width: auto;
+    min-height: 0;
+    padding: 0 6px;
+    gap: 6px;
+    background: transparent !important;
+    border: 12px solid transparent !important;
+    border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 fill / 12px 15px stretch !important;
+    border-radius: 0 !important;
+    filter: drop-shadow(0 5px 10px rgba(16, 10, 8, 0.48));
+  }
+
+  .home-mode .viewport-top .cam-controls {
+    gap: 5px;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .home-mode #btnExpandMap { display: none; }
+
+  .home-mode #btnCamFit {
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    font-size: 0 !important;
+    background: transparent !important;
+    border: 6px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 8px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .home-mode #btnCamFit::before {
+    content: "";
+    width: 32px;
+    height: 32px;
+    background: var(--ico-compass) center/contain no-repeat;
+  }
+
+  .home-mode #btnZoomIn,
+  .home-mode #btnZoomOut {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 22px !important;
+    font-weight: 700;
+    color: var(--dh-ink) !important;
+    background: transparent !important;
+    border: 6px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 8px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .home-mode #btnRaidTargets {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 18.5px !important;
+    font-weight: 700;
+    color: var(--dh-ink) !important;
+    background: transparent !important;
+    border: 6px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 9px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .home-mode #btnRaidTargets[aria-pressed="true"] {
+    border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 6px 9px stretch !important;
+  }
+
+  .home-mode .viewport-status {
+    display: none !important;
+  }
+
+  .home-mode .raid-target-legend {
+    position: fixed;
+    top: 96px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 27;
+    max-width: min(640px, 70vw);
+    color: var(--dh-ink) !important;
+    background: transparent !important;
+    border: 12px solid transparent !important;
+    border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 fill / 12px 15px stretch !important;
+    border-radius: 0 !important;
+    filter: drop-shadow(0 8px 20px rgba(16, 10, 8, 0.52));
+  }
+  .home-mode .raid-target-legend b { color: #2b1e16 !important; }
+  .home-mode .raid-target-legend span:nth-of-type(1) { color: #196494 !important; font-weight: 700; }
+  .home-mode .raid-target-legend span:nth-of-type(2) { color: #a82d24 !important; font-weight: 700; }
+  .home-mode .raid-target-legend span:nth-of-type(3) { color: #9c630c !important; font-weight: 700; }
+  .home-mode .raid-target-legend small { color: var(--dh-ink-soft) !important; }
+
+  /* --- BOTTOM-CENTER: Stone-Framed Cream Build Dock + 3 Cream/Gold Tiles --- */
+  .home-mode .home-tools {
+    position: fixed;
+    left: 50%;
+    bottom: 8px;
+    transform: translateX(-50%);
+    z-index: 25;
+    flex-wrap: nowrap;
+    padding: 0 8px;
+    gap: 8px;
+    background: transparent !important;
+    border: 13px solid transparent !important;
+    border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 fill / 13px 16px stretch !important;
+    border-radius: 0 !important;
+    filter: drop-shadow(0 6px 14px rgba(16, 10, 8, 0.52));
+  }
+
+  .home-mode .home-tool-group { min-width: 152px; }
+
+  .home-mode .home-tool-group > summary {
+    position: relative;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+    min-width: 156px;
+    min-height: 82px;
+    padding: 6px 16px 5px;
+    font-size: 18.5px !important;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--dh-ink) !important;
+    background: transparent !important;
+    border: 9px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 9px 12px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 2px 3px rgba(43, 30, 22, 0.25));
+  }
+
+  .home-mode .home-tool-group > summary::after { display: none; }
+  .home-mode .home-tool-group > summary::before {
+    content: "";
+    width: 48px;
+    height: 48px;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
+  }
+  .home-mode #homeTrapGroup > summary::before { background-image: var(--ico-traps); }
+  .home-mode #homeBuildGroup > summary::before { background-image: var(--ico-build); }
+  .home-mode #homeFurnitureGroup > summary::before { background-image: var(--ico-furniture); }
+
+  .home-mode .home-tool-group[open] > summary {
+    border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 8px 10px stretch !important;
+    color: #2b1808 !important;
+  }
+
+  .home-mode .home-tool-menu {
+    bottom: calc(100% + 16px);
+    background: transparent !important;
+    border: 14px solid transparent !important;
+    border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 fill / 14px 16px stretch !important;
+    border-radius: 0 !important;
+    color: var(--dh-ink) !important;
+    filter: drop-shadow(0 12px 26px rgba(16, 10, 8, 0.58));
+  }
+  .home-mode .home-tool-menu p { color: var(--dh-ink-soft) !important; }
+  .home-mode .home-tool-menu button {
+    background: transparent !important;
+    border: 7px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 7px 10px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: var(--dh-ink) !important;
+    font-weight: 700;
+  }
+  .home-mode .home-tool-menu button.active-mode {
+    border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 7px 10px stretch !important;
+  }
+
+  /* --- RIGHT EDGE: Stone-Framed Cream Floating Tactical Card (Sits above Bottom-Right Bag button) --- */
+  .home-mode .dock {
+    position: fixed;
+    top: 78px;
+    right: 12px;
+    bottom: 84px;
+    height: auto !important;
+    width: 382px;
+    z-index: 28;
+    padding: 0;
+    background: transparent;
+    pointer-events: none;
+    transform: translateX(calc(100% + 28px));
+    opacity: 0;
+    transition: transform .22s cubic-bezier(0.22, 1, 0.36, 1), opacity .18s ease;
+  }
+
+  .home-mode .shell.inspector-open .dock {
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .home-mode #unitDock {
+    height: 100%;
+    overflow-y: auto !important;
+    color: var(--dh-ink) !important;
+    background: transparent !important;
+    border: 15px solid transparent !important;
+    border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 fill / 15px 17px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 8px 20px rgba(16, 10, 8, 0.55));
+  }
+  .home-mode #unitDock .owner-health,
+  .home-mode #unitDock .owner-health *,
+  .home-mode #unitDock .hero-health,
+  .home-mode #unitDock .hero-health *,
+  .home-mode #unitDock .owner-combat-controls,
+  .home-mode #unitDock .owner-combat-controls span,
+  .home-mode #unitDock .owner-combat-controls strong,
+  .home-mode #unitDock .owner-combat-controls b,
+  .home-mode #unitDock .owner-combat-controls div {
+    color: #2b1e16 !important;
+  }
+  .home-mode #unitDock .owner-health small,
+  .home-mode #unitDock .owner-health span:last-child,
+  .home-mode #unitDock .hero-health small {
+    color: #6b4326 !important;
+    font-weight: 700 !important;
+  }
+  .home-mode #unitDock select {
+    background: #f5ead4 !important;
+    border: 1.5px solid #6b5e58 !important;
+    border-radius: 6px !important;
+    color: #2b1e16 !important;
+    font-size: 15.5px !important;
+    font-weight: 600 !important;
+    padding: 4px 8px !important;
+  }
+  .home-mode #unitDock .unit-actions.show,
+  .home-mode #unitDock .owner-combat-controls {
+    border-top: 1.5px solid rgba(92, 71, 56, 0.32) !important;
+    padding: 8px 0 4px !important;
+    margin-top: 6px !important;
+  }
+  .home-mode #unitDock .owner-sheet {
+    min-height: 0 !important;
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .home-mode #unitDock .inspector-main-tabs button:not(.inspector-close-btn),
+  .home-mode #unitDock .unit-sheet-tabs button {
+    background: transparent !important;
+    border: 6px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 8px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: var(--dh-ink) !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    padding: 3px 5px !important;
+    min-height: 38px !important;
+    white-space: nowrap !important;
+  }
+  .home-mode #unitDock .inspector-main-tabs button.active,
+  .home-mode #unitDock .unit-sheet-tabs button[aria-pressed="true"] {
+    border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 6px 8px stretch !important;
+    color: #2b1808 !important;
+  }
+
+  .home-mode #unitDock #selTitle {
+    color: #2b1e16 !important;
+    font-size: 22px !important;
+    font-weight: 700 !important;
+    text-shadow: 0 1px 0 rgba(255, 250, 238, 0.8);
+  }
+  .home-mode #unitDock #inspectPortrait {
+    background: #332a33 !important;
+    border: 2px solid #5c4b40 !important;
+    box-shadow: inset 0 0 0 1px rgba(247, 235, 213, 0.35) !important;
+  }
+
+  .home-mode .hud-actions #btnHudHelp {
+    min-width: 40px !important;
+    min-height: 40px !important;
+    padding: 0 8px !important;
+    font-size: 20px !important;
+    font-weight: 800 !important;
+    line-height: 1 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    border: 6px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 8px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: var(--dh-ink) !important;
+    order: 4;
+  }
+
+  /* Unified readable typography inside inspector (Traps, Golems, Heroes, Furniture, Bag) */
+  .home-mode #unitDock #panelInspect,
+  .home-mode #unitDock #panelBag {
+    font-size: 16.5px !important;
+    line-height: 1.45 !important;
+    color: var(--dh-ink) !important;
+  }
+  .home-mode #unitDock #bagCategories {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+    margin: 0 0 6px !important;
+  }
+  .home-mode #unitDock #bagCategories button {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    min-height: 34px !important;
+    padding: 3px 8px !important;
+    font-size: 14px !important;
+    font-weight: 800 !important;
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: keep-all !important;
+    color: var(--dh-ink) !important;
+  }
+  .home-mode #unitDock #bagCategories button[aria-pressed="true"] {
+    background: transparent !important;
+    border: 6px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 6px 8px stretch !important;
+    border-radius: 0 !important;
+    color: #2b1808 !important;
+  }
+  .home-mode #unitDock .bag-stack {
+    background: rgba(248, 238, 217, 0.88) !important;
+    border: 1.5px solid rgba(110, 80, 56, 0.42) !important;
+    border-radius: 8px !important;
+    padding: 7px 8px !important;
+  }
+  .home-mode #unitDock .bag-stack.selected {
+    background: #e9f2db !important;
+    border-color: #3f7a46 !important;
+  }
+  .home-mode #unitDock .bag-art {
+    background: #332736 !important;
+    border: 1.5px solid #7d5f43 !important;
+  }
+  .home-mode #unitDock .bag-name b {
+    color: #2b1808 !important;
+    font-size: 16.5px !important;
+    font-weight: 800 !important;
+  }
+  .home-mode #unitDock .bag-quantity {
+    color: #8c4608 !important;
+    font-size: 14.5px !important;
+    font-weight: 800 !important;
+  }
+  .home-mode #unitDock .bag-stack small {
+    color: #4a3525 !important;
+    font-size: 14.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.38 !important;
+    margin-top: 3px !important;
+  }
+  .home-mode #unitDock #panelInspect > div,
+  .home-mode #unitDock #panelInspect p {
+    font-size: 16px !important;
+    line-height: 1.45 !important;
+    color: var(--dh-ink) !important;
+  }
+  .home-mode #unitDock #panelInspect div[style*="font-size:11.5px"],
+  .home-mode #unitDock #panelInspect small,
+  .home-mode #unitDock .unit-combat-note,
+  .home-mode #unitDock .unit-order-status,
+  .home-mode #unitDock .unit-empty {
+    font-size: 15px !important;
+    line-height: 1.45 !important;
+    color: #5c4738 !important;
+  }
+
+  /* Section headings inside inspector (Parts, Resistances, Combat groups, etc.) */
+  .home-mode #unitDock .inspector-section-label,
+  .home-mode #unitDock .unit-combat-group,
+  .home-mode #unitDock .unit-item-summary,
+  .home-mode #unitDock .unit-section-title,
+  .home-mode #unitDock .hero-sheet h3,
+  .home-mode #unitDock h4 {
+    font-size: 15.5px !important;
+    font-weight: 700 !important;
+    color: #6b4326 !important;
+    letter-spacing: 0.02em;
+    margin-top: 6px !important;
+  }
+
+  /* Part selector tabs (Head / Body / Legs / Wings): consistent hand-painted buttons */
+  .home-mode #unitDock .unit-part-tab {
+    background: transparent !important;
+    border: 6px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 8px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: var(--dh-ink) !important;
+    font-size: 16px !important;
+    min-height: 40px !important;
+    padding: 3px 6px 7px !important;
+  }
+  .home-mode #unitDock .unit-part-tab[aria-pressed="true"] {
+    border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 6px 8px stretch !important;
+    color: #2b1808 !important;
+  }
+  .home-mode #unitDock .unit-part-tab.part-damaged:not([aria-pressed="true"]) {
+    color: #9e1c1c !important;
+  }
+  .home-mode #unitDock .unit-part-tab b,
+  .home-mode #unitDock .unit-part-tab strong {
+    font-size: 16px !important;
+    color: #2b1e16 !important;
+  }
+  .home-mode #unitDock .unit-part-tab.part-damaged:not([aria-pressed="true"]) b {
+    color: #a82020 !important;
+  }
+
+  /* Cards & sub-boxes on warm parchment */
+  .home-mode #unitDock .unit-part-heading,
+  .home-mode #unitDock .unit-combat-card,
+  .home-mode #unitDock .unit-item-card,
+  .home-mode #unitDock .unit-status-box,
+  .home-mode #unitDock .unit-flight,
+  .home-mode #unitDock .inspector-cargo-row,
+  .home-mode #unitDock .hero-card,
+  .home-mode #unitDock .owner-health,
+  .home-mode #unitDock .hero-health {
+    background: rgba(232, 214, 182, 0.72) !important;
+    border: 1.5px solid rgba(92, 71, 56, 0.36) !important;
+    border-radius: 6px !important;
+    color: var(--dh-ink) !important;
+    box-shadow: none !important;
+  }
+  .home-mode #unitDock .unit-part-heading strong,
+  .home-mode #unitDock .inspector-cargo-row b,
+  .home-mode #unitDock .unit-part-hp-num,
+  .home-mode #unitDock h3 {
+    color: #2b1e16 !important;
+    font-size: 17px !important;
+  }
+  .home-mode #unitDock .unit-hp-track,
+  .home-mode #unitDock .hero-health-track {
+    background: rgba(92, 71, 56, 0.25) !important;
+  }
+
+  /* Resistances grid: high-contrast dark ink on subtle tinted parchment cards */
+  .home-mode #unitDock .unit-resistances > div {
+    background: rgba(232, 214, 182, 0.68) !important;
+    border: 1.5px solid rgba(92, 71, 56, 0.34) !important;
+    border-radius: 6px !important;
+    color: #2b1e16 !important;
+    font-size: 15.5px !important;
+    padding: 5px 8px !important;
+    box-shadow: none !important;
+  }
+  .home-mode #unitDock .unit-resistances > div b {
+    font-size: 15.5px !important;
+    font-weight: 700 !important;
+    color: #6b5645 !important;
+  }
+  .home-mode #unitDock .unit-resistances > div.weak {
+    background: rgba(196, 54, 48, 0.14) !important;
+    border-color: rgba(168, 32, 32, 0.42) !important;
+    color: #2b1e16 !important;
+  }
+  .home-mode #unitDock .unit-resistances > div.weak b {
+    color: #a82020 !important;
+  }
+  .home-mode #unitDock .unit-resistances > div.resistant {
+    background: rgba(25, 95, 133, 0.12) !important;
+    border-color: rgba(25, 95, 133, 0.38) !important;
+    color: #2b1e16 !important;
+  }
+  .home-mode #unitDock .unit-resistances > div.resistant b {
+    color: #165c82 !important;
+  }
+  .home-mode #unitDock .unit-resistances > div.conduct {
+    background: rgba(186, 122, 24, 0.16) !important;
+    border-color: rgba(156, 98, 16, 0.45) !important;
+    color: #7a4708 !important;
+    font-weight: 700 !important;
+  }
+  .home-mode #unitDock .unit-resistances > div.conduct b {
+    color: #7a4708 !important;
+  }
+  .home-mode #unitDock .unit-caution {
+    color: #a82020 !important;
+    font-weight: 700 !important;
+  }
+
+  /* Remap legacy dark-theme inline status colors inside #unitDock to crisp ink on parchment */
+  .home-mode #unitDock span[style*="#ff8475"],
+  .home-mode #unitDock span[style*="#ef665b"] {
+    color: #a82020 !important;
+    font-weight: 700 !important;
+  }
+  .home-mode #unitDock span[style*="#52d697"] {
+    color: #1b6e42 !important;
+    font-weight: 700 !important;
+  }
+  .home-mode #unitDock span[style*="#93e7ff"] {
+    color: #14618a !important;
+    font-weight: 700 !important;
+  }
+  .home-mode #unitDock span[style*="#d6a68f"],
+  .home-mode #unitDock span[style*="#ffb58e"],
+  .home-mode #unitDock [style*="#ffca87"] {
+    color: #9c4a12 !important;
+    font-weight: 700 !important;
+  }
+  .home-mode #unitDock [style*="#d6b8ff"],
+  .home-mode #unitDock [style*="#e7d5ff"] {
+    color: #5b2e8a !important;
+    font-weight: 700 !important;
+  }
+  .home-mode #unitDock small[style*="#d7c7a3"] {
+    color: #5c4738 !important;
+  }
+
+  .home-mode #unitDock p,
+  .home-mode #unitDock .strategy-help,
+  .home-mode #unitDock label {
+    color: var(--dh-ink-soft) !important;
+  }
+
+  /* Consistent, comfortably readable buttons across all inspector states (Traps, Units, Bag) */
+  .home-mode #unitDock button:not(.inspector-close-btn):not(.active):not([aria-pressed="true"]):not(.active-mode):not(.unit-part-tab) {
+    background: transparent !important;
+    border: 6px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 9px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: var(--dh-ink) !important;
+    font-size: 15.5px !important;
+    font-weight: 700 !important;
+    min-height: 38px !important;
+    padding: 3px 10px !important;
+    line-height: 1.25 !important;
+  }
+  .home-mode #unitDock button.active-mode {
+    background: transparent !important;
+    border: 6px solid transparent !important;
+    border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 6px 9px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    color: #2b1808 !important;
+    font-size: 15.5px !important;
+    font-weight: 700 !important;
+    min-height: 38px !important;
+    padding: 3px 10px !important;
+    line-height: 1.25 !important;
+  }
+
+  /* BOTTOM-RIGHT: Balanced Bag Button mirroring Bottom-Left Camera Bar (4-Corner Symmetry!) */
+  .home-mode .hud-bag-bookmark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    position: fixed;
+    right: 12px;
+    bottom: 10px;
+    top: auto;
+    transform: none;
+    z-index: 27;
+    writing-mode: horizontal-tb;
+    min-width: 148px;
+    min-height: 64px;
+    padding: 0 20px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--dh-ink) !important;
+    background: transparent !important;
+    border: 12px solid transparent !important;
+    border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 fill / 12px 15px stretch !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 5px 10px rgba(16, 10, 8, 0.48));
+    transition: transform .12s ease, filter .14s ease !important;
+  }
+  .home-mode .hud-bag-bookmark.active {
+    border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 10px 14px stretch !important;
+  }
+  .home-mode .hud-bag-bookmark:hover {
+    filter: brightness(1.06) drop-shadow(0 6px 12px rgba(32, 20, 12, 0.42));
+    transform: translateY(-1.5px);
+  }
+  .home-mode .shell.inspector-open .hud-bag-bookmark {
+    right: 12px;
+  }
+
+  /* Aldren Midgame Story Bubble: Lifted cleanly above large Build Dock & strictly BELOW modals (z-index 40) */
+  #midgameStoryBubble {
+    z-index: 35 !important;
+    bottom: 150px !important;
+    max-width: 660px !important;
+    font-size: 19px !important;
+    line-height: 1.45 !important;
+    background: transparent !important;
+    border: 13px solid transparent !important;
+    border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 fill / 13px 16px stretch !important;
+    border-radius: 0 !important;
+    padding: 4px 28px 4px 10px !important;
+    color: var(--dh-ink) !important;
+    box-shadow: none !important;
+    filter: drop-shadow(0 8px 20px rgba(16, 10, 8, 0.55));
+  }
+  #midgameStoryBubble b {
+    color: #8c4119 !important;
+  }
+  #midgameStoryBubble button {
+    top: 2px !important;
+    right: 4px !important;
+    color: var(--dh-ink-soft) !important;
+  }
+
+  .home-mode .canvas-toast { top: 84px; }
+  .home-mode .golem-group-bar {
+    top: 196px;
+    left: 12px;
+    max-height: calc(100% - 266px);
+  }
+}
+
+/* ==========================================================================
+   2. UNIFIED SLOT MACHINE MODAL (#spinModal) — Cozy Bedroom + Storybook Parchment
+   ========================================================================== */
+#spinModal .spin-closeup-card {
+  background: transparent !important;
+  border: 18px solid transparent !important;
+  border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 fill / 18px 20px stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: var(--dh-ink) !important;
+  filter: drop-shadow(0 18px 42px rgba(12, 8, 8, 0.65));
+}
+#spinModal .spin-modal-head h2,
+#spinModal .spin-rewards-header strong {
+  color: #3a2114 !important;
+  font-weight: 700;
+}
+#spinModal .spin-modal-head .stat-chip,
+#spinModal .spin-gold-pill,
+#spinModal .spin-jackpot-pill {
+  background: transparent !important;
+  border: 6px solid transparent !important;
+  border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 9px stretch !important;
+  border-radius: 0 !important;
+  color: #2b1e16 !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+  padding: 2px 10px !important;
+}
+#spinModal .spin-gold-pill { color: #8c520d !important; }
+#spinModal .spin-jackpot-pill { color: #7a3b14 !important; }
+#spinModal .spin-modal-head .stat-chip b { color: #8c520d !important; }
+
+/* Eye-level front-facing close-up of the 777 reels — compact height so 2 full rows of batch rewards fit below */
+#spinModal #spinCloseupCanvas {
+  width: 100% !important;
+  height: auto !important;
+  max-height: 236px !important;
+  aspect-ratio: 600 / 192;
+  object-fit: cover !important;
+  background: #241731 !important;
+  border: 3px solid #5c4738 !important;
+  border-radius: 8px !important;
+  box-shadow: inset 0 0 18px rgba(18, 10, 14, 0.45), 0 3px 8px rgba(24, 16, 12, 0.25) !important;
+}
+
+#spinModal .home-batch-review,
+#spinModal .home-spin-again,
+#spinModal .spin-reveal-bar,
+#spinModal .spin-actions-box,
+#spinModal .spin-footer-bar {
+  background: rgba(226, 206, 174, 0.72) !important;
+  border: 1.5px solid rgba(92, 71, 56, 0.36) !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  color: var(--dh-ink) !important;
+}
+#spinModal .repeat-title,
+#spinModal #spinRevealHeadline {
+  color: #2b1e16 !important;
+  font-weight: 700 !important;
+}
+#spinModal #homeSpinGiftNote {
+  color: #8c4b14 !important;
+  font-weight: 700 !important;
+}
+#spinModal #spinRewardSummary,
+#spinModal #spinRevealDesc,
+#spinModal small,
+#spinModal .spin-pity-note,
+#spinModal #homeSpinAgainNote {
+  color: var(--dh-ink-soft) !important;
+}
+#spinModal .home-spin-pity-meters,
+#spinModal .home-spin-pity-meters * {
+  color: #2b1e16 !important;
+}
+#spinModal .home-spin-pity-meters > *,
+#spinModal .home-spin-pity-meters .pity-row,
+#spinModal .home-spin-pity-meters .pity-item {
+  background: rgba(247, 238, 218, 0.88) !important;
+  border: 1.5px solid rgba(92, 71, 56, 0.34) !important;
+  border-radius: 6px !important;
+  color: #2b1e16 !important;
+}
+#spinModal .home-spin-pity-meters .pity-track,
+#spinModal .home-spin-pity-meters .pity-bar {
+  background: rgba(92, 71, 56, 0.22) !important;
+}
+/* Fixed immutable height sized for 2 full rows of reward cards without modal jumping */
+.home-mode #spinModal #homeBatchReview {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 274px !important;
+  min-height: 274px !important;
+  max-height: 274px !important;
+  overflow: hidden !important;
+}
+#spinModal .spin-reward-list {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  align-content: start !important;
+  align-content: safe center !important;
+  justify-content: center !important;
+  padding: 6px 4px !important;
+  gap: 10px !important;
+}
+#spinModal .spin-reward-list:empty::before {
+  content: "✦  ✦  ✦";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 136px;
+  font-size: 22px;
+  letter-spacing: 0.4em;
+  color: rgba(125, 86, 48, 0.42);
+  border: 1.5px dashed rgba(92, 71, 56, 0.25);
+  border-radius: 8px;
+  background: rgba(244, 232, 210, 0.35);
+}
+
+/* Hide raw "#3" spin index numbers — clean collectible loot cards */
+#spinModal .spin-reward-index {
+  display: none !important;
+}
+
+@keyframes spinLootCardPop {
+  0% { opacity: 0; transform: translateY(10px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+#spinModal .spin-reward-card {
+  position: relative;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 4px !important;
+  padding: 2px 4px 4px !important;
+  background: transparent !important;
+  border: 9px solid transparent !important;
+  border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 9px 11px stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: var(--dh-ink) !important;
+  filter: drop-shadow(0 4px 7px rgba(24, 14, 10, 0.26));
+  animation: spinLootCardPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--card-idx, 0) * 40ms);
+  transition: transform 0.14s ease, filter 0.14s ease !important;
+}
+#spinModal .spin-reward-card:hover {
+  transform: translateY(-3px) scale(1.03);
+  filter: drop-shadow(0 7px 12px rgba(24, 14, 10, 0.38));
+}
+#spinModal .spin-reward-card.rare,
+#spinModal .spin-reward-card.whole,
+#spinModal .spin-reward-card.tier-gold,
+#spinModal .spin-reward-card.tier-golden-dragon {
+  border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 9px 11px stretch !important;
+  filter: drop-shadow(0 4px 10px rgba(214, 147, 43, 0.45));
+}
+#spinModal .spin-reward-card-top {
+  position: absolute !important;
+  top: 2px;
+  right: 4px;
+  z-index: 2;
+  min-height: 0 !important;
+  padding: 0 !important;
+  justify-content: flex-end !important;
+}
+#spinModal .spin-reward-stage {
+  width: 100%;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1.5px solid rgba(92, 68, 48, 0.55);
+  background: radial-gradient(circle at 50% 44%, #4f365c 0%, #2d1e3a 66%, #1e1328 100%);
+  box-shadow: inset 0 2px 10px rgba(10, 6, 16, 0.55), inset 0 -6px 14px rgba(232, 180, 96, 0.12);
+  overflow: hidden;
+  padding: 4px;
+}
+#spinModal .spin-reward-card.rare .spin-reward-stage,
+#spinModal .spin-reward-card.whole .spin-reward-stage,
+#spinModal .spin-reward-card.tier-gold .spin-reward-stage,
+#spinModal .spin-reward-card.tier-golden-dragon .spin-reward-stage {
+  border-color: #c98926;
+  background: radial-gradient(circle at 50% 44%, #7d5320 0%, #452812 68%, #29160a 100%);
+  box-shadow: inset 0 0 14px rgba(255, 212, 102, 0.35), inset 0 -6px 12px rgba(255, 190, 72, 0.2);
+}
+#spinModal .spin-reward-card.tier-wing .spin-reward-stage {
+  border-color: #3a7c7a;
+  background: radial-gradient(circle at 50% 44%, #2c5b63 0%, #1c3842 68%, #12242c 100%);
+}
+#spinModal .spin-reward-stage canvas {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 4px 5px rgba(10, 6, 14, 0.65));
+}
+#spinModal .spin-reward-name {
+  width: 100%;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.32;
+  color: #2b1e16 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 2px 2px;
+}
+#spinModal .spin-reward-title { color: var(--dh-ink) !important; }
+/* Avoid repeating single-part names in hover tooltip & bottom headline (keep tooltip for Whole Golem 3-part details) */
+#spinRewardTooltip:not(.is-detail) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Workbench step-by-step golden arrow tutorial & quiet idle hint */
+#assemblyModal .assembly-card {
+  position: relative;
+}
+#assemblyModal #assemblyGuideBanner {
+  display: none !important;
+}
+#assemblyModal #assemblyToyHint:not([data-tone="warn"]):not([data-tone="ok"]) {
+  display: none !important;
+}
+.wb-guide-arrow {
+  position: absolute;
+  z-index: 40;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  filter: drop-shadow(0 4px 8px rgba(18, 10, 6, 0.55));
+  animation: wbGuideBounce 0.9s ease-in-out infinite;
+}
+@keyframes wbGuideBounce {
+  0%, 100% { transform: translate(-50%, -100%); }
+  50% { transform: translate(-50%, calc(-100% - 10px)); }
+}
+.wb-guide-pulse {
+  outline: 2.5px solid #ffd66b !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 16px rgba(255, 214, 107, 0.55) !important;
+}
+#homeGoal .skip-all-tutorials-btn {
+  opacity: 0.85;
+  font-size: 12.5px !important;
+  padding: 3px 9px !important;
+}
+#homeGoal .skip-all-tutorials-btn:hover {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-guide-arrow { animation: none; }
+}
+.home-mode #spinModal[data-spin-mood="win"] #spinRevealHeadline,
+.home-mode #spinModal[data-spin-mood="jackpot"] #spinRevealHeadline {
+  display: none !important;
+}
+#spinModal button {
+  background: transparent !important;
+  border: 7px solid transparent !important;
+  border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 7px 10px stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: var(--dh-ink) !important;
+  font-weight: 700 !important;
+  transition: transform .12s ease, filter .14s ease !important;
+}
+#spinModal button:disabled {
+  opacity: 0.56 !important;
+  filter: saturate(0.45) !important;
+}
+#spinModal button:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  filter: brightness(1.06) drop-shadow(0 3px 6px rgba(32, 20, 12, 0.32));
+}
+#spinModal button.primary,
+#spinModal #btnRepeatSpin1,
+#spinModal #btnSpinModalOpenAssembly,
+#spinModal #btnSpinAgain,
+#spinModal #btnSpinOpenAssembly {
+  border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 7px 10px stretch !important;
+  color: #2b1808 !important;
+}
+
+/* ==========================================================================
+   3. UNIFIED WORKBENCH MODAL (#assemblyModal) — Matching Hand-Drawn Buttons
+   ========================================================================== */
+#assemblyModal .assembly-header button,
+#assemblyModal .assembly-pages button,
+#assemblyModal #btnAssemblyBuild,
+#assemblyModal #btnAssemblyClear {
+  background: transparent !important;
+  border: 7px solid transparent !important;
+  border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 7px 10px stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: var(--dh-ink) !important;
+  font-weight: 800;
+  transition: transform .12s ease, filter .14s ease !important;
+}
+#assemblyModal .assembly-header button:hover:not(:disabled),
+#assemblyModal .assembly-pages button:hover:not(:disabled),
+#assemblyModal #btnAssemblyBuild:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  filter: brightness(1.06) drop-shadow(0 3px 6px rgba(32, 20, 12, 0.32));
+}
+#assemblyModal .assembly-pages button[aria-pressed="true"],
+#assemblyModal #btnAssemblyBuild {
+  border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 7px 10px stretch !important;
+  color: #2b1808 !important;
+}
+
+/* ==========================================================================
+   4. UNIFIED INTERMISSION MODAL (#intermissionModal — 关间动画 & 劫掠 & 行商)
+   Hand-painted dark oak & stone war-room table backdrop, textured vellum
+   parchment panels with 9-slice stone borders, dungeon-HUD-scale typography,
+   custom RPG icons, and equal-height side-by-side Gather vs. Raid layout.
+   ========================================================================== */
+#intermissionModal .intermission-card {
+  background: url("./assets/ui/bg-warroom-table.webp") center / cover no-repeat !important;
+  border: 0 !important;
+  border-image: none !important;
+  border-radius: 0 !important;
+  padding: 14px 20px 14px !important;
+  gap: 9px !important;
+  box-shadow: inset 0 0 60px rgba(8, 5, 4, 0.45) !important;
+  color: var(--dh-ink) !important;
+  filter: none !important;
+}
+
+/* --- Hand-Painted RPG UI Icon Primitives --- */
+#intermissionModal .interm-ico {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  vertical-align: -4px;
+  filter: drop-shadow(0 1px 2px rgba(32, 18, 10, 0.38));
+}
+#intermissionModal .interm-ico.sm { width: 18px; height: 18px; vertical-align: -3px; }
+#intermissionModal .interm-ico.btn-ico { width: 26px; height: 26px; margin-right: 6px; vertical-align: -5px; }
+#intermissionModal .interm-ico.ico-gold { background-image: url("./assets/ui/ico-gold.png"); }
+#intermissionModal .interm-ico.ico-bricks { background-image: url("./assets/ui/ico-bricks.png"); }
+#intermissionModal .interm-ico.ico-defenders { background-image: url("./assets/ui/ico-defenders.png"); }
+#intermissionModal .interm-ico.ico-gather { background-image: url("./assets/ui/ico-gather.png"); }
+#intermissionModal .interm-ico.ico-raid { background-image: url("./assets/ui/ico-raid.png"); }
+#intermissionModal .interm-ico.ico-gem { background-image: url("./assets/ui/ico-gem.png"); }
+#intermissionModal .interm-ico.ico-infamy { background-image: url("./assets/ui/ico-infamy.png"); }
+
+/* --- Top Bar: Hand-Painted Stone Frame + Textured Parchment --- */
+#intermissionModal .interm-topbar {
+  background: url("./assets/ui/tex-parchment.webp") center / cover no-repeat !important;
+  background-clip: padding-box !important;
+  border: 9px solid transparent !important;
+  border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 / 9px 11px stretch !important;
+  border-radius: 0 !important;
+  padding: 4px 12px !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 6px 14px rgba(10, 6, 4, 0.55));
+}
+#intermissionModal .interm-emblem {
+  width: 34px !important;
+  height: 34px !important;
+  background: url("./assets/ui/ico-raid.png") center/contain no-repeat !important;
+  border: 0 !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 2px 3px rgba(32, 18, 10, 0.42));
+}
+#intermissionModal .interm-title-group,
+#intermissionModal .interm-title-group h2,
+#intermissionModal h2,
+#intermissionModal h3,
+#intermissionModal h4,
+#intermissionModal strong,
+#intermissionModal .merchant-shop-title {
+  color: #2b1808 !important;
+}
+#intermissionModal .interm-title-group h2 {
+  font-size: 23px !important;
+  font-weight: 800 !important;
+  text-shadow: 0 1px 0 rgba(255, 248, 232, 0.85);
+}
+#intermissionModal .interm-stats-row .stat-chip {
+  font-size: 16.5px !important;
+  padding: 2px 10px !important;
+}
+#intermissionModal .interm-stats-row .stat-chip b {
+  font-size: 19px !important;
+}
+#intermissionModal #btnIntermShop,
+#intermissionModal #btnNextStage {
+  font-size: 17.5px !important;
+  min-height: 40px !important;
+  padding: 4px 14px !important;
+}
+#intermissionModal p,
+#intermissionModal small,
+#intermissionModal .interm-sub,
+#intermissionModal .merchant-intro p,
+#intermissionModal .merchant-item small {
+  color: var(--dh-ink-soft) !important;
+}
+#intermissionModal .interm-shop-badge {
+  background: #c9442e !important;
+  color: #fff7e6 !important;
+  border: 1px solid #7a1f12 !important;
+}
+
+/* --- Dispatch Vertical Flex: Fill 100% of Viewport cleanly on 900p & 1080p --- */
+/* Panel visibility is controlled by setIntermView; do not override hidden with theme layout. */
+#intermissionModal [data-interm-panel][hidden] {
+  display: none !important;
+}
+#intermissionModal .interm-view-dispatch:not([hidden]) {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  overflow: hidden !important;
+}
+
+/* --- Intermission Cinema: Hand-Framed Storybook Stage --- */
+#intermissionModal .intermission-cinema {
+  flex: 1 1 0 !important;
+  min-height: 220px !important;
+  background: #2c1e15 !important;
+  border: 3px solid #63462f !important;
+  border-radius: 10px !important;
+  box-shadow: inset 0 0 0 1px rgba(242, 210, 152, 0.25), 0 6px 16px rgba(32, 18, 10, 0.28) !important;
+}
+#intermissionModal .cinema-heading {
+  min-height: 38px !important;
+  padding: 5px 16px !important;
+  background: linear-gradient(180deg, #5e412c 0%, #442c1d 100%) !important;
+  border-bottom: 2px solid #8d643b !important;
+}
+#intermissionModal .cinema-heading b {
+  color: #fce8ba !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+#intermissionModal .interm-scout-chip {
+  background: rgba(247, 235, 213, 0.16) !important;
+  border: 1px solid rgba(252, 232, 186, 0.45) !important;
+  color: #fce8ba !important;
+}
+#intermissionModal .interm-dispatch-tutorial {
+  background: #f5e6c4 !important;
+  color: #3a2414 !important;
+  border-left: 4px solid #c97d28 !important;
+  border-bottom: 1px solid rgba(110, 80, 56, 0.28) !important;
+}
+#intermissionModal .cinema-stage-wrap {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  aspect-ratio: auto !important;
+  max-height: none !important;
+  background: radial-gradient(ellipse at center, #3b2a1e 0%, #241811 100%) !important;
+  padding: 5px 8px !important;
+  box-sizing: border-box !important;
+}
+#intermissionModal .intermission-cinema #raidCanvas {
+  width: min(100%, calc(100cqh * 1120 / 320)) !important;
+  height: auto !important;
+  max-height: 100% !important;
+  border: 2px solid #8d6840 !important;
+  border-radius: 5px !important;
+  box-shadow: 0 4px 16px rgba(10, 6, 4, 0.55) !important;
+  background: #3d3126 !important;
+}
+#intermissionModal .cinema-roster-preview {
+  background: url("./assets/ui/tex-parchment.webp") center / cover no-repeat !important;
+  border: 0 !important;
+  border-top: 2px solid #78583c !important;
+  border-radius: 0 !important;
+  padding: 6px 14px !important;
+  color: #2b1e16 !important;
+  font-size: 15.5px !important;
+  font-weight: 700 !important;
+  box-shadow: none !important;
+}
+#intermissionModal .cinema-roster-heading {
+  color: #8c3b16 !important;
+  font-weight: 800 !important;
+}
+#intermissionModal .cinema-roster-member {
+  background: rgba(255, 249, 236, 0.72);
+  border: 1px solid rgba(110, 80, 56, 0.28);
+  border-radius: 5px;
+  padding: 1px 7px;
+  color: #2b1e16 !important;
+}
+#intermissionModal .raid-tactic-bar {
+  background: #ead9b8 !important;
+  border: 0 !important;
+  border-top: 1.5px solid rgba(110, 80, 56, 0.32) !important;
+  border-radius: 0 !important;
+  color: #2b1e16 !important;
+  box-shadow: none !important;
+}
+#intermissionModal .raid-tactic-label {
+  color: #5c3a1e !important;
+  font-weight: 800 !important;
+}
+#intermissionModal #raidResultDetails {
+  background: #efe1c4 !important;
+  border-top: 1.5px solid rgba(110, 80, 56, 0.28) !important;
+  color: #2b1e16 !important;
+}
+
+/* --- Command Dock: 3-Column Equal-Height Hand-Painted Stone Panels --- */
+#intermissionModal .interm-command-dock {
+  flex: 0 0 auto !important;
+  height: clamp(266px, 27.5dvh, 286px) !important;
+  display: grid !important;
+  grid-template-columns: minmax(340px, 0.92fr) minmax(0, 1.88fr) !important;
+  gap: 8px !important;
+  align-items: stretch !important;
+}
+/* Side-by-side Equal-Height Gather vs. Raid Choice! */
+#intermissionModal .interm-action-col {
+  display: grid !important;
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.14fr) !important;
+  grid-template-rows: 1fr !important;
+  gap: 8px !important;
+  align-items: stretch !important;
+}
+#intermissionModal .interm-roster-col,
+#intermissionModal .interm-gather-section,
+#intermissionModal .interm-raid-section {
+  background: url("./assets/ui/tex-parchment.webp") center / cover no-repeat !important;
+  background-clip: padding-box !important;
+  border: 11px solid transparent !important;
+  border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 / 11px 13px stretch !important;
+  border-radius: 0 !important;
+  padding: 8px 11px !important;
+  gap: 8px !important;
+  box-shadow: none !important;
+  color: var(--dh-ink) !important;
+  filter: drop-shadow(0 8px 18px rgba(8, 5, 4, 0.55));
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+/* --- Distinct Hand-Painted Mission Headers (Squad / Gather / Raid) --- */
+#intermissionModal .interm-col-head {
+  padding-bottom: 6px;
+  border-bottom: 1.5px dashed rgba(105, 76, 52, 0.38);
+}
+#intermissionModal .interm-roster-col .interm-col-head {
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+}
+#intermissionModal .interm-col-head h4 {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  color: #2b1808 !important;
+  font-size: 19px !important;
+  font-weight: 800 !important;
+  white-space: nowrap !important;
+}
+#intermissionModal .interm-roster-col .interm-col-head h4::before {
+  content: "";
+  width: 26px;
+  height: 26px;
+  flex: none;
+  background: url("./assets/ui/ico-defenders.png") center/contain no-repeat;
+  filter: drop-shadow(0 1px 2px rgba(32, 18, 10, 0.32));
+}
+#intermissionModal .interm-gather-section .interm-col-head h4::before {
+  content: "";
+  width: 28px;
+  height: 28px;
+  flex: none;
+  background: url("./assets/ui/ico-gather.png") center/contain no-repeat;
+  filter: drop-shadow(0 1px 2px rgba(32, 18, 10, 0.34));
+}
+#intermissionModal .interm-raid-section .interm-col-head h4::before {
+  content: "";
+  width: 28px;
+  height: 28px;
+  flex: none;
+  background: url("./assets/ui/ico-raid.png") center/contain no-repeat;
+  filter: drop-shadow(0 1px 2px rgba(32, 18, 10, 0.34));
+}
+#intermissionModal .interm-gather-section .interm-col-head small {
+  background: rgba(54, 128, 72, 0.16);
+  border: 1.5px solid rgba(46, 114, 62, 0.44);
+  color: #1c572c !important;
+  border-radius: 99px;
+  padding: 2px 10px;
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  white-space: nowrap;
+}
+#intermissionModal .interm-raid-section .interm-col-head small {
+  background: rgba(176, 42, 36, 0.14);
+  border: 1.5px solid rgba(164, 38, 32, 0.42);
+  color: #8f1d18 !important;
+  border-radius: 99px;
+  padding: 2px 10px;
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  white-space: nowrap;
+}
+#intermissionModal .raid-selected-count {
+  color: #6b4728 !important;
+  font-weight: 800 !important;
+  font-size: 15px !important;
+}
+#intermissionModal .interm-select-actions {
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+}
+#intermissionModal .interm-select-actions button {
+  padding: 2px 7px !important;
+  min-height: 28px !important;
+  font-size: 13.5px !important;
+}
+#intermissionModal .interm-pager {
+  gap: 3px !important;
+  color: #3a2114 !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  white-space: nowrap !important;
+}
+#intermissionModal .interm-pager button {
+  padding: 1px 7px !important;
+  min-height: 26px !important;
+  font-size: 14.5px !important;
+}
+
+/* --- Expedition Roster Monster Cards: Compact Single-Row --- */
+#intermissionModal .interm-monster-grid {
+  flex: 1 1 auto !important;
+  gap: 6px !important;
+}
+#intermissionModal .interm-mon-card {
+  background: rgba(252, 244, 226, 0.78) !important;
+  border: 2px solid #9c8266 !important;
+  border-radius: 8px !important;
+  padding: 7px 10px !important;
+  min-height: 44px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 244, 0.85) !important;
+}
+#intermissionModal .interm-mon-card:hover {
+  background: rgba(255, 249, 236, 0.92) !important;
+  border-color: #7d5b3b !important;
+}
+#intermissionModal .interm-mon-card.selected {
+  background: rgba(232, 244, 218, 0.86) !important;
+  border-color: #4a8250 !important;
+  box-shadow: inset 0 0 0 1px rgba(74, 130, 80, 0.3) !important;
+}
+#intermissionModal .interm-mon-info {
+  flex: 1 1 auto !important;
+}
+#intermissionModal .interm-mon-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+#intermissionModal .interm-mon-info b {
+  color: #2b1808 !important;
+  font-size: 16.5px !important;
+  font-weight: 800 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#intermissionModal .interm-mon-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+#intermissionModal .mon-tag {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #543d2a;
+  background: rgba(138, 107, 77, 0.16);
+  border: 1px solid rgba(110, 80, 56, 0.28);
+  border-radius: 5px;
+  padding: 1px 6px;
+  line-height: 1.35;
+}
+#intermissionModal .mon-tag.warn {
+  color: #9c241b;
+  background: rgba(186, 48, 38, 0.14);
+  border-color: rgba(168, 38, 30, 0.38);
+}
+#intermissionModal .mon-hp {
+  font-size: 12.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 5px;
+  color: #256134;
+  background: rgba(58, 148, 78, 0.14);
+  border: 1px solid rgba(50, 128, 68, 0.32);
+}
+#intermissionModal .mon-hp.mid {
+  color: #8f4e08;
+  background: rgba(218, 142, 32, 0.18);
+  border-color: rgba(182, 114, 18, 0.42);
+}
+#intermissionModal .mon-hp.low {
+  color: #9c1d18;
+  background: rgba(196, 48, 40, 0.18);
+  border-color: rgba(168, 34, 28, 0.44);
+}
+#intermissionModal .interm-mon-repair {
+  color: #3a2114 !important;
+}
+#intermissionModal .interm-repair-all button {
+  font-size: 14.5px !important;
+  min-height: 34px !important;
+}
+
+/* --- Middle Column: Peaceful Gather Card (Big Hand-Painted Resource Tiles) --- */
+#intermissionModal .interm-gather-grid {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+#intermissionModal .gather-metrics {
+  flex: 1 1 auto !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  padding: 0 !important;
+  align-items: stretch !important;
+}
+#intermissionModal .gather-metrics > div {
+  background: rgba(252, 244, 226, 0.68);
+  border: 2px solid rgba(118, 90, 62, 0.42);
+  border-radius: 9px;
+  padding: 10px 6px;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center;
+  gap: 4px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 244, 0.78);
+}
+#intermissionModal .gather-metrics > div::before {
+  content: "";
+  width: 42px;
+  height: 42px;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  filter: drop-shadow(0 2px 3px rgba(32, 18, 10, 0.3));
+  margin-bottom: 2px;
+}
+#intermissionModal .gather-metrics > div:nth-child(1)::before {
+  background-image: url("./assets/ui/ico-bricks.png");
+}
+#intermissionModal .gather-metrics > div:nth-child(2)::before {
+  background-image: url("./assets/ui/ico-gold.png");
+}
+#intermissionModal .gather-metrics > div:nth-child(3)::before {
+  background-image: url("./assets/ui/ico-gem.png");
+}
+#intermissionModal .gather-metrics small {
+  color: #5c4738 !important;
+  font-size: 14.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+}
+#intermissionModal .gather-metrics b {
+  color: #2b1808 !important;
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  line-height: 1.15 !important;
+}
+#intermissionModal .gather-metrics > div:nth-child(2) b {
+  color: #8c480a !important;
+}
+#intermissionModal #gatherGemDetail {
+  font-size: 12px !important;
+  color: #6b5240 !important;
+}
+#intermissionModal #btnGatherStone {
+  width: 100% !important;
+  min-height: 46px !important;
+  margin-top: auto !important;
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+  color: #1f4526 !important;
+}
+
+/* --- Right Column: High-Risk Raid Card (Dungeon-Scale Typography) --- */
+#intermissionModal .interm-raid-body {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+#intermissionModal .interm-target-list {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 7px !important;
+}
+#intermissionModal .interm-target-card {
+  padding: 7px 8px !important;
+  gap: 6px !important;
+  color: #2b1808 !important;
+  text-shadow: none !important;
+  min-height: 86px !important;
+  justify-content: space-between !important;
+}
+#intermissionModal .interm-target-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+#intermissionModal .interm-target-card b {
+  color: #2b1808 !important;
+  font-size: 16.5px !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+}
+#intermissionModal .interm-target-card .interm-target-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #8c4608 !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+}
+#intermissionModal .interm-target-card .interm-target-meta {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 4px 6px !important;
+  width: 100%;
+  color: #4d3929 !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+}
+#intermissionModal .interm-target-card .target-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #3f2d20 !important;
+}
+#intermissionModal .interm-target-card .target-spec {
+  font-size: 12.5px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(110, 80, 56, 0.16);
+  color: #4d3422 !important;
+}
+#intermissionModal .interm-target-card .interm-target-infamy {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  color: #a61e1e !important;
+  font-weight: 800 !important;
+}
+#intermissionModal .interm-target-card.selected {
+  border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 5px 8px stretch !important;
+  filter: drop-shadow(0 3px 8px rgba(140, 82, 16, 0.36));
+}
+#intermissionModal .interm-target-card.selected b { color: #241205 !important; }
+#intermissionModal .interm-target-card.selected .interm-target-reward { color: #6b2b00 !important; }
+#intermissionModal .interm-target-card.selected .target-stat { color: #3d2410 !important; }
+#intermissionModal .interm-target-card.selected .interm-target-infamy { color: #8f1414 !important; }
+
+/* --- Raid Footer: Crisp Risk Badges + Aligned Bottom CTA --- */
+#intermissionModal .interm-raid-footer {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 6px !important;
+  margin-top: auto !important;
+}
+#intermissionModal .raid-risk {
+  flex: none !important;
+  min-height: 29px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+}
+#intermissionModal .raid-risk[hidden] {
+  display: flex !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+#intermissionModal .raid-risk-status {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+  color: #4a3525 !important;
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  min-width: 0 !important;
+}
+#intermissionModal .risk-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: rgba(110, 80, 56, 0.14);
+  border: 1.5px solid rgba(110, 80, 56, 0.36);
+  color: #3a2414;
+}
+#intermissionModal .risk-badge.loss {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#intermissionModal .raid-risk-status.risk-good .risk-badge.win {
+  background: rgba(44, 138, 74, 0.18);
+  border-color: rgba(36, 120, 62, 0.48);
+  color: #195e2f;
+}
+#intermissionModal .raid-risk-status.risk-caution .risk-badge {
+  background: rgba(206, 128, 28, 0.18);
+  border-color: rgba(176, 102, 16, 0.45);
+  color: #824405;
+}
+#intermissionModal .raid-risk-status.risk-danger .risk-badge {
+  background: rgba(186, 42, 36, 0.18);
+  border-color: rgba(162, 32, 26, 0.45);
+  color: #8f1814;
+}
+#intermissionModal .interm-raid-go {
+  width: 100% !important;
+  flex: none !important;
+  min-height: 46px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 18px !important;
+  font-weight: 800 !important;
+}
+
+/* --- Demon Merchant Shop View (#demonMerchantPanel) --- */
+#intermissionModal .interm-box,
+#intermissionModal .merchant-panel,
+#intermissionModal .interm-part-choice {
+  background: url("./assets/ui/tex-parchment.webp") center / cover no-repeat !important;
+  background-clip: padding-box !important;
+  border: 11px solid transparent !important;
+  border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 / 11px 13px stretch !important;
+  border-radius: 0 !important;
+  color: var(--dh-ink) !important;
+  box-shadow: none !important;
+  filter: drop-shadow(0 8px 18px rgba(8, 5, 4, 0.55));
+}
+#intermissionModal .merchant-shop-bar {
+  border-bottom: 1.5px solid rgba(110, 80, 56, 0.32) !important;
+}
+#intermissionModal .merchant-portrait-panel {
+  border: 2px solid #7d5f43 !important;
+  background: #2b212d !important;
+}
+#intermissionModal .interm-view-shop .merchant-item,
+#intermissionModal .merchant-item,
+#intermissionModal .part-choice-card,
+#intermissionModal .raid-target-card,
+#intermissionModal .loot-card {
+  background: #f8eed9 !important;
+  border: 2px solid #967a5c !important;
+  color: var(--dh-ink) !important;
+}
+#intermissionModal .merchant-icon {
+  background: #332736 !important;
+  border: 2px solid #7d5f43 !important;
+}
+#intermissionModal .interm-view-shop .merchant-copy strong,
+#intermissionModal .merchant-item strong,
+#intermissionModal .part-choice-name {
+  color: #2b1808 !important;
+  font-weight: 800 !important;
+}
+.home-mode #intermissionModal .interm-view-shop .merchant-copy,
+#intermissionModal .interm-view-shop .merchant-copy {
+  gap: 1px !important;
+}
+.home-mode #intermissionModal .interm-view-shop .merchant-copy strong,
+#intermissionModal .interm-view-shop .merchant-copy strong {
+  font-size: clamp(14.5px, 2.05vh, 18.5px) !important;
+  line-height: 1.18 !important;
+}
+#intermissionModal .interm-view-shop .merchant-copy small,
+#intermissionModal .part-choice-role,
+#intermissionModal .part-choice-pair {
+  color: #574233 !important;
+}
+.home-mode #intermissionModal .interm-view-shop .merchant-copy small,
+#intermissionModal .interm-view-shop .merchant-copy small {
+  font-size: clamp(12px, 1.65vh, 14.5px) !important;
+  line-height: 1.24 !important;
+}
+.home-mode #intermissionModal .interm-view-shop .merchant-item > button,
+#intermissionModal .interm-view-shop .merchant-item > button {
+  font-size: clamp(13.5px, 1.85vh, 15.5px) !important;
+  height: clamp(26px, 3.6vh, 34px) !important;
+  padding: 2px 8px !important;
+}
+#intermissionModal .merchant-material-sale {
+  border-top: 1.5px solid rgba(110, 80, 56, 0.32) !important;
+  color: #2b1e16 !important;
+}
+#intermissionModal .merchant-material-sale > strong {
+  font-size: 16.5px !important;
+}
+#intermissionModal .merchant-material-row label {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+}
+#intermissionModal .merchant-material-row input,
+#intermissionModal .merchant-material-row button {
+  font-size: 14.5px !important;
+}
+#intermissionModal .merchant-shop-bar #btnMerchantRefresh {
+  font-size: 15px !important;
+}
+#intermissionModal .merchant-material-row + [data-material-sale] {
+  border-left-color: rgba(110, 80, 56, 0.35) !important;
+}
+#intermissionModal .merchant-material-row input {
+  background: #fff8ea !important;
+  color: #2b1e16 !important;
+  border: 2px solid #8a6b4d !important;
+  font-weight: 700 !important;
+}
+
+/* --- Chips & Buttons inside Intermission Modal --- */
+#intermissionModal .stat-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  background: transparent !important;
+  border: 6px solid transparent !important;
+  border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 9px stretch !important;
+  border-radius: 0 !important;
+  color: var(--dh-ink) !important;
+  box-shadow: none !important;
+}
+#intermissionModal .stat-chip b { color: #8c520d !important; }
+#intermissionModal .interm-stats-row .interm-ap-chip {
+  color: #2b1e16 !important;
+  font-weight: 700 !important;
+}
+#intermissionModal .interm-stats-row .interm-ap-chip.ap-exhausted {
+  color: #8f2318 !important;
+}
+#intermissionModal button {
+  background: transparent !important;
+  border: 5px solid transparent !important;
+  border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 5px 8px stretch !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: var(--dh-ink) !important;
+  font-weight: 800;
+  transition: transform .12s ease, filter .14s ease !important;
+}
+#intermissionModal button:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  filter: brightness(1.06) drop-shadow(0 3px 6px rgba(32, 20, 12, 0.32));
+}
+#intermissionModal button:disabled {
+  opacity: 0.58;
+  filter: grayscale(0.28);
+}
+#intermissionModal button.primary,
+#intermissionModal button.active,
+#intermissionModal button[aria-pressed="true"],
+#intermissionModal #btnNextStage,
+#intermissionModal #btnStartRaid,
+#intermissionModal .interm-mon-btns .mon-pick-btn.is-selected {
+  border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 5px 8px stretch !important;
+  color: #2b1808 !important;
+}
+#intermissionModal button.danger:not(:disabled) {
+  border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 5px 8px stretch !important;
+  color: #6b1a12 !important;
+}
+
+/* --- Compact Dismissible In-Modal Quick Guides (Slot Machine & Workbench) --- */
+.modal-quick-guide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  margin: 0 0 6px;
+  background: rgba(246, 232, 198, 0.92);
+  border: 1.5px solid #b58442;
+  border-left: 4px solid #c97a20;
+  border-radius: 7px;
+  color: #362010 !important;
+  font-size: 14.5px !important;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.modal-quick-guide[hidden] { display: none !important; }
+.modal-quick-guide > span { flex: 1 1 auto; min-width: 0; color: #362010 !important; }
+.modal-quick-guide .modal-guide-close {
+  flex: none;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  padding: 0 6px !important;
+  font-size: 14px !important;
+  line-height: 1 !important;
+}
+#assemblyModal .modal-quick-guide {
+  background: rgba(54, 42, 30, 0.92);
+  border-color: #9e7844;
+  border-left-color: #e6b355;
+  color: #f8e8c8 !important;
+}
+#assemblyModal .modal-quick-guide > span {
+  color: #f8e8c8 !important;
+}
+.modal-quick-guide.modal-context-hint {
+  border-left-color: #d45d2a;
+  background: rgba(252, 236, 206, 0.96);
+}
+#assemblyModal .modal-quick-guide.modal-context-hint {
+  border-left-color: #f29d4b;
+  background: rgba(74, 48, 28, 0.94);
+}
+.furniture-purpose-note {
+  margin: 0 0 6px;
+  padding: 5px 8px;
+  background: rgba(232, 214, 180, 0.65);
+  border-left: 3px solid #b57b32;
+  border-radius: 4px;
+  color: #4a3322;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.trap-trigger-hint {
+  margin-top: 2px;
+  padding: 4px 7px;
+  background: rgba(232, 214, 180, 0.55);
+  border-left: 3px solid #a66d28;
+  border-radius: 4px;
+  color: #4a3322;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.kbd-hint {
+  display: inline-block;
+  padding: 0 5px;
+  margin: 0 2px;
+  border-radius: 4px;
+  background: rgba(201, 122, 32, 0.18);
+  border: 1px solid rgba(154, 88, 18, 0.45);
+  color: #7c3b0e;
+  font-weight: 800;
+}
+#midgameStoryBubble .bubble-action-btn {
+  position: static !important;
+  margin-left: 8px;
+  padding: 2px 8px !important;
+  font-size: 13.5px !important;
+  font-weight: 700;
+  color: var(--dh-ink) !important;
+  background: rgba(232, 180, 90, 0.32) !important;
+  border: 1.5px solid #9e6b2b !important;
+  border-radius: 6px !important;
+  vertical-align: middle;
+}
+#midgameStoryBubble .bubble-action-btn:hover {
+  background: rgba(232, 180, 90, 0.55) !important;
+}
+/* Gentle opening declutter: soften bottom build dock until first golem is assembled or tutorial skipped */
+.home-mode #homeTools.onboarding-muted {
+  opacity: 0.42;
+  filter: saturate(0.55);
+  transition: opacity 0.25s ease, filter 0.25s ease;
+}
+.home-mode #homeTools.onboarding-muted:hover,
+.home-mode #homeTools.onboarding-muted:focus-within {
+  opacity: 1;
+  filter: none;
+}
+.loss-cause-summary {
+  padding: 6px 9px;
+  margin-bottom: 4px;
+  background: rgba(232, 208, 168, 0.78);
+  border-left: 3.5px solid #b84a27;
+  border-radius: 5px;
+  color: #3a2214;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.loss-cause-summary b {
+  color: #8c2d12;
+}
+/* Isolate live canvas and fixed HUD overlays onto separate GPU compositor layers.
+   Disable idle filter:drop-shadow() Gaussian blurs over the 60fps canvas (huge FPS win on Windows).
+   Apply single-pass GPU ColorMatrix post-processing globally on the world canvas only. */
+.home-mode #worldCanvas {
+  transform: translateZ(0);
+  will-change: transform;
+  filter: brightness(1.03) contrast(1.04) saturate(1.04);
+}
+.home-mode .hud-bar,
+.home-mode .home-status-strip,
+.home-mode .cam-controls,
+.home-mode .hud-bag-bookmark {
+  transform: translateZ(0);
+  contain: layout style;
+}
+.home-mode .home-tools {
+  transform: translateX(-50%) translateZ(0);
+  contain: layout style;
+}
+.home-mode .hud-bar,
+.home-mode .hud-bar *,
+.home-mode .home-status-strip,
+.home-mode .home-status-strip *,
+.home-mode .home-tools,
+.home-mode .home-tools *,
+.home-mode .cam-controls,
+.home-mode .cam-controls *,
+.home-mode .hud-bag-bookmark {
+  filter: none !important;
+}
+.home-mode .shell button:not(:disabled):hover,
+.home-mode .shell select:hover,
+.home-mode .shell summary:hover {
+  filter: brightness(1.06) !important;
+}
+
+/* --- Hand-Painted Rules & Elemental Reaction Chart Modals --- */
+#rulesModal .rules-modal-card {
+  width: min(620px, 96vw) !important;
+  max-height: calc(100dvh - 32px) !important;
+  overflow-y: auto !important;
+  background: url("./assets/ui/tex-parchment.webp") center / cover no-repeat !important;
+  background-clip: padding-box !important;
+  border: 14px solid transparent !important;
+  border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 / 14px 16px stretch !important;
+  border-radius: 0 !important;
+  color: var(--dh-ink) !important;
+  filter: drop-shadow(0 18px 42px rgba(10, 6, 4, 0.68));
+}
+#rulesModal h2,
+#rulesModal h3,
+#rulesModal b,
+#elementChartModal h2 {
+  color: #2b1808 !important;
+}
+#rulesModal .quick-rules span {
+  color: #3d2818 !important;
+  font-size: 15.5px !important;
+  line-height: 1.5 !important;
+}
+#rulesModal .rules-core-chart {
+  margin: 0 0 12px;
+  border: 2px solid #5c432d;
+}
+#rulesModal .rules-element-section {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1.5px dashed rgba(105, 76, 52, 0.38);
+}
+#rulesModal .rules-element-section h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 800;
+}
+#elementChartModal {
+  z-index: 95;
+}
+#elementChartModal .element-chart-card {
+  width: min(680px, 95vw) !important;
+  padding: 12px 14px !important;
+  background: url("./assets/ui/tex-parchment.webp") center / cover no-repeat !important;
+  background-clip: padding-box !important;
+  border: 14px solid transparent !important;
+  border-image: url("./assets/ui/dh-stone-frame.png?v=2") 42 46 / 14px 16px stretch !important;
+  border-radius: 0 !important;
+  color: var(--dh-ink) !important;
+  filter: drop-shadow(0 18px 42px rgba(10, 6, 4, 0.72));
+}
+.element-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.element-chart-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+.element-chart-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(32, 18, 10, 0.35);
+}
+#rulesModal button,
+#elementChartModal button {
+  background: transparent !important;
+  border: 6px solid transparent !important;
+  border-image: url("./assets/ui/dh-btn-cream.png?v=2") 28 36 fill / 6px 9px stretch !important;
+  border-radius: 0 !important;
+  color: var(--dh-ink) !important;
+  font-weight: 800 !important;
+  font-size: 15.5px !important;
+}
+#rulesModal button.primary,
+#elementChartModal button.primary {
+  border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 6px 9px stretch !important;
+  color: #2b1808 !important;
+}
+.home-mode .home-tool-menu .element-chart-trigger {
+  grid-column: 1 / -1;
+  border-image: url("./assets/ui/dh-btn-gold.png?v=2") 28 36 fill / 6px 9px stretch !important;
+  color: #2b1808 !important;
+  font-weight: 800 !important;
+}
+
+@media (max-width: 1560px) {
+  #intermissionModal .interm-command-dock {
+    grid-template-columns: minmax(385px, 1.0fr) minmax(0, 1.8fr) !important;
+  }
+  #intermissionModal .interm-roster-col .interm-col-head {
+    gap: 3px !important;
+  }
+  #intermissionModal .interm-roster-col .interm-col-head h4 {
+    font-size: 14.5px !important;
+    gap: 4px !important;
+  }
+  #intermissionModal .interm-roster-col .interm-col-head h4::before {
+    width: 18px;
+    height: 18px;
+  }
+  #intermissionModal .interm-select-actions button {
+    padding: 1px 5px !important;
+    font-size: 11.5px !important;
+  }
+  #intermissionModal .interm-pager {
+    font-size: 12px !important;
+    gap: 2px !important;
+  }
+  #intermissionModal .interm-pager button {
+    padding: 0 5px !important;
+    min-height: 22px !important;
+  }
+}
+
+@media (max-width: 1120px) {
+  #intermissionModal .interm-command-dock {
+    grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.55fr) !important;
+  }
+  #intermissionModal .interm-action-col {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* The painted desktop frame must not defeat the existing compact merchant layout. */
+@media (max-width: 759px), (max-height: 680px) {
+  #intermissionModal[data-interm-view="shop"] .intermission-card {
+    padding: 5px !important;
+    gap: 4px !important;
+  }
+  #intermissionModal[data-interm-view="shop"] .interm-topbar {
+    padding: 3px 5px !important;
+    gap: 4px !important;
+    border-width: 4px !important;
+    border-image-width: 4px 5px !important;
+  }
+  #intermissionModal[data-interm-view="shop"] .interm-title-group h2 {
+    font-size: 14px !important;
+  }
+  #intermissionModal[data-interm-view="shop"] .interm-emblem {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  #intermissionModal[data-interm-view="shop"] .interm-stats-row {
+    gap: 3px;
+  }
+  #intermissionModal[data-interm-view="shop"] .interm-stats-row .stat-chip {
+    font-size: 12px !important;
+    padding: 1px 3px !important;
+    gap: 2px !important;
+    border-width: 3px !important;
+    border-image-width: 3px 5px !important;
+  }
+  #intermissionModal[data-interm-view="shop"] .interm-stats-row .stat-chip b {
+    font-size: 14px !important;
+  }
+  #intermissionModal[data-interm-view="shop"] .interm-topbar .interm-ico {
+    width: 16px;
+    height: 16px;
+  }
+  #intermissionModal[data-interm-view="shop"] #btnIntermShop,
+  #intermissionModal[data-interm-view="shop"] #btnMerchantRefresh {
+    font-size: 12px !important;
+    min-height: 24px !important;
+    padding: 2px 4px !important;
+  }
+  #intermissionModal[data-interm-view="shop"] .merchant-panel {
+    border-width: 5px !important;
+    border-image-width: 5px 6px !important;
+  }
+  #intermissionModal[data-interm-view="shop"] .merchant-shop-title {
+    font-size: 16px !important;
+  }
+  #intermissionModal[data-interm-view="shop"] button {
+    border-width: 3px !important;
+    border-image-width: 3px 5px !important;
+  }
+}
+@media (max-width: 759px) {
+  #intermissionModal[data-interm-view="shop"] .interm-topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #intermissionModal[data-interm-view="shop"] .interm-title-group {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  #intermissionModal[data-interm-view="shop"] .interm-nav-actions {
+    grid-column: 2;
+    grid-row: 1;
+    margin-left: 0;
+  }
+  #intermissionModal[data-interm-view="shop"] .interm-stats-row {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+
+
+

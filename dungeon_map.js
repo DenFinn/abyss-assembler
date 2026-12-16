@@ -341,7 +341,7 @@
   // South contour revision: match the hand-marked rock silhouette.
   // Existing player structures and used/occupied passage tiles are preserved.
   function reshapeSouthRockContour(map,canPlace=()=>true){
-    if(!map.home||!map.homeRooms?.some(r=>r.id==="south")||map.wingTerrainRevision?.southContour>=2)return;
+    if(!map.home||!map.homeRooms?.some(r=>r.id==="south")||map.wingTerrainRevision?.southContour>=3)return;
     map.wingTerrainRevision=map.wingTerrainRevision||{};
     let changed=false,pending=false;
     if(!(map.wingTerrainRevision.southContour>=1)){
@@ -406,6 +406,21 @@
       }
       if(!pending)map.wingTerrainRevision.southContour=2;
     }
+    if(!(map.wingTerrainRevision.southContour>=3)){
+      const t19=getCell(map,25,19);
+      if(t19?.wall&&!t19.playerBuilt&&!t19.fixtureId&&!t19.furnitureId&&!t19.generatorId&&!t19.rockWing){
+        Object.assign(t19,{wall:true,fixed:false,bedrock:false,playerBuilt:true,buildMaterial:"stone",wallHp:100,maxWallHp:100,restoreFixed:true,homePerimeterInitialized:true});
+        map.hasPlayerConstruction=true;changed=true;
+      }
+      for(const r of [20,21]){
+        const t=getCell(map,25,r);
+        if(t?.wall&&!t.playerBuilt&&!t.fixtureId&&!t.furnitureId&&!t.generatorId&&!t.rockWing){
+          Object.assign(t,{wall:true,fixed:false,bedrock:false,naturalBreachWall:true,playerBuilt:true,buildMaterial:"stone",wallHp:100,maxWallHp:100,restoreFixed:true,southContourInitialized:true});
+          map.hasPlayerConstruction=true;changed=true;
+        }
+      }
+      if(!pending)map.wingTerrainRevision.southContour=3;
+    }
     if(changed)map.wallsVersion++;
   }
   function unlockMapWing(map, wingId) {
@@ -440,16 +455,16 @@
 
   function createHomeMap() {
     const rooms = [
-      {id:"court",name:"大门外阶",c:1,r:1,w:6,h:2,color:"#3d4246"},
-      {id:"foyer",name:"纹章门厅",c:1,r:4,w:6,h:3,color:"#5a5046"},
-      {id:"lounge",name:"穹顶接待大厅",c:1,r:8,w:14,h:11,color:"#4b3541"},
-      {id:"kitchen",name:"厨房与备餐间",c:8,r:1,w:9,h:6,color:"#414b45"},
-      {id:"bath",name:"温泉",c:18,r:1,w:11,h:6,color:"#38545a"},
-      {id:"dining",name:"烛光宴会厅",c:16,r:8,w:10,h:11,color:"#584637"},
-      {id:"gallery",name:"肖像长廊",c:27,r:8,w:2,h:13,color:"#4b4146"},
-      {id:"vault",name:"宝箱房",c:30,r:1,w:7,h:6,color:"#494239"},
-      {id:"study",name:"储藏室",c:30,r:8,w:7,h:3,color:"#926751"},
-      {id:"bedroom",name:"寝室",c:30,r:12,w:7,h:9,color:"#4b364c"}
+      {id:"court",name:"大门外阶",c:1,r:1,w:6,h:2,color:"#343c4d"},
+      {id:"foyer",name:"纹章门厅",c:1,r:4,w:6,h:3,color:"#634a3a"},
+      {id:"lounge",name:"穹顶接待大厅",c:1,r:8,w:14,h:11,color:"#5e293d"},
+      {id:"kitchen",name:"厨房与备餐间",c:8,r:1,w:9,h:6,color:"#35504a"},
+      {id:"bath",name:"温泉",c:18,r:1,w:11,h:6,color:"#2d5863"},
+      {id:"dining",name:"烛光宴会厅",c:16,r:8,w:10,h:11,color:"#69452c"},
+      {id:"gallery",name:"肖像长廊",c:27,r:8,w:2,h:13,color:"#4c3847"},
+      {id:"vault",name:"宝箱房",c:30,r:1,w:7,h:6,color:"#3e3338"},
+      {id:"study",name:"储藏室",c:30,r:8,w:7,h:3,color:"#754e37"},
+      {id:"bedroom",name:"寝室",c:30,r:12,w:7,h:9,color:"#563057"}
     ];
     const map={home:true,residenceRevision:5,bedroomLayoutRevision:5,cols:48,rows:30,tileSize:TILE,tiles:[],homeRooms:rooms,wallsVersion:1,_cachedWallsVer:-1,_cachedWalls:[],
       bossWorld:cellToWorld(34,16),bed:{c:35,r:17,w:2,h:2,facing:"west"},
@@ -473,7 +488,7 @@
       }
       map.tiles.push(row);
     }
-    const open=(c,r)=>Object.assign(map.tiles[r][c],{wall:false,fixed:true,bedrock:false,homeRoom:"door",homeName:"拱廊门洞",homeColor:"#5b5147"});
+    const open=(c,r)=>Object.assign(map.tiles[r][c],{wall:false,fixed:true,bedrock:false,homeRoom:"door",homeName:"拱廊门洞",homeColor:"#5d483b"});
     const doors=[[3,3],[4,3],[2,7],[3,7],[7,4],[7,5],[12,7],[13,7],[27,7],[28,7],[15,12],[15,13],[26,14],[26,15],[29,9],[29,10],[29,17],[29,18],[32,7],[33,7],[32,11],[33,11]];
     for(const [c,r]of doors)open(c,r);
     // Only constructed partitions have masonry. Everything beyond the residence
@@ -577,7 +592,11 @@
       {id:"dining_throne",type:"throne",name:"主座",c:20,r:9,w:2,h:1,refund:3,maxHp:160,hp:160,buildCost:6},
       {id:"kitchen_stove",type:"stove",name:"厨房炉灶",c:8,r:1,w:4,h:1,refund:3,maxHp:110,hp:110,buildCost:6}
     ];
-    for(const [c,r]of [[19,11],[22,11],[19,13],[22,13],[19,15],[22,15]])extra.push({id:`chair_${c}_${r}`,type:'chair',name:'宴会扶背椅',c,r,w:1,h:1,refund:1,maxHp:45,hp:r===13?45:16,buildCost:2});
+    for(const [c,r]of [[19,11],[22,11],[19,13],[22,13],[19,15],[22,15]]){
+      const inBlast=c===22&&r===13;
+      const intact=(c===19&&r===13)||(c===22&&r===11);
+      extra.push({id:`chair_${c}_${r}`,type:'chair',name:'宴会扶背椅',c,r,w:1,h:1,refund:1,maxHp:45,hp:intact?45:16,buildCost:2,...(inBlast?{charred:true}:{})});
+    }
     for(const col of [...(map.homeColumns||[]),{c:30,r:1},{c:36,r:1}])extra.push({id:`column_${col.c}_${col.r}`,type:'column',name:'雕花石柱',c:col.c,r:col.r,w:1,h:1,refund:2,maxHp:180,hp:col.broken?55:180,buildCost:4});
     for(const [c,r]of [[31,2],[35,2],[31,5]])extra.push({id:`empty_chest_${c}_${r}`,type:'empty_chest',name:'空的宝箱',c,r,w:1,h:1,refund:1,maxHp:60,hp:25,buildCost:3});
     for(const [c,r]of [[30,8],[31,8],[30,10]])extra.push({id:`crate_${c}_${r}`,type:'crate',name:'储藏室木箱',c,r,w:1,h:1,refund:1,maxHp:55,hp:r===10?20:55,buildCost:2});
@@ -767,11 +786,15 @@
     const top=Math.max(0,Math.floor(minY/TILE)-1);
     const right=Math.min(m.cols-1,Math.floor(maxX/TILE));
     const bottom=Math.min(m.rows-1,Math.floor(maxY/TILE));
-    for(let r=top;r<=bottom;r++)for(let c=left;c<=right;c++){
-      if(!m.tiles[r][c].wall&&!(includeMachines&&m.tiles[r][c].generatorId))continue;
-      if(visitor({x:c*TILE,y:r*TILE,w:TILE,h:TILE,c,r,cell:m.tiles[r][c]}))return true;
+    for(let r=top;r<=bottom;r++){
+      const row=m.tiles[r];
+      for(let c=left;c<=right;c++){
+        const cell=row[c];
+        if(!cell.wall&&!(includeMachines&&cell.generatorId))continue;
+        if(visitor({x:c*TILE,y:r*TILE,w:TILE,h:TILE,c,r,cell}))return true;
+      }
     }
-    for(const ob of pistonRects(m)){
+    if(pistonLists.get(m)?.length)for(const ob of pistonRects(m)){
       if(ob.x>maxX||ob.y>maxY||ob.x+ob.w<minX||ob.y+ob.h<minY)continue;
       if(visitor(ob))return true;
     }
@@ -837,32 +860,23 @@
     }
   }
 
-  function segmentIntersectsRect(x1, y1, x2, y2, r) {
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    let t0 = 0;
-    let t1 = 1;
-    const checks = [
-      [-dx, x1 - r.x],
-      [dx, r.x + r.w - x1],
-      [-dy, y1 - r.y],
-      [dy, r.y + r.h - y1]
-    ];
-    for (const [p, q] of checks) {
-      if (Math.abs(p) < 1e-8) {
-        if (q < 0) return false;
-      } else {
-        const t = q / p;
-        if (p < 0) {
-          if (t > t1) return false;
-          if (t > t0) t0 = t;
-        } else {
-          if (t < t0) return false;
-          if (t < t1) t1 = t;
-        }
+  function segmentIntersectsRect(x1, y1, x2, y2, r, clearance=0) {
+    // Same Liang-Barsky boundary order and arithmetic, without the
+    // expanded-rectangle object or four temporary [p,q] arrays.
+    const dx=x2-x1,dy=y2-y1,x=r.x-clearance,y=r.y-clearance;
+    const w=r.w+clearance*2,h=r.h+clearance*2;
+    let t0=0,t1=1;
+    for(let i=0;i<4;i++){
+      const p=i===0?-dx:i===1?dx:i===2?-dy:dy;
+      const q=i===0?x1-x:i===1?x+w-x1:i===2?y1-y:y+h-y1;
+      if(Math.abs(p)<1e-8){if(q<0)return false;}
+      else{
+        const t=q/p;
+        if(p<0){if(t>t1)return false;if(t>t0)t0=t;}
+        else{if(t<t0)return false;if(t<t1)t1=t;}
       }
     }
-    return t0 <= t1;
+    return t0<=t1;
   }
 
   function isRayPointClear(px,py,rayX0,rayY0,rayX1,rayY1,gates=null,map=null,radius=4){
@@ -870,13 +884,11 @@
     return !visitNearbyObstacles(gates,m,px-radius,py-radius,px+radius,py+radius,
       ob=>pointInRect(px,py,ob,radius));
   }  function hasLineOfSight(x1, y1, x2, y2, gates = null, map = null, clearance = 0) {
-    if(![x1,y1,x2,y2,clearance].every(Number.isFinite))return false;
+    if(!Number.isFinite(x1)||!Number.isFinite(y1)||!Number.isFinite(x2)||!Number.isFinite(y2)||!Number.isFinite(clearance))return false;
     return !visitNearbyObstacles(gates,map,
       Math.min(x1,x2)-clearance,Math.min(y1,y2)-clearance,
       Math.max(x1,x2)+clearance,Math.max(y1,y2)+clearance,
-      r=>segmentIntersectsRect(x1,y1,x2,y2,{          x:r.x-clearance,y:r.y-clearance,
-          w:r.w+clearance*2,h:r.h+clearance*2
-        }));
+      r=>segmentIntersectsRect(x1,y1,x2,y2,r,clearance));
   }
 
   function getRoomAt(x, y, map = null) {
@@ -997,12 +1009,45 @@
 
   // Travel time includes repeated strikes. A short detour is better than a wall;
   // a sealed room is still reachable through player masonry, never through rock.
+  // Minimum-cost queue. For equal costs, the previous stable descending
+  // sort followed by pop chose the latest inserted candidate first.
+  function breachQueueBefore(a,b){return a.cost<b.cost||(a.cost===b.cost&&a.order>b.order);}
+  function breachQueuePush(heap,node){
+    let i=heap.length;heap.push(node);
+    while(i>0){
+      const p=(i-1)>>1;if(!breachQueueBefore(node,heap[p]))break;
+      heap[i]=heap[p];i=p;
+    }
+    heap[i]=node;
+  }
+  function breachQueuePop(heap){
+    const first=heap[0],last=heap.pop();
+    if(heap.length){
+      let i=0;
+      while(2*i+1<heap.length){
+        let child=2*i+1;
+        if(child+1<heap.length&&breachQueueBefore(heap[child+1],heap[child]))child++;
+        if(!breachQueueBefore(heap[child],last))break;
+        heap[i]=heap[child];i=child;
+      }
+      heap[i]=last;
+    }
+    return first;
+  }
+  const breachDirections=[[1,0],[-1,0],[0,1],[0,-1]];
+  const breachBeltVectors={E:[1,0],W:[-1,0],N:[0,-1],S:[0,1]};
   function findBreachPath(startX,startY,targetX,targetY,gates,map,hero={atk:8,cd:1,spd:60}) {
     const m=resolveMap(map),start=worldToCell(startX,startY),goal=worldToCell(targetX,targetY),closed=buildClosedGateSet(gates);
-    const key=(c,r)=>`${c},${r}`,sk=key(start.c,start.r),gk=key(goal.c,goal.r),dist=new Map([[sk,0]]),prev=new Map(),open=[{...start,cost:0}];
+    const key=(c,r)=>`${c},${r}`,sk=key(start.c,start.r),gk=key(goal.c,goal.r),dist=new Map([[sk,0]]),prev=new Map(),open=[{...start,cost:0,order:0}];
+    let order=0;
+    const risk=hero.riskWeight||1,seed=hero.breachSeed||0;
+    const levelOf=k=>{const e=hero.raidFamiliarity?.[k],p=e?.points||0;return p>=4&&(e.practical||0)>=2?3:p>=2?2:p>=1?1:0;};
     while(open.length){
-      open.sort((a,b)=>b.cost-a.cost);const cur=open.pop(),ck=key(cur.c,cur.r);if(cur.cost!==dist.get(ck))continue;if(ck===gk)break;
-      for(const [dc,dr]of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const cur=breachQueuePop(open),ck=key(cur.c,cur.r);if(cur.cost!==dist.get(ck))continue;if(ck===gk)break;
+      const stance=hero.knownHazards?.[ck],covered=getCell(m,cur.c,cur.r)?.bridgeLife>0;
+      const exposed=!covered&&(stance==="wet_arc"||stance==="spikes"||stance==="ember"||stance==="bath_lava"||
+        typeof stance==="string"&&(stance.startsWith("trap:")||stance.startsWith("piston:")));
+      for(const [dc,dr]of breachDirections){
         const c=cur.c+dc,r=cur.r+dr,t=getCell(m,c,r),nk=key(c,r);
         const furniture=t&&t.furnitureId&&(m.homeFurniture||[]).find(f=>f.id===t.furnitureId&&!f.removed);
         // Ordinary melee adventurers can still smash breakable furniture.
@@ -1015,34 +1060,33 @@
         // Hazards affect routing only after THIS hero has actually seen them.
         // No infinite cost: a fully trapped path remains physically traversable.
         const seen=hero.knownHazards?.[nk];
-        const conveyorDir=typeof seen==="string"&&seen.startsWith("conveyor:")?{E:[1,0],W:[-1,0],N:[0,-1],S:[0,1]}[seen.split(":")[1]]:null;
-        const liveBeltDir={E:[1,0],W:[-1,0],N:[0,-1],S:[0,1]}[t.conveyor];
+        const conveyorDir=typeof seen==="string"&&seen.startsWith("conveyor:")?breachBeltVectors[seen.split(":")[1]]:null;
+        const liveBeltDir=breachBeltVectors[t.conveyor];
         const blockedBelt=conveyorDir&&liveBeltDir&&!t.conveyorOff&&t.conveyorPowered!==false&&dc*conveyorDir[0]+dr*conveyorDir[1]>.45&&dc*liveBeltDir[0]+dr*liveBeltDir[1]<-.45;
         const hazardBase=blockedBelt?24:typeof seen==="string"&&seen.startsWith("piston:")?8*Math.max(1,Number(seen.split(":")[1])||1):seen==="bath_lava"?12:seen==="wet_arc"?22:
+          seen==="scout_guard"?10:
           t.bridgeLife>0?0:(seen==="spikes"?4:seen==="ember"?5:
-          ["trap:t_trapdoor","trap:t_lava_pit","trap:extended_spikes"].includes(seen)?30:typeof seen==="string"&&seen.startsWith("trap:")?6:0);
+          ["trap:t_trapdoor","trap:t_lava_pit","trap:extended_spikes"].includes(seen)?30:seen==="trap:t_shock"?26:typeof seen==="string"&&seen.startsWith("trap:")?6:0);
         // Familiarity raises the cost of a known danger, not its physical
         // impassability. Never use unobserved trap positions.
         const knowledgeKey=typeof seen==="string"&&seen.startsWith("piston:")?"hazard:piston":
           seen==="trap:extended_spikes"?"trap:t_spikes":typeof seen==="string"&&seen.startsWith("trap:")?seen:"hazard:"+seen;
-        const e=hero.raidFamiliarity?.[knowledgeKey],points=e?.points||0;
-        const learned=points>=4&&(e.practical||0)>=2?3:points>=2?2:points>=1?1:0;
-        const hazardCost=t.bridgeLife>0&&seen==="wet_arc"?0:hazardBase*(1+learned*.3);
+        const learned=(seen==="wet_arc"||seen==="trap:t_shock")
+          ?Math.max(levelOf("hazard:wet_arc"),levelOf("trap:t_shock"))
+          :levelOf(knowledgeKey);
+        const famStep=(seen==="wet_arc"||seen==="trap:t_shock")?.5:.3;
+        const hazardCost=t.bridgeLife>0&&seen==="wet_arc"?0:hazardBase*(1+learned*famStep);
         const attack=furniture?hero.atk:t.buildMaterial==="wood"?(hero.breachWoodAtk??hero.atk):(hero.breachStoneAtk??hero.atk);
         const cadence=furniture?hero.cd:t.buildMaterial==="wood"?(hero.breachWoodCd??hero.cd):(hero.breachStoneCd??hero.cd);
-        const work=breakable?Math.ceil((furniture?furniture.hp:(t.wallHp||100))/Math.max(1,attack))*Math.max(.5,cadence||1)*(hero.spd||60)/TILE:0;
+        const rawWork=breakable?Math.ceil((furniture?furniture.hp:(t.wallHp||100))/Math.max(1,attack))*Math.max(.5,cadence||1)*(hero.spd||60)/TILE:0;
+        const work=breakable&&t.naturalBreachWall?rawWork*.45:rawWork;
         // Sustained exposure during demolition is more costly than crossing.
-        const stance=hero.knownHazards?.[ck],covered=getCell(m,cur.c,cur.r)?.bridgeLife>0;
-        const exposed=!covered&&(stance==="wet_arc"||stance==="spikes"||stance==="ember"||stance==="bath_lava"||
-          typeof stance==="string"&&(stance.startsWith("trap:")||stance.startsWith("piston:")));
-        const risk=hero.riskWeight||1;
-        const crowd=breakable?Math.min(28,(hero.breachCrowd?.[nk]||0)*7):0;
-        const seed=hero.breachSeed||0;
+        const crowd=breakable?Math.min(64,(hero.breachCrowd?.[nk]||0)*16):0;
         const perimeterBias=breakable&&(t.naturalBreachWall||t.homePerimeterInitialized)&&seed
           ?(((seed*1103515245+c*374761393+r*668265263)>>>16)%45)*0.1
           :0;
         const cost=cur.cost+(t.road?.8:1)+hazardCost*risk+work*(exposed?1+2*risk:1)+crowd+perimeterBias;
-        if(cost<(dist.get(nk)??Infinity)){dist.set(nk,cost);prev.set(nk,ck);open.push({c,r,cost});}
+        if(cost<(dist.get(nk)??Infinity)){dist.set(nk,cost);prev.set(nk,ck);breachQueuePush(open,{c,r,cost,order:++order});}
       }
     }
     if(!dist.has(gk))return [];

@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Abyss Assembler</title>
+<link rel="preload" href="./assets/fonts/fredoka-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./assets/fonts/fredoka-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./assets/fonts/fredoka-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./assets/fonts/fraunces-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./title-gate-aldren.webp" as="image" type="image/webp">
+<style>
+@font-face { font-family: 'Fredoka'; src: url('./assets/fonts/fredoka-500.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: block; }
+@font-face { font-family: 'Fredoka'; src: url('./assets/fonts/fredoka-600.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: block; }
+@font-face { font-family: 'Fredoka'; src: url('./assets/fonts/fredoka-700.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: 'Fraunces'; src: url('./assets/fonts/fraunces-900.woff2') format('woff2'); font-weight: 900; font-style: normal; font-display: block; }
+</style>
 <script>
   // Respect an explicitly saved Chinese preference before the first paint.
   try {
@@ -34,7 +45,7 @@
   --good: #52d697;
   --info: #68c6ff;
   --arcane: #a682ff;
-  --font-ui: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  --font-ui: 'Fredoka', 'LXGW WenKai Screen', 'LXGW WenKai', 'STKaiti', 'KaiTi', sans-serif;
 }
 * { box-sizing: border-box; }
 html, body {
@@ -1289,6 +1300,7 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
 }
 #startupLanguage .title-actions button.title-main-btn {
   position:relative;
+  overflow:hidden;
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -1308,7 +1320,7 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
     inset 0 1px 0 rgba(255, 224, 174, 0.20),
     inset 0 -3px 0 rgba(14, 9, 20, 0.55),
     0 4px 0 #0e0814;
-  transition:transform .12s ease, background .14s ease, border-color .14s ease, box-shadow .12s ease, color .14s ease;
+  transition:transform .14s cubic-bezier(0.22, 1, 0.36, 1), background .16s ease, border-color .16s ease, box-shadow .16s ease, color .16s ease;
 }
 #startupLanguage .title-actions button.title-main-btn::before {
   content:"";
@@ -1321,7 +1333,19 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
   background:#8f6d82;
   border:1px solid #150d1c;
   transform:translateY(-50%) rotate(45deg);
-  transition:transform .14s ease, background .14s ease;
+  transition:transform .18s cubic-bezier(0.22, 1, 0.36, 1), background .16s ease, box-shadow .16s ease;
+  z-index:1;
+}
+#startupLanguage .title-actions button.title-main-btn::after {
+  content:"";
+  position:absolute;
+  inset:-30% auto -30% -55%;
+  width:42%;
+  pointer-events:none;
+  background:linear-gradient(108deg, transparent 0%, rgba(255, 240, 196, 0.08) 32%, rgba(255, 244, 210, 0.36) 50%, rgba(255, 240, 196, 0.08) 68%, transparent 100%);
+  transform:skewX(-18deg) translateX(0);
+  opacity:0;
+  transition:transform .48s cubic-bezier(0.22, 1, 0.36, 1), opacity .16s ease;
 }
 #startupLanguage .title-actions button.title-main-btn .title-btn-label {
   padding-left:6px;
@@ -1357,35 +1381,53 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
   border-color:#5b273c;
   color:#ffd98a;
 }
-#startupLanguage .title-actions button.title-main-btn:not(:disabled):hover {
-  transform:translate(5px, -1px);
-  background:linear-gradient(180deg, #4b3559 0%, #332442 100%);
-  color:#fff2d6;
+#startupLanguage .title-actions button.title-main-btn:not(:disabled):hover,
+#startupLanguage .title-actions button.title-main-btn:not(:disabled):focus-visible {
+  transform:translate(8px, -2px);
+  border-color:#e8b862;
+  background:linear-gradient(180deg, #563d68 0%, #3a274c 100%);
+  color:#fff6df;
   box-shadow:
-    inset 0 1px 0 rgba(255, 228, 178, 0.34),
-    inset 0 -3px 0 rgba(14, 9, 20, 0.55),
-    0 5px 0 #0e0814;
+    inset 0 1px 0 rgba(255, 236, 186, 0.48),
+    inset 0 -3px 0 rgba(18, 10, 26, 0.60),
+    0 6px 0 #0e0814,
+    0 0 18px rgba(248, 196, 98, 0.30);
 }
-#startupLanguage .title-actions button.title-main-btn:not(:disabled):hover::before {
-  background:#f8c462;
-  transform:translateY(-50%) rotate(45deg) scale(1.22);
+#startupLanguage .title-actions button.title-main-btn:not(:disabled):hover::before,
+#startupLanguage .title-actions button.title-main-btn:not(:disabled):focus-visible::before {
+  background:#ffd470;
+  border-color:#4b2316;
+  transform:translateY(-50%) rotate(135deg) scale(1.38);
+  box-shadow:0 0 10px rgba(255, 212, 112, 0.85);
 }
-#startupLanguage .title-actions button.title-main-btn.primary:not(:disabled):hover {
-  background:linear-gradient(180deg, #ffe299 0%, #f0aa46 100%);
-  color:#1f0f19;
+#startupLanguage .title-actions button.title-main-btn:not(:disabled):hover::after,
+#startupLanguage .title-actions button.title-main-btn:not(:disabled):focus-visible::after {
+  opacity:1;
+  transform:skewX(-18deg) translateX(420%);
+}
+#startupLanguage .title-actions button.title-main-btn.primary:not(:disabled):hover,
+#startupLanguage .title-actions button.title-main-btn.primary:not(:disabled):focus-visible {
+  border-color:#fff2c6;
+  background:linear-gradient(180deg, #ffeaab 0%, #f5b44c 100%);
+  color:#1a0c15;
   box-shadow:
-    inset 0 2px 0 #fff6d6,
+    inset 0 2px 0 #fffbe4,
     inset 0 -3px 0 #b8661f,
-    0 5px 0 #0e0814;
+    0 6px 0 #0e0814,
+    0 0 24px rgba(255, 200, 92, 0.48);
 }
-#startupLanguage .title-actions button.title-main-btn.primary:not(:disabled):hover::before {
-  background:#99284b;
+#startupLanguage .title-actions button.title-main-btn.primary:not(:disabled):hover::before,
+#startupLanguage .title-actions button.title-main-btn.primary:not(:disabled):focus-visible::before {
+  background:#b32852;
+  border-color:#2b0e19;
+  box-shadow:0 0 8px rgba(255, 240, 192, 0.72);
 }
 #startupLanguage .title-actions button.title-main-btn:not(:disabled):active {
-  transform:translate(5px, 3px);
+  transform:translate(8px, 3px);
   box-shadow:
     inset 0 1px 0 rgba(255, 224, 174, 0.16),
-    0 1px 0 #0e0814;
+    0 1px 0 #0e0814,
+    0 0 12px rgba(248, 196, 98, 0.28);
 }
 #startupLanguage .title-actions button.title-main-btn:disabled {
   opacity:.46;
@@ -1437,11 +1479,17 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
   flex:none;
   opacity:.85;
 }
-#startupLanguage .title-utility-btn:hover {
-  transform:translateY(-1px);
-  background:linear-gradient(180deg, #3e2e4d 0%, #2c213a 100%);
-  color:#ffe9be;
-  box-shadow:inset 0 1px 0 rgba(255, 226, 174, 0.26), 0 4px 0 #0e0814;
+#startupLanguage .title-utility-btn:hover,
+#startupLanguage .title-utility-btn:focus-visible {
+  transform:translateY(-2px);
+  border-color:rgba(244, 198, 118, 0.72);
+  background:linear-gradient(180deg, #48355b 0%, #312442 100%);
+  color:#fff1cf;
+  box-shadow:inset 0 1px 0 rgba(255, 232, 182, 0.34), 0 5px 0 #0e0814, 0 0 12px rgba(244, 198, 118, 0.22);
+}
+#startupLanguage .title-utility-btn:hover svg,
+#startupLanguage .title-utility-btn:focus-visible svg {
+  opacity:1;
 }
 #startupLanguage .title-utility-btn:active {
   transform:translateY(2px);
@@ -1484,18 +1532,37 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
   background:linear-gradient(180deg, #3a2b47 0%, #271d33 100%);
   color:#f3e4cb;
   box-shadow:inset 0 1px 0 rgba(255, 224, 174, 0.16), 0 3px 0 #0e0814;
+  transition:transform .12s ease, background .14s ease, border-color .14s ease, color .14s ease, box-shadow .14s ease;
 }
-#startupLanguage .title-panel button:hover {
-  background:linear-gradient(180deg, #4b375b 0%, #342644 100%);
-  color:#fff2d6;
+#startupLanguage .title-panel button:hover,
+#startupLanguage .title-panel button:focus-visible {
+  transform:translateY(-1px);
+  border-color:rgba(244, 198, 118, 0.72);
+  background:linear-gradient(180deg, #523b66 0%, #38284a 100%);
+  color:#fff6df;
+  box-shadow:inset 0 1px 0 rgba(255, 232, 182, 0.34), 0 4px 0 #0e0814, 0 0 12px rgba(244, 198, 118, 0.22);
+}
+#startupLanguage .title-panel button:active {
+  transform:translateY(2px);
+  box-shadow:0 1px 0 #0e0814;
 }
 #startupLanguage .title-panel button.primary {
   color:#23131d;
   background:linear-gradient(180deg, #fbd682 0%, #e59c39 100%);
   box-shadow:inset 0 2px 0 #fff1c2, inset 0 -2px 0 #a85d1b, 0 3px 0 #0e0814;
 }
-#startupLanguage .title-panel button.primary:hover {
-  background:linear-gradient(180deg, #ffe299 0%, #f0aa46 100%);
+#startupLanguage .title-panel button.primary:hover,
+#startupLanguage .title-panel button.primary:focus-visible {
+  border-color:#fff2c6;
+  background:linear-gradient(180deg, #ffeaab 0%, #f5b44c 100%);
+  color:#1a0c15;
+  box-shadow:inset 0 2px 0 #fffbe4, inset 0 -2px 0 #b8661f, 0 4px 0 #0e0814, 0 0 18px rgba(255, 200, 92, 0.42);
+}
+@media (prefers-reduced-motion: reduce) {
+  #startupLanguage .title-actions button.title-main-btn::after { display:none; }
+  #startupLanguage .title-actions button.title-main-btn,
+  #startupLanguage .title-utility-btn,
+  #startupLanguage .title-panel button { transition:background .14s ease, border-color .14s ease, color .14s ease, box-shadow .14s ease; }
 }
 #startupLanguage .title-panel label { display:grid; gap:8px; font-size:16px; }
 #startupLanguage .title-panel input[type="range"] {
@@ -1575,60 +1642,103 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
   pointer-events:none;
 }
 #titleGate .title-gate-inner {
+  --gate-frame: clamp(82px, 14vw, 102px);
   width:min(100%, 420px);
   display:flex;
   flex-direction:column;
   align-items:center;
   text-align:center;
-  gap:14px;
+  gap:10px;
 }
-#titleGate .title-gate-logo {
-  font-family:'Palatino Linotype', 'Book Antiqua', Georgia, 'Microsoft YaHei', serif;
-  font-size:clamp(30px, 5vw, 44px);
-  font-weight:900;
-  letter-spacing:0.06em;
-  line-height:1.08;
-  color:#ffd98a;
-  text-shadow:0 3px 0 #120b18, 0 8px 24px rgba(0, 0, 0, 0.55);
+#titleGate .title-gate-stage {
+  position:relative;
+  width:min(100%, 420px);
+  height:calc(var(--gate-frame) + 4px);
+  margin-bottom:-6px;
+  overflow:visible;
 }
-#titleGate .title-gate-logo span {
-  display:block;
-  color:#f4b94c;
-  font-size:0.78em;
-  letter-spacing:0.12em;
+#titleGate .title-gate-walker {
+  position:absolute;
+  left:var(--gate-pct, 0%);
+  bottom:0;
+  width:var(--gate-frame);
+  height:var(--gate-frame);
+  transform:translateX(-50%);
+  transition:left 0.25s linear;
+  pointer-events:none;
 }
-#titleGate .title-gate-rule {
-  width:180px;
-  height:2px;
-  background:linear-gradient(90deg, transparent 0%, #d9a152 50%, transparent 100%);
+#titleGate .title-gate-shadow {
+  position:absolute;
+  left:50%;
+  bottom:1px;
+  width:52%;
+  height:10px;
+  border-radius:50%;
+  transform:translateX(-50%);
+  background:radial-gradient(ellipse at center, rgba(10, 6, 18, 0.72) 0%, rgba(10, 6, 18, 0) 74%);
+  animation:titleGateShadow 0.56s ease-in-out infinite;
+}
+#titleGate .title-gate-sprite {
+  position:relative;
+  width:100%;
+  height:100%;
+  background-image:url('./title-gate-aldren.webp');
+  background-repeat:no-repeat;
+  background-size:calc(var(--gate-frame) * 5) var(--gate-frame);
+  background-position:0 0;
+  filter:drop-shadow(0 6px 14px rgba(10, 6, 20, 0.5));
+  animation:titleGateWalk 0.56s steps(4) infinite;
+}
+#titleGate.is-ready .title-gate-walker {
+  left:50%;
+  transition:left 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#titleGate.is-ready .title-gate-sprite {
+  animation:titleGateIdle 2.2s ease-in-out infinite;
+  background-position:calc(var(--gate-frame) * -4) 0;
+}
+#titleGate.is-ready .title-gate-shadow {
+  animation:none;
+  width:48%;
   opacity:0.85;
 }
+#titleGate.is-error .title-gate-sprite {
+  animation:none;
+  background-position:calc(var(--gate-frame) * -4) 0;
+}
+#titleGate.is-error .title-gate-shadow {
+  animation:none;
+}
 #titleGate .title-gate-progress {
-  width:min(100%, 280px);
+  width:min(100%, 420px);
   display:grid;
-  gap:8px;
+  gap:10px;
 }
 #titleGate .title-gate-bar {
   width:100%;
-  height:4px;
+  height:6px;
   border-radius:999px;
-  background:rgba(255, 255, 255, 0.1);
+  background:rgba(255, 255, 255, 0.11);
+  box-shadow:inset 0 1px 2px rgba(0, 0, 0, 0.45);
   overflow:hidden;
 }
 #titleGate .title-gate-fill {
-  width:20%;
+  width:0%;
   height:100%;
   border-radius:999px;
-  background:linear-gradient(90deg, #c68635 0%, #ffd98a 100%);
-  transition:width 0.25s ease;
+  background:linear-gradient(90deg, #b8742a 0%, #f4b94c 68%, #ffe4a3 100%);
+  box-shadow:0 0 12px rgba(244, 185, 76, 0.42);
+  transition:width 0.25s linear;
 }
 #titleGate .title-gate-status {
   margin:0;
-  font-size:15px;
+  font-size:clamp(11px, 2.4vw, 15px);
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
   color:#c8bedb;
 }
 #titleGate .title-gate-prompt {
-  margin:4px 0 0;
+  margin:10px 0 0;
   font-size:16px;
   font-weight:700;
   letter-spacing:0.04em;
@@ -1641,12 +1751,27 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
   font-size:14px;
   color:#a89ec0;
 }
+@keyframes titleGateWalk {
+  from { background-position:0 0; }
+  to { background-position:calc(var(--gate-frame) * -4) 0; }
+}
+@keyframes titleGateIdle {
+  0%, 100% { transform:translateY(0); }
+  50% { transform:translateY(-3px); }
+}
+@keyframes titleGateShadow {
+  0%, 100% { transform:translateX(-50%) scaleX(1); opacity:0.85; }
+  50% { transform:translateX(-50%) scaleX(0.86); opacity:0.62; }
+}
 @keyframes titleGatePulse {
   0%, 100% { opacity:0.65; }
   50% { opacity:1; }
 }
 @media (prefers-reduced-motion: reduce) {
   #titleGate { transition:none; }
+  #titleGate .title-gate-walker { transition:none; }
+  #titleGate .title-gate-sprite { animation:none; background-position:calc(var(--gate-frame) * -4) 0; }
+  #titleGate .title-gate-shadow { animation:none; }
   #titleGate .title-gate-prompt { animation:none; opacity:1; }
 }
 #endingModal #endingIllustration { width:100%; height:auto; display:block; border-radius:12px; border:1px solid #82708c; margin:8px 0; }
@@ -1783,10 +1908,12 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
 #btnRaidTargets.scout-tutorial-highlight { outline:2px solid #f6d16f; outline-offset:2px; box-shadow:0 0 10px #f6d16f88; }
 </style>
 <link rel="stylesheet" href="./home.css?v=20261130-type-v3-common-griffin-yeti-v1">
-<link rel="stylesheet" href="./player-ui.css?v=20261130-type-v3">
+<link rel="stylesheet" href="./player-ui.css?v=20261215-merchant-fit-v2">
 <link rel="stylesheet" href="./workbench-theme.css?v=sell-stacks-v1-20261201-batch-sell-v1-20261201-catalog-grid-v1-20261201-20261130-type-v3-common-griffin-yeti-v1-part-notes-v2">
 <link rel="stylesheet" href="./unit-inspector.css?v=adventurer-tabs-v1-20261201">
-<link rel="stylesheet" href="./estate-ui-polish.css?v=adventurer-tabs-v1-visible-familiarity-v1-20261201">
+<link rel="stylesheet" href="./estate-ui-polish.css?v=20261213-hud-v2">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="./hud-game-frame.css?v=20261215-merchant-clean-v1">
 <style>
 .sound-settings { position:relative; z-index:31; }
 .sound-settings > summary { display:list-item; cursor:pointer; border:1px solid var(--line); border-radius:7px; background:var(--panel-2); padding:6px 9px; user-select:none; }
@@ -1816,6 +1943,8 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
       <button id="btnOpenAssembly" title="打开独立的魔偶拼装台：查看库存、组装和出售零件">🔧 拼装台</button>
       <details id="gameMenu" class="game-menu"><summary>☰ 菜单</summary><div class="game-menu-body">
         <button id="btnGameLanguage" type="button" data-no-localize title="中文 / English">中文 / English</button>
+        <button id="btnDragMode" type="button" title="切换左键拖拽行为：平移视角 或 框选魔偶（中键随时平移）">🖱 左键拖拽：平移视角</button>
+        <button id="btnToggleTutorials" type="button" data-no-localize title="开启或关闭全部新手教程提示">📖 教程：开启</button>
       <button id="btnSound" title="音乐和音效总静音">🔊 声音</button>
       <details class="sound-settings" id="soundSettings">
         <summary title="分别调整背景音乐与音效音量">🎚 音量</summary>
@@ -1837,6 +1966,7 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
       <button id="btnLoadGame">读取</button>
       <button id="btnReset">↺ 重开</button>
       <button id="btnPrepPause" title="空格：暂停或继续" aria-label="暂停">⏸</button>
+      <button id="btnHudHelp" type="button" title="操作指南与元素反应" aria-label="操作指南">?</button>
       <button class="primary" id="btnPlayPause">▶ 开始抵御</button>
     </div>
   </header>
@@ -1884,18 +2014,19 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
 
       <nav class="home-tools" id="homeTools" aria-label="宅邸建造菜单">
         <details class="home-tool-group" name="estate-build-menu" id="homeTrapGroup">
-          <summary>🗡 机关</summary>
+          <summary>机关</summary>
           <div class="home-tool-menu">
-            <button id="homeSpikes" title="弹出铁刺攻击经过的敌人。">🗡 铁刺 · 14金 · -1电力</button>
-            <button id="homeShock" hidden title="电击并麻痹目标。">⚡ 电陷阱 · 38金 · -4电力</button>
+            <button id="homeSpikes" title="弹出铁刺攻击经过的敌人。放置后可 Shift 选中编为 1–9 组，按数字键手动伸缩（需电力）。">🗡 铁刺 · 14金 · -1电力</button>
+            <button id="homeShock" hidden title="电击并麻痹目标，可传导至积水。需选中打开或编为 1–9 组手动开关（需电力）。">⚡ 电陷阱 · 100金 · -4电力</button>
 
-            <button id="homeMimic" title="伪装宝箱并伏击敌人。">宝箱怪 · 100金</button>
-            <button id="homeTrapdoor" hidden title="使目标坠入陷坑。">翻板陷坑 · 38金 · -1电力</button>
-            <button id="homeFrostBomb" hidden title="冻结附近单位与积水，可自动或手动发射。">❄️ 寒霜炸弹 · 30金 · -1电力</button>
-            <button id="homeToyStone" hidden title="滚动撞击目标。">🪨 圆石 · 22金+6建材</button>
-            <button id="homeToyPiston" hidden title="推动前方单位和物体。">⚙ 单格活塞 · 18金+6建材 · -2电力</button>
-            <button id="homeToyBelt" hidden title="沿箭头方向输送单位和物体。">➡ 动力地板 · 7金+3建材 · -1电力</button>
-            <button id="homeReflector" hidden title="反射魔法与凝视。">◇ 反射镜 · 30金+4建材</button>
+            <button id="homeMimic" title="伪装宝箱并自动伏击靠近的敌人（无需电力）。">宝箱怪 · 100金</button>
+            <button id="homeTrapdoor" hidden title="敌人踩上自动翻开使目标坠入陷坑；也可 Shift 编组手动开合（需电力）。">翻板陷坑 · 38金 · -1电力</button>
+            <button id="homeFrostBomb" hidden title="冻结附近单位与积水；默认自动发射，也可切换手动或编组发射（需电力）。">❄️ 寒霜炸弹 · 30金 · -1电力</button>
+            <button id="homeToyStone" hidden title="滚动撞击路径目标；可由活塞推动、坡道滚落或编组触发（无需电力）。">🪨 圆石 · 22金+6建材</button>
+            <button id="homeToyPiston" hidden title="推动前方单位和物体；可自动感应或 Shift 编为 1–9 组手动触发（需电力）。">⚙ 单格活塞 · 18金+6建材 · -2电力</button>
+            <button id="homeToyBelt" hidden title="持续沿箭头方向输送单位和物体；可编组批量开关或调速（需电力）。">➡ 动力地板 · 7金+3建材 · -1电力</button>
+            <button id="homeReflector" hidden title="自动反射来袭魔法与凝视；可左键拖拽调整滑轨与朝向（无需电力）。">◇ 反射镜 · 30金+4建材</button>
+            <button id="btnElementChart" type="button" class="element-chart-trigger">⚡ 元素反应</button>
 
 
 
@@ -1907,7 +2038,7 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
           </div>
         </details>
         <details class="home-tool-group" name="estate-build-menu" id="homeBuildGroup">
-          <summary>🧱 施工</summary>
+          <summary>施工</summary>
           <div class="home-tool-menu">
             
             <button id="homeBuildWall" title="阻挡通行。">石墙 · 3建材</button>
@@ -1923,7 +2054,7 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
           </div>
         </details>
         <details class="home-tool-group" name="estate-build-menu" id="homeFurnitureGroup">
-          <summary id="homeFurniture">🪑 家具建造</summary>
+          <summary id="homeFurniture">家具建造</summary>
           <div class="home-tool-menu home-furniture-menu" id="homeFurnitureMenu"></div>
         </details>
         <div hidden style="display:none!important" aria-hidden="true">
@@ -2127,6 +2258,13 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
       <button id="btnCloseAssembly">✕ 返回宅邸</button>
     </header>
     <div id="assemblyStats" aria-live="polite"></div>
+    <div id="assemblyGuideBanner" class="modal-quick-guide" role="note" hidden>
+      <span>拼装：点下方槽位装上头、躯干、腿（翅膀可选），右侧看承重与共鸣，点确认完成。</span>
+      <button type="button" id="assemblyGuideClose" class="modal-guide-close" aria-label="关闭提示">✕</button>
+    </div>
+    <div id="assemblyShortageHint" class="modal-quick-guide modal-context-hint" role="status" aria-live="polite" hidden>
+      <span></span>
+    </div>
     <div data-assembly-panel="build" class="assembly-build-layout">
       <section id="assemblyToyBox" aria-label="拖拽装配魔偶">
         <div class="toy-heading"><label for="assemblyTargetMonster">装配对象</label><button id="assemblyTargetPrev" aria-label="上一个装配对象">‹</button><select id="assemblyTargetMonster" class="slot-select"><option value="">＋ 新魔偶</option></select><button id="assemblyTargetNext" aria-label="下一个装配对象">›</button><span id="assemblyToyCount">0/3 组件</span><button id="btnAssemblyToyClear" type="button" disabled>↶ 重置</button></div>
@@ -2180,19 +2318,32 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
 </div>
 
 <div class="modal-backdrop" id="rulesModal">
-  <div class="modal-card" style="width:min(490px,96vw);max-height:calc(100dvh - 32px);overflow-y:auto;">
+  <div class="modal-card rules-modal-card">
     <h2>操作指南</h2>
+    <img id="rulesCoreChart" src="./assets/ui/howto-core-zh.webp" alt="核心玩法" class="element-chart-img rules-core-chart">
     <p class="quick-rules">
       <span><b>目标</b>　守住地下城7关。Aldren 死亡或摇奖机被毁即失败。</span>
-      <span><b>拼装</b>　摇奖获得零件或整机，在拼装台组装魔偶。</span>
-      <span><b>操作</b>　左键选中，按住 Shift 点击或拖框多选魔偶；右键移动、攻击或拾取；滚轮缩放。</span>
       <span><b>防守</b>　战前建墙、布置陷阱；交战中不可建造或拆卸建筑；右上角可调速，空格暂停或继续；点击迎敌开始战斗。</span>
       <span><b>休整</b>　每关结束可采购、采集或劫掠。劫掠会增加恶名，恶名影响游戏难度和结局。</span>
     </p>
+    <div class="rules-element-section">
+      <h3>元素反应</h3>
+      <img src="./assets/ui/element-chart.webp" alt="元素反应" class="element-chart-img">
+    </div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
       <button id="btnReplayIntro">🎬 重温开场序章</button>
       <button class="primary" id="btnCloseRules">关闭</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="elementChartModal" aria-label="元素反应">
+  <div class="modal-card element-chart-card">
+    <div class="element-chart-head">
+      <h2>⚡ 元素反应</h2>
+      <button type="button" id="btnCloseElementChart" class="primary">关闭</button>
+    </div>
+    <img src="./assets/ui/element-chart.webp" alt="元素反应" class="element-chart-img">
   </div>
 </div>
 
@@ -2270,8 +2421,7 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
 
           <div class="interm-raid-section">
             <div class="interm-col-head">
-              <h4>外出劫掠</h4>
-              <small id="raidSquadValue">队伍估值 0 金</small>
+              <h4>外出劫掠</h4><small>高回报 · 增恶名</small>
             </div>
             <div class="interm-raid-body">
               <div class="interm-target-list" id="intermTargetList"></div>
@@ -2298,14 +2448,18 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
         </aside>
         <div class="merchant-grid" id="demonMerchantList"></div>
       </div>
-      <section class="merchant-material-sale" aria-label="出售建材">
-        <strong>出售建材</strong>
+      <section class="merchant-material-sale" aria-label="建材交易">
+        <strong>建材交易</strong>
+        <div class="merchant-material-row" data-material-buy="material">
+          <label for="merchantBuyMaterialQty">购买 · 3金/份</label>
+          <input id="merchantBuyMaterialQty" type="number" min="1" step="1" value="1" inputmode="numeric" aria-label="购买建材数量">
+          <button type="button" data-material-max>最多</button><button type="button" data-material-purchase>购买</button>
+        </div>
         <div class="merchant-material-row" data-material-sale="material">
-          <label for="merchantSellStoneQty">建材 <span data-material-stock></span> · 1金/份</label>
+          <label for="merchantSellStoneQty">出售 · 1金/份 <span data-material-stock hidden></span></label>
           <input id="merchantSellStoneQty" type="number" min="1" step="1" value="1" inputmode="numeric" aria-label="出售建材数量">
           <button type="button" data-material-max>全部</button><button type="button" data-material-sell>出售</button>
         </div>
-
       </section>
     </section>
 
@@ -2368,7 +2522,7 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
         <h2 id="titleLanguageHeading">Language</h2>
         <div class="language-options">
           <button type="button" id="btnLanguageEn" lang="en" class="preferred" aria-pressed="true">English</button>
-          <button type="button" id="btnLanguageZh" lang="zh-CN" aria-pressed="false">中文</button>
+          <button type="button" id="btnLanguageZh" lang="zh-CN" data-no-localize aria-pressed="false">中文</button>
         </div>
         <button type="button" id="btnTitleLanguageBack">Back</button>
       </section>
@@ -2382,8 +2536,12 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
   </main>
   <div id="titleGate" class="title-gate" role="button" tabindex="0" aria-label="Enter Abyss Assembler">
     <div class="title-gate-inner">
-      <div class="title-gate-logo" id="titleGateLogo">ABYSS <span>ASSEMBLER</span></div>
-      <div class="title-gate-rule" aria-hidden="true"></div>
+      <div class="title-gate-stage" aria-hidden="true">
+        <div class="title-gate-walker" id="titleGateWalker">
+          <div class="title-gate-shadow"></div>
+          <div class="title-gate-sprite"></div>
+        </div>
+      </div>
       <div class="title-gate-progress" id="titleGateProgress">
         <div class="title-gate-bar"><div class="title-gate-fill" id="titleGateFill"></div></div>
         <p class="title-gate-status" id="titleGateStatus">Loading...</p>
@@ -2438,7 +2596,14 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
         <span id="spinModalMeter" class="spin-jackpot-pill">👑 奖池 12金</span>
       </div>
     </div>
-    <canvas id="spinCloseupCanvas" width="648" height="270"></canvas>
+    <div id="spinGuideBanner" class="modal-quick-guide" role="note">
+      <span>摇奖：3个相同图案掉1件零件，凑齐头、躯干和腿即可去拼装台组装魔偶。</span>
+      <button type="button" id="spinGuideClose" class="modal-guide-close" aria-label="关闭提示">✕</button>
+    </div>
+    <div id="spinShortageHint" class="modal-quick-guide modal-context-hint" role="status" aria-live="polite" hidden>
+      <span></span>
+    </div>
+    <canvas id="spinCloseupCanvas" width="600" height="192"></canvas>
     <div id="homeBatchReview" class="home-batch-review" aria-label="本批摇奖结果">
       <div class="spin-rewards-header"><strong>本批结果</strong><span id="spinRewardSummary"></span></div>
       <div id="homeSpinRewards" class="spin-reward-list" role="list"></div>
@@ -2500,67 +2665,69 @@ body.toy-dragging,body.toy-dragging *{cursor:grabbing!important;user-select:none
     <div id="endingDivider" class="ending-divider" aria-hidden="true" hidden>✦</div>
     <p id="endingTagline" hidden></p>
     <div style="display:flex;justify-content:flex-end;gap:8px;">
-      <button id="btnEndingPage" hidden>下一幕</button>
-      <button id="btnEndingClose">查看迷宫战局</button>
-      <button class="primary" id="btnEndingRestart">再来一局</button>
+      <button class="primary" id="btnEndingPage" hidden>下一幕</button>
+      <button id="btnEndingClose" hidden>查看迷宫战局</button>
+      <button class="primary" id="btnEndingRestart" hidden>再来一局</button>
     </div>
   </div>
 </div>
 
-<script src="./localization.js?v=20261130-ore-list-v1"></script>
+<script src="./localization.js?v=20261202-chest-rewards-v1-raid-risk-v2"></script>
 <script src="./localization-en.js?v=20261201-rc5-return-home-v2-roster-damage-v1-grid-v1"></script>
-<script src="./localization-ui-en.js?v=20261129-royal-composite-shock-v2-seize-v1-grid-v1"></script>
+<script src="./localization-ui-en.js?v=20261215-repair-quote-v1"></script>
 <script src="./localization-mechanics-en.js?v=20261129-compact-trap-text-v1-common-griffin-yeti-v1-mimic-form-damage-v1"></script>
 <script src="./localization-world-en.js?v=20261129-fire-retreat-v1-hold-target-v1"></script>
-<script src="./localization-status-en.js?v=turnback-v1-20261201-south-breach-v1-20261201-weakness-control-v1-adventurer-audit-v2-water-ai-v1-20261130-bag-short-desc-v2"></script>
+<script src="./localization-status-en.js?v=turnback-v1-20261201-south-breach-v1-20261201-weakness-control-v1-adventurer-audit-v2-water-ai-v1-20261130-bag-short-desc-v2-autoattack-label-v2"></script>
 <script src="./localization-actions-en.js?v=breach-duty-v1-20261201-20261129-furniture-ruin-rebuild-v1-bomb-v2-ice-rebound-v1-water-environment-v1-seize-v1-grid-v1"></script>
 <script src="./localization-expedition-en.js?v=20261128-v1"></script>
 <script src="./localization-story-en.js?v=20261128-direct-chest-v1"></script>
 <script src="./localization-details-en.js?v=20261201-skill-name-audit-v1"></script>
-<script src="./localization-build-en.js?v=20261128-v1"></script>
+<script src="./localization-build-en.js?v=20261202-demolition-label-v1"></script>
 <script src="./localization-field-en.js?v=20261128-v1"></script>
 <script src="./localization-orders-en.js?v=20261128-v1"></script>
 <script src="./localization-cinema-en.js?v=20261201-intermission-ui-v1"></script>
 <script src="./localization-values-en.js?v=20261130-final-ui-v5"></script>
-<script src="./localization-display-en.js?v=hero-familiarity-labels-v1-20261130-inspector-cargo-tabs-v2-grid-v1"></script>
+<script src="./localization-display-en.js?v=20261204-dropped-part-tooltip-v1"></script>
 <script src="./localization-map-en.js?v=20261128-v1"></script>
 <script src="./localization-events-en.js?v=part-note-cleanup-20261201-gold-leg-short-note-20261201-corona-fire-immunity-20261201-gilded-head-immunity-20261201-gilded-shock-immunity-20261201-gold-conduction-notes-v1-20261201-objective-intel-v2-20261201-20261129-gold-leg-water4-v1-scout-locate-only-v1-scout-machine-intel-v1-part-notes-v2"></script>
-<script src="./dungeon_map.js?v=learned-route-v1-owner-last-sighting-v1-wet-route-risk-v2-adaptive-approach-v1-raised-roost-risk-v1-south-breach-v1-20261201-20261130-water-ai-v1-target-preview-v1-hero-belt-v1-golem-floor-v1-vault-loot-v2"></script>
+<script src="./dungeon_map.js?v=20261215-broken-props-v1"></script>
 <script src="./arcane-reflector.js?v=20261124-long-ballistics"></script>
 <script src="./machine-haul.js?v=20261130-haul-v2"></script>
-<script src="./sim.js?v=20261201-rc5-breach-specialist-v1-battle-perf-v5-sight-lab-return-home-v1-pit-friendly-trigger-v1-direct-route-v1-repair-pose-v1-yeti-ground-contact-v1-faucet-doorway-v1-bomb-water-v1-bomb-ice-fracture-v1-lava-evap-v1-independent-grid-v1-lava-heat-distance-v2-retreat-progress-v1-owner-piston-v1-natural-thaw-v1-raid-gait-v2-raid-systems-v1-raid-parts-v2-guard-parity-v1-raid-reinforcement-v1"></script>
-<script src="./save.js?v=20261129-prep-pause-v1-three-chests-v1-chest-explore-v2"></script>
+<script src="./sim.js?v=20261215-repair-quote-v1"></script>
+<script src="./save.js?v=20261215-broken-props-v1"></script>
 <script src="./glue-visuals.js?v=20261129-elements-v1"></script>
 <script src="./character-motion-clock.js"></script>
 <script src="./character-action-catalog.js"></script>
 <script src="./character-runtime-data.js?v=20261127-aldren-directions-v1"></script>
-<script src="./character-runtime.js?v=20261127-aldren-directions-v1-haul-v2-assassin-facing-v1-raid-gait-v2"></script>
-<script src="./combat-vfx.js?v=20261201-rc5-water-arc-cache-v3-silhouette-ice-fracture-v2-natural-thaw-v1"></script>
-<script src="./sprites.js?v=20261130-slot-unify-v4-common-griffin-yeti-v1-hover-pose-v1-upright-flight-v2"></script>
+<script src="./character-runtime.js?v=20261202-owner-load-fallback-v1"></script>
+<script src="./combat-vfx.js?v=20261215-perf-v1"></script>
+<script src="./sprites.js?v=20261215-spin-front-v1"></script>
 <script src="./prep-scout-art.js?v=20261129-limited-counterplay-v1-scout-hazard-v1"></script>
 <script src="./raid-target-art.js?v=objective-intel-v2-20261201-20261128-arrival-tag-v1"></script>
 <script src="./audio.js?v=20261123-slot-reels-v1"></script>
 <script src="./audio-mixer.js?v=20261129-prep-pause-v1"></script>
 <script src="./slot-presentation.js?v=20261123-slot-reels-v1-common-griffin-yeti-v1"></script>
-<script src="./estate-props.js?v=20261201-vault-hoard-v1-vault-loot-v2-vault-relief-v3"></script>
-<script src="./home-presentation.js?v=20261201-vault-hoard-v1-vault-loot-v2-decor-cache-v1"></script>
+<script src="./estate-props.js?v=20261215-broken-props-v1"></script>
+<script src="./home-presentation.js?v=20261215-clean-v1"></script>
 <script src="./trap-switchboard.js?v=weakness-control-v1-20261129-shock-switch-art-v1-worker-compat"></script>
 <script src="./golem-animation-demo.js?v=20261121-anatomy-v2"></script>
 <script src="./assembly-preview.js?v=20261127-retire-gas-v1"></script>
 <script src="./workbench-art.js?v=20261124-reference-handdrawn"></script>
 <script src="./assembly-drag.js?v=20261127-click-and-snap-v1-common-griffin-yeti-v1"></script>
-<script src="./assembly-workbench.js?v=20261201-rc5"></script>
+<script src="./assembly-workbench.js?v=20261215-tutorial-ux-v1"></script>
 <script src="./investiture-motion-data.js?v=20261124-royal-v11"></script><script src="./investiture-motion.js?v=20261124-royal-v11"></script>
 <script src="./royal-ceremony.js?v=20261124-royal-v11"></script>
-<script src="./cinema-world.js?v=20261124-treasury-defense-v6"></script><script src="./dispatch-film.js?v=20261124-gather-v1-gather-team-v2-gather-speed-skip-v3-combat-audio-v1"></script>
+<script src="./cinema-world.js?v=20261213-guild-hall-v2"></script><script src="./dispatch-film.js?v=20261124-gather-v1-gather-team-v2-gather-speed-skip-v3-combat-audio-v1"></script>
 <script src="./intermission-cinema.js?v=20261201-intermission-ui-v1-raid-gait-v2-raid-systems-v1-raid-parts-v2-return-salvage-v1"></script>
 <script src="./hero-inspector.js?v=20261201-rc5"></script>
-<script src="./unit-inspector.js?v=20261130-inspector-cargo-tabs-v2"></script>
-<script src="./spin-reward-ui.js?v=20261124-prize-icons-tooltip-localized-v2-common-griffin-yeti-v1"></script>
+<script src="./unit-inspector.js?v=20261215-repair-quote-v1"></script>
+<script src="./spin-reward-ui.js?v=20261213-dh-v40"></script>
 <script src="./enemy-edge-indicators.js?v=20261201-enemy-hud-v2"></script>
 <script src="./trap-test-mode.js?v=20261127-corona-no-set-v1"></script>
 <script src="./estate-build-art.js?v=20261129-faucet-pause-ux-v1"></script>
 <script src="./raid-test-mode.js?v=1-raid-history-v1-raid-systems-v1-raid-reinforcement-v1"></script>
-<script src="./main.js?v=20261201-rc5-render-cache-v11-worker-protocol-intermission-ui-v1-return-home-v2-move-label-v1-independent-grid-v1-test-toolbar-v1-floor-layer-v1-raid-test-v1-raid-history-v1"></script>
+<script src="./asset-manifest.js?v=ef30fed562603686bf9d"></script>
+<script src="./asset-preload.js?v=20261202-full-preload-v2"></script>
+<script src="./main.js?v=20261215-merchant-poses-v1"></script>
 </body>
 </html>

@@ -30,6 +30,12 @@
 💫昏迷 {{0}}s|💫 Downed {{0}}s
 🔮 探测 {{0}}%|🔮 Scouting {{0}}%
 {{0}}格 · {{1}}金{{2}}{{3}} · 右键退出|{{0}} Tiles · {{1}}g{{2}}{{3}} · Right-click to Exit
+头部：{{0}}|Head: {{0}}
+躯干：{{0}}|Body: {{0}}
+腿部：{{0}}|Legs: {{0}}
+翼部：{{0}}|Wings: {{0}}
+零件：{{0}}|Part: {{0}}
+✦ 稀有 · {{0}}|✦ Rare · {{0}}
 剩余耐久 {{0}} · 消散倒计时 {{1}}秒|Durability {{0}} · Expires in {{1}}s
 失去头部 · 失能|Head lost · Disabled
 零件可被敌人破坏或夺走|Enemies can destroy or steal parts.

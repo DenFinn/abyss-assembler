@@ -52,7 +52,7 @@ Aldren 主动释放：2.5格内25点钝击魔法伤害并击退；受钝抗、�
 集中点杀远程/牧师/弩塔：输出 +22%、破门 +20%，受反击伤 +15%|Focus ranged foes, clerics and ballistas. Damage +22%, breaching +20%, counterattack damage taken +15%.
 连弩、胶弹、飞刀和锁链伤害+10%。|Bolts, glue, knives and chains deal +10% damage.
 自动转向可见目标，双向20格／镜射28格；无需对视，失重5秒，自主移动降至15%，不降低攻速或施法速度。冷却8秒，落地后免疫5秒，不误伤友军。|Turns toward visible targets. Beams reach 20 tiles, or 28 reflected. Floats enemies for 5s, reducing self-propelled movement to 15%; attack and cast speed unchanged. 8s cooldown, 5s immunity after landing. No friendly fire.
-碰敌或3秒后爆炸，仅消耗头部。伤害衰减，友伤减半；可被高阶近战击回。头部被毁或引燃可炸毁整机。|Explodes on contact or after 3s; consumes only the head. Damage falls off with distance; half damage to allies. Elite melee fighters may bat it back. Head destruction or ignition can destroy the golem.
+碰敌或3秒后爆炸，仅消耗头部。伤害衰减，友伤减半；可被高阶近战击回。头部被毁或引燃时原地自爆，炸毁整机。|Explodes on contact or after 3s; consumes only the head. Damage falls off with distance; half damage to allies. Elite melee fighters may bat it back. If destroyed or ignited, the head explodes in place, destroying the golem.
 拖拽入笼，首次0.8秒后压伤2点，之后每0.55秒递增1点（上限9）；4.6秒未获救强制击倒。盾牌可挡。|Drags a target into the cage. After 0.8s, deals 2 crushing damage, increasing by 1 every 0.55s to a maximum of 9. Downs the captive after 4.6s without rescue. Shields can block the chain.
 拉开距离后蓄力、加速、直线冲撞并制动；击退并眩晕0.3秒。骨爪或史莱姆可接续近战攻击。撞墙或正面盾牌急停；无技能冷却。|Backs off, winds up, then charges straight ahead. Knocks back and stuns for 0.3s. Bone or jelly bodies can follow up in melee. Walls and frontal shields stop it. No skill cooldown.
 搭配轻型或中型躯干时，整个魔偶免疫地刺；重型躯干、断腿或腿部冻结时失效。不免疫电击。|Light or medium builds ignore spikes. Disabled by heavy bodies, broken legs or frozen legs. No shock immunity.
@@ -169,7 +169,7 @@ Aldren 主动释放：2.5格内25点钝击魔法伤害并击退；受钝抗、�
 配亡灵骨笼或吸血前排续航|Sustain a Bone Cage or lifesteal front line.
 残血狂暴，越打伤害与攻速越高|Low HP boosts melee damage and attack speed.
 配食人魔/史莱姆近战硬拼|Use an Ogre or Jelly body for a brawling build.
-分离滚动爆炸（消耗头部）|Release to roll and explode (head consumed)
+分离滚动爆炸；被毁或引燃会自爆，误伤友军|Release to roll and explode; destruction or ignition triggers a blast that can hit allies
 配机械弹簧/蜘蛛足快速贴脸|Springs or spider legs help close the gap.
 正面尖啸：打断施法并震开举盾|Frontal screech interrupts casts and breaks guard.
 专克骑士与正在蓄力的法师/牧师|Disrupts knights and casting mages or clerics.

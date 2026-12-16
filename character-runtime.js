@@ -7,7 +7,9 @@ const actors=new Map(data.expansion.map(a=>[a.id,a]));
 const owner=data.baseline.find(a=>a.id==='owner');
 function image(file){
  if(!images.has(file)&&typeof root.Image==='function'){
-  const im=new root.Image();im.onerror=()=>failures.add(file);im.src=new URL(file,base).href;images.set(file,im);
+  const im=new root.Image();im.onerror=()=>failures.add(file);
+  if(file===root.AldrenDirectionalData?.directions?.front?.file||file===owner.reference.file)im.fetchPriority='high';
+  im.src=new URL(file,base).href;images.set(file,im);
  }
  const im=images.get(file);return im?.complete&&im.naturalWidth?im:null;
 }
@@ -27,15 +29,22 @@ function pumpWarm(){
   waitImage(file).then(resolve,()=>resolve(false)).finally(()=>{warming--;pumpWarm();});
  }
 }
-function warmFile(file){
+function warmFile(file,priority=false){
  if(!file)return Promise.resolve(false);
- if(!warmTasks.has(file)){warmTasks.set(file,new Promise(resolve=>warmQueue.push({file,resolve})));pumpWarm();}
+ if(!warmTasks.has(file)){warmTasks.set(file,new Promise(resolve=>{const task={file,resolve};if(priority)warmQueue.unshift(task);else warmQueue.push(task);}));pumpWarm();}
+ else if(priority){const i=warmQueue.findIndex(q=>q.file===file);if(i>=0)warmQueue.unshift(warmQueue.splice(i,1)[0]);}
  return warmTasks.get(file);
 }
-function warmHeroes(heroes){
+function warmHeroes(heroes,{priority=false,cinema=false}={}){
  const cast=[...new Set((heroes||[]).filter(h=>h&&!h.reclaimedGolem).map(actor).filter(Boolean))];
- const motionFiles=cast.flatMap(a=>['idle','walk'].map(id=>a.sheets[a.clips[id]?.sheet]?.file).filter(Boolean));
- return Promise.all([...new Set([...motionFiles,...cast.map(a=>a.reference.file)])].map(warmFile));
+ const motionFiles=cast.flatMap(a=>{
+  const ids=cinema?['idle','walk','sword_strike','dagger_basic','hammer_basic','staff_melee','bow_shot','holy_bolt']:['idle','walk'];
+  return ids.flatMap(id=>{const c=a.clips[id];if(!c)return [];return [a.sheets[c.sheet]?.file,...Object.values(c.poseOverrides||{}).map(o=>a.sheets[o.sheet||c.sheet]?.file)].filter(Boolean);});
+ });
+ const files=[...new Set([...motionFiles,...cast.map(a=>a.reference.file)])];
+ // Prioritize the visible recruitment cast ahead of background prefetches.
+ const tasks=(priority?[...files].reverse():files).map(file=>warmFile(file,priority));
+ return Promise.all(tasks);
 }
 function variant(h){return h.appearanceVariant==='B'?'B':'A';}
 function actor(h){return actors.get(`${h.cls}_${h.gender||'female'}_${variant(h).toLowerCase()}_${h.tier||'iron'}`);}
@@ -187,15 +196,19 @@ function drawOwnerDirectional(g,x,y,z,action,progress,direction){
 function drawOwner(g,x,y,z,action,progress,facing,direction='front'){
  if(drawOwnerDirectional(g,x,y,z,action,progress,direction))return true;
  const id=action==='cast'||action==='attack'?'attack':action==='hit'?'hit_blunt':action==='alert'?'idle':action;
- const c=owner.clips[id];if(!c)return false;
- if(paint(g,owner,c,Math.max(0,Math.min(1,progress))*c.duration,x,y,z,facing>0))return true;
- // Loading never flashes the retired owner identity.
- paint(g,owner,null,0,x,y,z,facing>0);return true;
+ const c=owner.clips[id];
+ if(c&&paint(g,owner,c,Math.max(0,Math.min(1,progress))*c.duration,x,y,z,facing>0))return true;
+ // Keep the current identity visible even if the requested direction is still loading.
+ if(paint(g,owner,null,0,x,y,z,facing>0))return true;
+ for(const dir of ['front',facing<0?'left':'right','back']){
+  if(drawOwnerDirectional(g,x,y,z,'idle',0,dir))return true;
+ }
+ return false;
 }
 // Story poses are assembled from the same clean child design. No retired
 // adult body, casting sleeve, additive sparkle, or per-pose identity swap.
 function drawOwnerScene(g,x,y,z,t,pose,opts={}) {
- const im=image(owner.reference.file);if(!im)return true;
+ const im=image(owner.reference.file);if(!im)return drawOwner(g,x,y,z,'idle',0,opts.facing??-1);
  const seated=pose==='sofa'||pose==='chair',pull=pose==='pull';
  const k=owner.reference.unitsPerPixel;
  const mirror=opts.facing>0?-1:1;
@@ -323,7 +336,7 @@ function drawIntroServedMeal(g,x,y){
 image(eatingFile);image(servingFile);image(servedMealFile);
 const westSeatFile='assets/characters/dungeon-owner/owner-sit-west-static-v3.png';
 function drawOwnerWestSeat(g,x,y,z,t){
- const im=image(westSeatFile);if(!im)return true;
+ const im=image(westSeatFile);if(!im)return drawOwner(g,x,y,z,'idle',0,-1,'left');
  // Static generated trial sprite, matched to the existing seated height.
  const k=.121*z;
  g.drawImage(im,0,0,383,626,x-260*k,y-621*k,383*k,626*k);return true;
@@ -331,11 +344,14 @@ function drawOwnerWestSeat(g,x,y,z,t){
 image(westSeatFile);
 const bathFile='assets/characters/dungeon-owner/bath-v1/owner-bath.png';
 function drawOwnerBath(g,x,y,z,t){
- const im=image(bathFile);if(!im)return true;
+ const im=image(bathFile);if(!im)return drawOwner(g,x,y,z,'idle',0,-1);
  const k=.065*z;g.save();g.translate(x,y+Math.sin(t*1.7)*.65*z);
  g.drawImage(im,0,0,1536,1024,-768*k,-936*k,1536*k,1024*k);g.restore();return true;
 }
-root.CharacterRuntime={data,actor,variant,restraint,select,frame,paint,drawHero,ownerDirection,drawOwnerDirectional,drawOwner,drawOwnerScene,drawOwnerWestSeat,drawOwnerBath,drawIntroCarry,drawIntroDroppedChest,drawIntroLeader,drawIntroFeastSides,drawIntroOwnerChase,diningState,drawIntroEating,drawIntroServing,drawIntroServedMeal,images,failures,missing,warmHeroes,preload(a){image(a.reference.file);for(const s of Object.values(a.sheets))image(s.file);},ready:async function(){await Promise.all([...images.keys()].map(waitImage));}};
+function ownerFiles(){return [...new Set([...(Object.values(root.AldrenDirectionalData?.directions||{}).map(s=>s.file)),owner.reference.file])];}
+function ownerAvailable(){return ownerFiles().some(f=>Boolean(image(f)));}
+function ownerReady(){return Promise.any(ownerFiles().map(f=>waitImage(f).then(ok=>{if(!ok)throw Error('Owner image unavailable: '+f);return true;}))).catch(()=>false);}
+root.CharacterRuntime={data,actor,variant,restraint,select,frame,paint,drawHero,ownerDirection,drawOwnerDirectional,drawOwner,drawOwnerScene,drawOwnerWestSeat,drawOwnerBath,drawIntroCarry,drawIntroDroppedChest,drawIntroLeader,drawIntroFeastSides,drawIntroOwnerChase,diningState,drawIntroEating,drawIntroServing,drawIntroServedMeal,images,failures,missing,warmHeroes,ownerAvailable,ownerReady,preload(a){image(a.reference.file);for(const s of Object.values(a.sheets))image(s.file);},ready:async function(){await Promise.all([...images.keys()].map(waitImage));}};
 for(const sheet of Object.values(root.AldrenDirectionalData?.directions||{}))image(sheet.file);
 image(bathFile);image(owner.reference.file);for(const s of Object.values(owner.sheets))image(s.file);
 })(typeof window!=='undefined'?window:globalThis);

@@ -15,7 +15,7 @@ root.UnitInspector={create({getState,getSelected,refresh,notify,save,aim,focus,a
   // Combat HP/status changes may invalidate this page during a physical click.
   // Keep the clicked control mounted until its click is delivered, then resume.
   let heldControl=null;
-  panel.addEventListener("pointerdown",e=>{const b=e.target.closest("#unitSheetContent button");if(b&&!b.disabled)heldControl=b;},true);
+  panel.addEventListener("pointerdown",e=>{const b=e.target.closest("#unitSheetContent button, .unit-repair button");if(b&&!b.disabled)heldControl=b;},true);
   function releaseHeld(){heldControl=null;}
   window.addEventListener("pointerup",()=>{const old=heldControl;setTimeout(()=>{if(heldControl===old)releaseHeld();},0);},true);
   window.addEventListener("pointercancel",releaseHeld,true);window.addEventListener("blur",releaseHeld);
@@ -93,13 +93,6 @@ root.UnitInspector={create({getState,getSelected,refresh,notify,save,aim,focus,a
     }
     content.append(make("div","inspector-section-label","伤害抗性"),resist);
 
-    const features=Sim.getMonsterPartFeatures(s,m);
-    if(features.length)content.append(make("div","inspector-section-label","被动能力"));
-    for(const row of features){
-      const card=make("article","unit-combat-card"),heading=make("div","unit-combat-heading");
-      heading.append(make("strong","",row.name));card.append(heading,make("div","unit-combat-stats",row.stats));
-      if(row.effect)card.append(make("p","",row.effect));content.append(card);
-    }
   }
   function partRows(s,m){
     const content=$("unitSheetContent"),overview=make("div","unit-part-overview");
@@ -141,37 +134,26 @@ root.UnitInspector={create({getState,getSelected,refresh,notify,save,aim,focus,a
       }
       if(k==="leg")resist.append(make("div","conduct","⚡ 向躯干导电 "+Sim.getLegShockConductance(id)+"%"));
       content.append(make("div","inspector-section-label","伤害抗性"),resist);
-      const features=Sim.getMonsterPartFeatures(s,m).filter(r=>r.slot===k);
-      if(features.length){
-        const traits=make("div","unit-part-features");traits.append(make("div","unit-combat-group","被动能力"));
-        for(const row of features){
-          const card=make("article","unit-combat-card"+(row.blocked?" is-blocked":""));
-          const heading=make("div","unit-combat-heading");heading.append(make("strong","",row.name));
-          if(row.blocked)heading.append(make("small","unit-caution",row.blocked));
-          card.append(heading,make("div","unit-combat-stats",row.stats));if(row.effect)card.append(make("p","",row.effect));traits.append(card);
-        }
-        content.append(traits);
-      }
     }else content.append(make("p","unit-empty",builtIn?"与躯干共用耐久。":"在拼装台装上此部件。"));
-    if(m.nativeKind)return; // Living native creatures are not repairable golems.
+  }
+  function repairBar(s,m){
+    sheet.querySelector(".unit-repair")?.remove();
+    if(m.nativeKind||s.phase!=="prep")return;
     const quote=Sim.getHomeMonsterRepairQuote(s,m),all=Sim.getHomeAllMonsterRepairQuote(s);
-    if(quote.cost>0||all.cost>0){
-      const repair=make("div","unit-repair"),button=make("button","",`修复此魔偶 · ${quote.cost}金`);
+    {
+      const repair=make("div","unit-repair"),button=make("button","",`修复此魔偶 · ${quote.damaged?quote.cost:0}金`);
       button.id="btnInspectorRepair";
       button.disabled=!quote.ok;button.title=quote.reason||"修满此魔偶各部件耐久";
       button.onclick=()=>{const r=Sim.repairHomeMonster(getState(),m.id);feedback(r,`已修满 · ${r.cost}金`);};
-      repair.append(button);
-      if(all.cost>0&&(quote.cost<=0||all.count>1)){
-        const allButton=make("button","",`修复所有魔偶 · ${all.cost}金`);
-        allButton.id="btnInspectorRepairAll";
-        allButton.disabled=!all.ok;allButton.title=all.reason||`修满全部${all.count}只可修复魔偶`;
-        allButton.onclick=()=>{const r=Sim.repairAllHomeMonsters(getState());feedback(r,`已修复${r.count}只魔偶 · ${r.cost}金`);};
-        repair.append(allButton);
-      }
-      content.append(repair);
+      const allButton=make("button","",`修复所有魔偶 · ${all.cost}金`);
+      allButton.id="btnInspectorRepairAll";
+      allButton.disabled=!all.ok;allButton.title=all.reason||`修满全部${all.count}只可修复魔偶`;
+      allButton.onclick=()=>{const live=getState(),r=Sim.repairAllHomeMonsters(live,live===s?all:null);if(!r.ok)signature="";feedback(r,`已修复${r.count}只魔偶 · ${r.cost}金`);};
+      repair.append(button,allButton);
+      sheet.append(repair);
     }
   }
-  function combatPage(s,m,rows){
+  function combatPage(s,m,rows,features){
     const content=$("unitSheetContent");
     content.append(make("div","unit-combat-note",m.nativeKind?"攻击伤害（已计入装备，未扣敌方抗性）":"基础伤害（已计入组合及装备，未扣敌方抗性）"));
     const labels={head:"头部",body:m.nativeKind?"攻击":"躯干",leg:"腿部",wing:"飞行",skill:"武技"};
@@ -186,6 +168,21 @@ root.UnitInspector={create({getState,getSelected,refresh,notify,save,aim,focus,a
         card.append(heading,make("div","unit-combat-stats",row.stats));
         if(row.effect)card.append(make("p","",row.effect));
         content.append(card);
+      }
+    }
+    if(features.length){
+      content.append(make("div","inspector-section-label","被动能力"));
+      for(const k of ["body","head","leg","wing","skill"]){
+        const group=features.filter(r=>r.slot===k);if(!group.length)continue;
+        content.append(make("div","unit-combat-group",labels[k]));
+        for(const row of group){
+          const card=make("article","unit-combat-card"+(row.blocked?" is-blocked":""));
+          const heading=make("div","unit-combat-heading");heading.append(make("strong","",row.name));
+          if(row.blocked)heading.append(make("small","unit-caution",row.blocked));
+          card.append(heading,make("div","unit-combat-stats",row.stats));
+          if(row.effect)card.append(make("p","",row.effect));
+          content.append(card);
+        }
       }
     }
   }
@@ -266,24 +263,27 @@ root.UnitInspector={create({getState,getSelected,refresh,notify,save,aim,focus,a
     firstTab.textContent="概览";
     sheet.querySelector("nav").setAttribute("aria-label",m.nativeKind?"原生魔物资料":"魔偶资料");
     const combatRows=page==="combat"?Sim.getMonsterCombatInfo(s,m):null;
-    const partFeatures=page==="parts"?Sim.getMonsterPartFeatures(s,m):null;
+    const partFeatures=page==="combat"?Sim.getMonsterPartFeatures(s,m):null;
     const baseKey=JSON.stringify(m.nativeKind&&page==="parts"?[m.id,page,Math.ceil(m.bodyHp),m.maxBodyHp,partFeatures,Sim.cargoLoad(m),Sim.cargoCapacity(m)]:page==="combat"?[m.id,page,combatRows]:page==="items"?[m.id,page,m.ampSlots,m.weapon,m.skills,m.maxSkills,m.repairKits,Sim.getAutoRepairThreshold(m),s.phase,m.awayOnRaid,Sim.canUseRepairKit(s,m).ok,s.lootBag.filter(x=>x.id==="c_regen").length]:[m.id,page,slot,itemIndex,s.phase,s.gold,s.wave,s.homeEncounter,s.stageEncounter,Sim.getHomeMonsterRepairQuote(s,m),Sim.getHomeAllMonsterRepairQuote(s),slots.map(k=>[m[k+"Id"],Math.ceil(m[k+"Hp"]||0),m["max"+k[0].toUpperCase()+k.slice(1)+"Hp"]]),m.ampSlots,m.weapon,m.skills,Math.ceil(m.stunned||0),m.frozenParts,m.headlessTimeLeft,Sim.listGolemCargo(m),m.stoneCrackUntil>s.time,partFeatures]);
     const effects=page==="parts"?Sim.getUnitEffects(s,"monster",m):[];
-    const key=baseKey+"|"+JSON.stringify(page==="parts"?[effects,Sim.cargoLoad(m),Sim.cargoCapacity(m),Sim.listGolemCargo(m)]:page==="items"?Sim.listGolemCargo(m):null);
+    const repairKey=!m.nativeKind&&s.phase==="prep"?[Sim.getHomeMonsterRepairQuote(s,m),Sim.getHomeAllMonsterRepairQuote(s)]:null;
+    const key=baseKey+"|"+JSON.stringify([partFeatures,repairKey])+"|"+JSON.stringify(page==="parts"?[effects,Sim.cargoLoad(m),Sim.cargoCapacity(m),Sim.listGolemCargo(m)]:page==="items"?Sim.listGolemCargo(m):null);
     if(signature===key){if(page==="items")updateSkillCooldowns(m);return true;}
     if(heldControl?.isConnected&&sheet.contains(heldControl))return true;
     signature=key;
     sheet.querySelectorAll("[data-unit-page]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.unitPage===page)));
-    const content=$("unitSheetContent");content.classList.toggle("unit-equipment-list",page==="items");content.classList.toggle("unit-combat-list",page==="combat"||page==="parts");
+    const content=$("unitSheetContent");content.classList.toggle("unit-overview-page",page==="parts");content.classList.toggle("unit-equipment-list",page==="items");content.classList.toggle("unit-combat-list",page==="combat"||page==="parts");
     const oldScroll=content.dataset.page===page?content.scrollTop:0;content.dataset.page=page;content.replaceChildren();
     if(page==="parts"){statusSummary(s,m,effects);if(m.nativeKind)nativeRows(s,m);else partRows(s,m);}
-    else if(page==="combat")combatPage(s,m,combatRows);
+    else if(page==="combat")combatPage(s,m,combatRows,partFeatures);
     else itemPage(s,m);
+    repairBar(s,m);
     content.scrollTop=oldScroll;
     return true;
   }
   function paginate(){
     const tab=$("panelBag").style.display!=="none"?"bag":"inspect",selected=getSelected(),box=tab==="bag"?$("lootList"):panel;
+    if(!box||box.offsetParent===null)return;
     const native=box===panel&&box.querySelector(".unit-sheet,.hero-sheet,.owner-sheet");if(native){paging.hidden=true;legacyKey="";return;}
     const key=tab+":"+(selected?.id||"")+":"+(tab==="bag"?box.dataset.category||"all":""),changed=key!==legacyKey;
     if(changed){legacyPage=0;legacyKey=key;}

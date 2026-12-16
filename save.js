@@ -54,6 +54,12 @@
     if(!record||record.version!==VERSION||record.content!==CONTENT||!validState(record.state))throw new Error('存档损坏或版本不兼容');
     const hydrate=(raw,checkpoint=false)=>{
       const s=Object.assign(Sim.createGameState(),JSON.parse(JSON.stringify(raw)));
+      // Old versions locked battle on the first salvage lesson. Unlock those saves only.
+      if(s.homeSalvageLessonPending){
+        s.homeSalvageLessonPending.nonBlocking=true;
+        s.homeSalvageLessonDone=true;
+        if(s.phase!=="battle")s.homeSalvageLessonPending=null;
+      }
       // Never restart an already completed chest lesson or grant its rewards again.
       s.homeStarterChestLessonVersion=raw.homeStarterChestLessonVersion>=1?2:0;
       s.homeChestExploreAcknowledged=raw.homeStarterChestLessonVersion===2?Boolean(raw.homeChestExploreAcknowledged):Boolean(raw.homeChestLessonDone);
@@ -61,11 +67,7 @@
       // retired; learning the new blueprint is persisted separately.
       if(s.homeLevel&&!s.trapTestMode&&!raw.frostBlueprintPurchased)
         s.unlockedTraps=s.unlockedTraps.filter(id=>id!=='t_frost_bomb');
-      const taps=new Set(s.traps.filter(t=>t.type==='t_faucet').map(t=>'trap:'+t.id));
-      for(const [n,g] of Object.entries(s.controlGroups||{})){
-        g.members=(g.members||[]).filter(m=>!taps.has(m.key));
-        if(!g.members.length)delete s.controlGroups[n];
-      }
+      // Faucets are groupable in controlGroups (1-9); keep their group entries on restore.
       // Keypress queues are transient input, not saved mechanisms or group phases.
       s.controlQueue=[];s.controlJob=null;delete s.controlNotice;
       // The old tutorial used interface visits and an acknowledgement, not real actions.
@@ -309,8 +311,10 @@
         if(!s.map.homeRooms.some(r=>r.id==='vault'))s.map.homeRooms.push(vault);
         s.map.treasureGoal=fresh.treasureGoal;s.map.residenceRevision=2;
       }
-      const storage=s.map.homeRooms.find(r=>r.id==='study');if(storage){storage.name='储藏室';storage.color=freshMap.homeRooms.find(r=>r.id==='study').color;}
-      for(const row of s.map.tiles)for(const t of row){if(t.homeRoom==='study'){t.homeName='储藏室';t.homeColor=storage?.color||'#926751';}if(t.wall&&!t.fixed&&!t.furnitureId){t.wallHp=t.wallHp??100;t.maxWallHp=t.maxWallHp??100;}}
+      const freshRoomColors=new Map(freshMap.homeRooms.map(r=>[r.id,r.color]));
+      for(const rm of s.map.homeRooms)if(freshRoomColors.has(rm.id))rm.color=freshRoomColors.get(rm.id);
+      const storage=s.map.homeRooms.find(r=>r.id==='study');if(storage){storage.name='储藏室';}
+      for(const row of s.map.tiles)for(const t of row){if(t.homeRoom==='study')t.homeName='储藏室';if(t.homeRoom&&!t.homeTerrain&&freshRoomColors.has(t.homeRoom))t.homeColor=freshRoomColors.get(t.homeRoom);else if(t.homeRoom==='door')t.homeColor='#5d483b';if(t.wall&&!t.fixed&&!t.furnitureId){t.wallHp=t.wallHp??100;t.maxWallHp=t.maxWallHp??100;}}
       s.map.residenceRevision=Math.max(3,raw.map.residenceRevision||0);s.map.hasPlayerConstruction=s.map.hasPlayerConstruction||s.map.tiles.some(row=>row.some(t=>t.wall&&!t.fixed&&!t.furnitureId));
       s.map.furnitureRevision=raw.map.furnitureRevision||0;
       s.map.kitchenLayoutRevision=raw.map.kitchenLayoutRevision||0;
@@ -347,7 +351,11 @@
       // If the center is occupied, preserve the current layout and retry later.
       if((raw.map.residenceRevision||0)<5 && Sim.recenterLegacyHomeSofa(s).ok)s.map.residenceRevision=5;
       Sim.moveLegacyBedroomProps(s,freshMap);
-      s.homeSurvivorsAdded=Boolean(raw.homeSurvivorsAdded);Sim.ensureHomeSurvivor(s);
+      s.homeSurvivorsAdded=Boolean(raw.homeSurvivorsAdded);
+      s.prologueAftermathSeeded=Boolean(raw.prologueAftermathSeeded);
+      s.blastChairSyncV1=Boolean(raw.blastChairSyncV1);
+      s.battleScars=Array.isArray(raw.battleScars)?raw.battleScars.map(sc=>({kind:sc.kind,x:sc.x,y:sc.y,angle:sc.angle||0,radius:sc.radius||52,seed:sc.seed||17,...(sc.prologue?{prologue:true}:{}),...(sc.roomId?{roomId:sc.roomId}:{})})):[];
+      Sim.ensureHomeSurvivor(s);
       // Restore veteran counter supplies for saves created before rank-based trap reactions.
       // Legacy saves deterministically use identity A; buildRoute never selects a face.
       for(const h of s.heroes)if(!['A','B'].includes(h.appearanceVariant))h.appearanceVariant='A';

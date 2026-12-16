@@ -20,6 +20,7 @@
   const royalStoryPreview=storyPreview==="royal-story",goodStoryPreview=storyPreview==="good-story";
   const defeatPreview=["defeat-owner","defeat-owner-evil","defeat-stolen","defeat-destroyed"].includes(storyPreview)?storyPreview:null;
   const Save=window.DungeonSave;
+  let inspectorPinned=false;
   if(state.homeLevel){
     document.getElementById('homeDispatchControls').prepend(document.getElementById('btnToggleAutoDeploy'));
     const machine=document.getElementById('homeMachinePanel');
@@ -28,6 +29,40 @@
     const cameraTools=document.querySelector('.cam-controls');
     document.querySelector('.viewport-top').prepend(cameraTools);
     document.querySelector('.viewport-top').after(document.querySelector('.raid-target-legend'));
+    const roomsDrawer=document.createElement('details');
+    roomsDrawer.id='hudRoomsDrawer';
+    roomsDrawer.className='hud-rooms-drawer';
+    const roomsSummary=document.createElement('summary');
+    roomsSummary.textContent='房间';
+    const roomsMenu=document.createElement('div');
+    roomsMenu.className='hud-rooms-menu';
+    for(const id of ['homeCamEntrance','homeCamHall','homeCamBath','homeCamVault','homeCamUnit']){
+      const el=document.getElementById(id);
+      if(el)roomsMenu.append(el);
+    }
+    roomsMenu.addEventListener('click',e=>{if(e.target.closest('button'))roomsDrawer.open=false;});
+    roomsDrawer.append(roomsSummary,roomsMenu);
+    cameraTools.append(roomsDrawer);
+    const bagBookmark=document.createElement('button');
+    bagBookmark.id='btnHudBagBookmark';
+    bagBookmark.type='button';
+    bagBookmark.className='hud-bag-bookmark';
+    bagBookmark.textContent='背包';
+    document.querySelector('.shell')?.append(bagBookmark);
+    // Unified subtle hover SFX across all in-game HUD buttons
+    const hudRoot=document.querySelector('.shell');
+    if(hudRoot){
+      let lastHudHover=null;
+      hudRoot.addEventListener('pointerover',ev=>{
+        const ctrl=ev.target?.closest?.('.hud-bar button, .hud-bar summary, .home-status-strip button, .viewport-top button, .home-tools summary, .hud-bag-bookmark');
+        if(!ctrl||ctrl.disabled||ctrl===lastHudHover)return;
+        lastHudHover=ctrl;
+        Sfx.menuHover?.();
+      });
+      hudRoot.addEventListener('pointerout',ev=>{
+        if(lastHudHover&&!lastHudHover.contains(ev.relatedTarget))lastHudHover=null;
+      });
+    }
     const menu=document.querySelector('.game-menu-body');
     for(const id of ['btnRules','btnSaveGame','btnLoadGame','btnReset'])menu.append(document.getElementById(id));
     menu.addEventListener('click',e=>{if(e.target.closest('button'))document.getElementById('gameMenu').open=false;});
@@ -178,14 +213,25 @@
   function getEvilEndingLocale(){
     return gameLocale;
   }
+  function syncEndingNavigation(good){
+    const hasNext=good&&endingScene===0;
+    const next=document.getElementById("btnEndingPage");
+    next.hidden=!good;
+    next.textContent=hasNext?tr("下一幕","Next Scene"):tr("重播","Replay");
+    for(const id of ["btnEndingClose","btnEndingRestart"]){
+      const button=document.getElementById(id);
+      button.hidden=hasNext;button.disabled=hasNext;
+    }
+  }
   function updateEndingPresentation(endSum,isDefeat=false){
+    endingScene=0;
     const evil=!isDefeat&&isEvilCampaignVictory(state);
     endingModal.classList.toggle("evil-victory",evil);
     endingModal.classList.toggle("defeat-screen",isDefeat);
     const good=!isDefeat&&endSum.kind==="goodwill_epiphany";
     endingModal.classList.toggle("good-comic",good);
     setupDPR(endingCanvas,good?1120:isDefeat?732:640,good?320:isDefeat?290:220);
-    document.getElementById("btnEndingPage").hidden=!good;
+    syncEndingNavigation(good);
     document.getElementById("endingCanvas").hidden=evil;
     const ill=document.getElementById("endingIllustration");
     if(evil){
@@ -209,7 +255,7 @@
 
   }
 
-  let endingTime = 0;
+  let endingTime = 0, endingScene = 0;
   let pendingBossStrike = null; // { targetId, expiresAt }; two deliberate right clicks in prep.
   // Internal A/M points are never shown to players. Defense applies the
   // diminishing formula once to the pooled value, not once per head/body/leg.
@@ -278,12 +324,16 @@
     if(cancel){if(mode==="command_attack"){mode="normal";syncUI();}return;}
     if(state.phase!=="battle"||selectedUnit?.kind!==kind||selectedUnit.id!==id)return;
     directedAim=null;mode="command_attack";
-    showToast("点击敌人或炸弹 · 右键或 Esc 取消");syncUI();
+    showToast(tr("点击敌人或炸弹 · 右键或 Esc 取消","Click an enemy or bomb · Right-click or Esc to cancel"));syncUI();
   }
   function pickAttackHero(wx,wy){
     return (state.heroes||[]).filter(h=>h.active&&!h.ko&&!h.escaped&&h.hp>0)
-      .map(h=>({h,d:Math.min(Math.hypot(h.x-wx,h.y-wy),Math.hypot(h.x-wx,h.y-18-wy))}))
-      .filter(a=>a.d<=30).sort((a,b)=>a.d-b.d)[0]?.h||null;
+      .map(h=>{
+        const lift=h.railRide?34:h.conveyorLeap?22*Math.sin(Math.PI*Math.min(1,h.conveyorLeap.elapsed/h.conveyorLeap.duration)):janusVisualLift(h,state.time);
+        const foot=h.y-lift,axisY=Math.max(foot-40,Math.min(foot,wy));
+        const pad=Math.min(8,3/Math.max(.25,cam.zoom));
+        return {h,d:Math.min(Math.hypot((h.x-wx)/(27+pad),(axisY-wy)/(18+pad)),Math.hypot(h.x-wx,h.y-wy)/30)};
+      }).filter(a=>a.d<=1).sort((a,b)=>a.d-b.d)[0]?.h||null;
   }
   function pickAttackBomb(wx,wy){
     return (state.detachedBombs||[]).filter(b=>b.id&&b.timer>0&&!b.dud)
@@ -305,6 +355,98 @@
   }
   let groupingDrag = false;
   let friendlyDrag=null;
+  // Hit the visible model above its ground anchor, including flight.
+  // Hit-test the last painted actor poses, not their simulation footprints.
+  // Replay only nearby candidates into a tiny transparent canvas on a click.
+  let actorPickFrame=null,actorPickCanvas=null,actorPickCtx=null;
+  function recordActorPick(g,kind,id,p,paint){
+    if(!actorPickFrame)return;
+    actorPickFrame.actors.push({kind,id,x:p.x,y:p.y,rawTransform:g.getTransform(),transform:null,paint});
+  }
+  function actorPixelDistance(a,wx,wy){
+    if(Math.abs(a.x-wx)>220||Math.abs(a.y-wy)>240)return Infinity;
+    if(!actorPickCanvas){
+      actorPickCanvas=document.createElement("canvas");actorPickCanvas.width=actorPickCanvas.height=9;
+      actorPickCtx=actorPickCanvas.getContext("2d",{willReadFrequently:true});
+    }
+    const g=actorPickCtx,z=actorPickFrame.zoom;
+    // Reset origin-clean state as well as pixels (local file images can taint).
+    actorPickCanvas.width=9;
+    g.save();
+    try{
+      g.setTransform(z,0,0,z,4.5-wx*z,4.5-wy*z);
+      const t=a.transform||(a.transform=actorPickFrame.inverse.multiply(a.rawTransform));
+      g.transform(t.a,t.b,t.c,t.d,t.e,t.f);
+      a.paint(g,true);
+      const pixels=g.getImageData(0,0,9,9).data;
+      let best=Infinity;
+      for(let y=0;y<9;y++)for(let x=0;x<9;x++){
+        if(pixels[(y*9+x)*4+3]>=100)best=Math.min(best,Math.hypot(x-4,y-4));
+      }
+      return best<=3?best:Infinity;
+    }catch(err){
+      // A browser that forbids image readback still gets a conservative hit area.
+      return Math.hypot((wx-a.x)/20,(wy-a.y+30)/38)<=1?4:Infinity;
+    }finally{g.restore();}
+  }
+  function monsterPickScore(m,wx,wy){
+    const p=seatedVisual(m.seat)||m;
+    const lift=m.nativeKind?0:Sim.getMonsterFlightLift(m)*.56;
+    const height=m.nativeKind?48:Math.max(26,Sprites.getModularHeadHeight(m)*.56-lift);
+    const foot=p.y-lift,top=foot-height;
+    const pad=Math.min(8,3/Math.max(.25,cam.zoom));
+    const axisY=Math.max(top+Math.min(12,height*.3),Math.min(foot-5,wy));
+    return Math.hypot((wx-p.x)/(Math.max(15,Math.min(28,(m.radius||18)))+pad),(wy-axisY)/(14+pad));
+  }
+  function pickVisibleActor(wx,wy,{boss=true,monsters=true,livingOnly=false}={}){
+    const available=new Map(state.monsters.filter(m=>!m.awayOnRaid&&(!livingOnly||m.bodyHp>0)).map(m=>[m.id,m]));
+    const bossAlive=boss&&state.homeLevel&&state.bossHp>0;
+    const frame=actorPickFrame?.state===state?actorPickFrame:null;
+    if(frame){
+      // The camera may have changed just before the next animation frame.
+      wx=frame.camX+(wx-cam.x)*cam.zoom/frame.zoom;
+      wy=frame.camY+(wy-cam.y)*cam.zoom/frame.zoom;
+    }
+    // The label and health bar are intentionally drawn above the crowd.
+    const label=frame?.bossLabel;
+    if(bossAlive&&label&&((Math.abs(wx-label.x)<=42&&wy>=label.y+13&&wy<=label.y+24)||
+        (Math.abs(wx-label.x)<=label.labelHalf&&wy>=label.labelTop&&wy<=label.labelBottom)))return {kind:"boss",id:"boss"};
+    let winner=null,best=Infinity;
+    const seen=new Set();
+    for(const a of frame?.actors||[]){
+      if(a.kind==="boss"?!bossAlive:!monsters||!available.has(a.id))continue;
+      seen.add(a.id);
+      const d=actorPixelDistance(a,wx,wy);
+      // Prefer a direct pixel hit over nearby tolerance; ties follow draw order.
+      if(Number.isFinite(d)&&d<=best){best=d;winner=a;}
+    }
+    if(winner)return winner;
+    // A small feet target remains useful for moving units and low zoom.
+    const pad=Math.min(8,3/Math.max(.25,cam.zoom));
+    const floorHits=[];
+    if(monsters)for(const m of available.values()){
+      const p=seatedVisual(m.seat)||m;
+      const d=seen.has(m.id)?Math.hypot(wx-p.x,wy-p.y)/(12+pad):monsterPickScore(m,wx,wy);
+      if(d<=1)floorHits.push({kind:"monster",id:m.id,d});
+    }
+    if(bossAlive){
+      const p=seatedVisual(state.bossSeat)||bathRestVisual(state)||bedRestVisual(state)||{x:state.bossX,y:state.bossY};
+      const d=seen.has("boss")?Math.hypot(wx-p.x,wy-p.y)/(12+pad):Math.hypot((wx-p.x)/20,(wy-p.y+30)/38);
+      if(d<=1)floorHits.push({kind:"boss",id:"boss",d});
+    }
+    return floorHits.sort((a,b)=>a.d-b.d)[0]||null;
+  }
+  function selectBossAtPointer(){
+    selectedUnit=selectedUnit?.kind==="boss"?null:{kind:"boss",id:"boss"};
+    selectedFurnitureId=null;
+    if(selectedUnit && Sfx.select)Sfx.select();
+    setBotTab("inspect");
+    syncUI();
+  }
+  function friendlyActorPick(wx,wy,actors=friendlyActors()){
+    const hit=pickVisibleActor(wx,wy,{livingOnly:true});
+    return hit?actors.find(a=>a.id===hit.id)||null:null;
+  }
   function friendlyActors(){
     const actors=state.monsters.filter(m=>m.bodyHp>0&&!m.awayOnRaid).map(m=>({id:m.id,kind:"monster",...(seatedVisual(m.seat)||{x:m.x,y:m.y})}));
     if(state.homeLevel&&state.bossHp>0)actors.push({id:"boss",kind:"boss",...(seatedVisual(state.bossSeat)||bathRestVisual(state)||bedRestVisual(state)||{x:state.bossX,y:state.bossY})});
@@ -384,12 +526,36 @@
     }
     if(friendlyDrag){
       const a=friendlyDrag,b=hoverWorld;
-      g.save();g.fillStyle="rgba(100,230,170,.13)";g.strokeStyle="#8fffc7";g.lineWidth=1.3/cam.zoom;
-      g.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);g.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);g.restore();
+      if(!a.plainBox||Math.hypot((b.x-a.x)*cam.zoom,(b.y-a.y)*cam.zoom)>=6){
+        g.save();g.fillStyle="rgba(100,230,170,.13)";g.strokeStyle="#8fffc7";g.lineWidth=1.3/cam.zoom;
+        g.fillRect(a.x,a.y,b.x-a.x,b.y-a.y);g.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y);g.restore();
+      }
     }
   }
 
   let dragMoved = false;
+  let dragButtonMask = 1;
+  let dragMode = "pan";
+  try { if (localStorage.getItem("abyss_drag_mode") === "box") dragMode = "box"; } catch (_) {}
+  function syncDragModeButton() {
+    const btn = document.getElementById("btnDragMode");
+    if (!btn) return;
+    btn.textContent = dragMode === "box"
+      ? tr("🖱 左键拖拽：框选魔偶", "🖱 Left-Drag: Box Select")
+      : tr("🖱 左键拖拽：平移视角", "🖱 Left-Drag: Pan Camera");
+    btn.title = dragMode === "box"
+      ? tr("当前：左键框选魔偶；Shift＋左键或中键平移视角", "Current: Left-drag box-selects; Shift+Left-drag or Middle-drag pans")
+      : tr("当前：左键平移视角；Shift＋左键框选魔偶（中键随时平移）", "Current: Left-drag pans; Shift+Left-drag box-selects (Middle-drag always pans)");
+  }
+  document.getElementById("btnDragMode")?.addEventListener("click", () => {
+    dragMode = dragMode === "box" ? "pan" : "box";
+    try { localStorage.setItem("abyss_drag_mode", dragMode); } catch (_) {}
+    syncDragModeButton();
+    showToast(dragMode === "box"
+      ? tr("已切换为左键框选魔偶（Shift＋左键或中键平移）", "Left-drag now box-selects (Shift+Left or Middle-drag to pan)")
+      : tr("已切换为左键平移视角（Shift＋左键框选）", "Left-drag now pans camera (Shift+Left to box-select)"));
+  });
+  syncDragModeButton();
   let dragStart = { x: 0, y: 0, camX: 0, camY: 0 };
   let hoverWorld = { x: worldWidth() * 0.5, y: worldHeight() * 0.5 };
   let keysDown = new Set();
@@ -480,7 +646,7 @@
 
   const saveStatus=document.createElement("span");saveStatus.className="save-status";saveStatus.setAttribute("role","status");
   document.getElementById("btnLoadGame").after(saveStatus);
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { alpha: false });
   const unitActions=document.createElement("div");unitActions.className="unit-actions";
   const localHold=document.createElement("button");localHold.textContent="原地停止";
   const strategyButtons={};
@@ -517,12 +683,37 @@
     }
     return `${all?"修复所有魔偶":"修复此魔偶"} · ${q.cost}金`;
   }
-  function repairAllDolls(){
-    const r=Sim.repairAllHomeMonsters(state);
+  const repairAllQuotes=new WeakMap(),repairAllPressQuotes=new WeakMap();
+  function syncRepairAllButton(button,quote=Sim.getHomeAllMonsterRepairQuote(state)){
+    if(!button)return;
+    const previous=repairAllQuotes.get(button);
+    if(previous?.state!==state||!Sim.sameHomeAllMonsterRepairQuote(previous.quote,quote)){
+      button.textContent=monsterRepairLabel(quote,true);
+      button.title=quote.reason||`修复全部${quote.count}只魔偶${button.id==="btnIntermRepairAll"?"（含其他页）":""}`;
+      repairAllQuotes.set(button,{state,quote});
+    }
+    if(button.disabled===quote.ok)button.disabled=!quote.ok;
+  }
+  function repairAllDolls(event){
+    const button=event.currentTarget;
+    // Preserve the price visible at pointer-down even if a refresh occurs
+    // while the player is holding the button. Keyboard activation uses the rendered quote.
+    const presented=(event.detail>0&&repairAllPressQuotes.get(button))||repairAllQuotes.get(button);
+    repairAllPressQuotes.delete(button);
+    const r=Sim.repairAllHomeMonsters(state,presented?.state===state?presented.quote:null);
+    syncRepairAllButton(button);
     showToast(r.ok?`已修复${r.count}只魔偶 · ${r.cost}金`:r.reason,!r.ok);
     if(r.ok)saveProgress("全部修复魔偶");syncUI();
   }
-  localRepairAll.addEventListener("click",repairAllDolls);
+  function bindRepairAllButton(button){
+    if(!button)return;
+    button.addEventListener("pointerdown",e=>{
+      if(e.button===0&&!button.disabled)repairAllPressQuotes.set(button,repairAllQuotes.get(button));
+    });
+    button.addEventListener("pointercancel",()=>repairAllPressQuotes.delete(button));
+    button.addEventListener("click",repairAllDolls);
+  }
+  bindRepairAllButton(localRepairAll);
   localRepair.addEventListener("click",()=>{if(!selectedUnit)return;const r=Sim.repairHomeMonster(state,selectedUnit.id);showToast(r.ok?`已修满各部件 · ${r.cost}金`:r.reason,!r.ok);if(r.ok)saveProgress("修复魔偶");syncUI();});
   const localCancel=document.createElement("button");localCancel.textContent="取消选择";
   const localStore=document.createElement('button');localStore.textContent='回待命区';
@@ -601,9 +792,43 @@
   const aldrenStatueImage = new Image();
   aldrenStatueImage.src = "./assets/aldren-statue.png?v=20261126-cartoon-cutout";
   const intermModal = document.getElementById("intermissionModal");
+  const intermissionRepairAll=document.getElementById("btnIntermRepairAll");
+  bindRepairAllButton(intermissionRepairAll);
+  function syncIntermissionRepairAll(){syncRepairAllButton(intermissionRepairAll);}
   let intermView = "dispatch";
   let intermMonPage = 0;
   let wasIntermission = false;
+  const tutorialsOffKey = "abyss-assembler.tutorials-off";
+  let tutorialsDisabled = false;
+  try { tutorialsDisabled = localStorage.getItem(tutorialsOffKey) === "1"; } catch {}
+  window.AbyssTutorialsDisabled = () => tutorialsDisabled;
+  function syncTutorialToggleLabel() {
+    const btn = document.getElementById("btnToggleTutorials");
+    if (!btn) return;
+    btn.textContent = tutorialsDisabled
+      ? tr("📖 教程：关闭", "📖 Tutorials: Off")
+      : tr("📖 教程：开启", "📖 Tutorials: On");
+    btn.setAttribute("aria-pressed", String(!tutorialsDisabled));
+  }
+  function setTutorialsDisabled(off, quiet = false) {
+    tutorialsDisabled = Boolean(off);
+    try { localStorage.setItem(tutorialsOffKey, tutorialsDisabled ? "1" : "0"); } catch {}
+    if (tutorialsDisabled) {
+      const sb = document.getElementById("spinGuideBanner"); if (sb) sb.hidden = true;
+      const ab = document.getElementById("assemblyGuideBanner"); if (ab) ab.hidden = true;
+      const dt = document.getElementById("intermDispatchTutorial"); if (dt) dt.hidden = true;
+      if (state) state.homeSalvageLessonPending = null;
+    }
+    syncTutorialToggleLabel();
+    if (!quiet) {
+      showToast(tutorialsDisabled
+        ? tr("已关闭全部教程（可在菜单中重新开启）", "All tutorials turned off (re-enable anytime in Menu)")
+        : tr("已重新开启新手教程", "Tutorials turned back on"));
+    }
+    if (typeof syncUI === "function") syncUI();
+  }
+  document.getElementById("btnToggleTutorials")?.addEventListener("click", () => setTutorialsDisabled(!tutorialsDisabled));
+
   const dispatchTutorialKey = "abyss-assembler.dispatch-tutorial-ack";
   let dispatchTutorialAcknowledged = false;
   try { dispatchTutorialAcknowledged = localStorage.getItem(dispatchTutorialKey) === "1"; } catch {}
@@ -611,6 +836,31 @@
     dispatchTutorialAcknowledged = true;
     try { localStorage.setItem(dispatchTutorialKey, "1"); } catch {}
     document.getElementById("intermDispatchTutorial").hidden = true;
+  });
+  function bindQuickGuide(bannerId, closeId, storageKey) {
+    const banner = document.getElementById(bannerId);
+    const closeBtn = document.getElementById(closeId);
+    if (!banner) return;
+    let ack = tutorialsDisabled;
+    try { ack = ack || localStorage.getItem(storageKey) === "1"; } catch {}
+    if (ack) banner.hidden = true;
+    closeBtn?.addEventListener("click", () => {
+      banner.hidden = true;
+      try { localStorage.setItem(storageKey, "1"); } catch {}
+    });
+  }
+  bindQuickGuide("spinGuideBanner", "spinGuideClose", "abyss-assembler.spin-guide-ack");
+  const elementChartModal = document.getElementById("elementChartModal");
+  document.getElementById("btnElementChart")?.addEventListener("click", () => {
+    if (!elementChartModal) return;
+    elementChartModal.classList.add("open");
+    document.getElementById("homeTrapsGroup")?.removeAttribute("open");
+  });
+  document.getElementById("btnCloseElementChart")?.addEventListener("click", () => {
+    elementChartModal?.classList.remove("open");
+  });
+  elementChartModal?.addEventListener("click", (e) => {
+    if (e.target === elementChartModal) elementChartModal.classList.remove("open");
   });
   function syncReturnHomeButton() {
     const button=document.getElementById("btnNextStage");
@@ -635,7 +885,10 @@
       shopBtn.firstChild.textContent = intermView === "shop" ? "← 返回关间 " : "去购物 ";
       if (badge && intermView === "shop") badge.hidden = true;
     }
-    if(state.phase==="intermission")syncReturnHomeButton();
+    if(state.phase==="intermission"){
+      syncReturnHomeButton();
+      if(intermView==="dispatch")syncIntermissionRepairAll();
+    }
   }
   const confrontationModal = document.getElementById("confrontationModal");
   const endingModal = document.getElementById("endingModal");
@@ -701,6 +954,7 @@
     g.fillText((globalThis.GameI18n?.text || (text=>text))("坐"),seat.x,seat.y+5);g.restore();
   }
   function resizeWorldCanvas() {
+    cachedCanvasRect = null;
     const rect = canvasWrap.getBoundingClientRect();
     if (rect.width < 100 || rect.height < 100) return;
     const nw = Math.round(rect.width);
@@ -722,7 +976,7 @@
   }
 
   function setupDPR(cvs, w, h) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     cvs.width = Math.round(w * dpr);
     cvs.height = Math.round(h * dpr);
     const c = cvs.getContext("2d");
@@ -731,18 +985,29 @@
   }
 
   function clampCamera() {
-    const minZoom = Math.min((LOGICAL_W - 4) / worldWidth(), (LOGICAL_H - 4) / worldHeight());
+    const hudPad = state.homeLevel && LOGICAL_W > 860;
+    const minZoom = hudPad
+      ? Math.min((LOGICAL_W - 60) / worldWidth(), (LOGICAL_H - 170) / worldHeight())
+      : Math.min((LOGICAL_W - 4) / worldWidth(), (LOGICAL_H - 4) / worldHeight());
     cam.zoom = Math.max(minZoom, Math.min(1.5, cam.zoom));
     const halfW=LOGICAL_W/(2*cam.zoom),halfH=LOGICAL_H/(2*cam.zoom);
-    cam.x=halfW*2>=worldWidth()?worldWidth()/2:Math.max(halfW,Math.min(worldWidth()-halfW,cam.x));
-    cam.y=halfH*2>=worldHeight()?worldHeight()/2:Math.max(halfH,Math.min(worldHeight()-halfH,cam.y));
+    const padL = hudPad ? 110 / cam.zoom : 0;
+    const padR = hudPad ? (document.querySelector(".shell.inspector-open") ? 360 : 110) / cam.zoom : 0;
+    const padT = hudPad ? 190 / cam.zoom : 0;
+    const padB = hudPad ? 110 / cam.zoom : 0;
+    const minX = halfW - padL, maxX = worldWidth() - halfW + padR;
+    const minY = halfH - padT, maxY = worldHeight() - halfH + padB;
+    cam.x = minX >= maxX ? (minX + maxX) * 0.5 : Math.max(minX, Math.min(maxX, cam.x));
+    cam.y = minY >= maxY ? (minY + maxY) * 0.5 : Math.max(minY, Math.min(maxY, cam.y));
   }
 
   function fitCameraOverview() {
-
+    const hudPad = state.homeLevel && LOGICAL_W > 860;
+    cam.zoom = hudPad
+      ? Math.min((LOGICAL_W - 60) / worldWidth(), (LOGICAL_H - 170) / worldHeight())
+      : Math.min((LOGICAL_W - 4) / worldWidth(), (LOGICAL_H - 4) / worldHeight());
     cam.x = worldWidth() * 0.5;
-    cam.y = worldHeight() * 0.5;
-    cam.zoom = Math.min((LOGICAL_W - 4) / worldWidth(), (LOGICAL_H - 4) / worldHeight());
+    cam.y = worldHeight() * 0.5 - (hudPad ? 22 / cam.zoom : 0);
     clampCamera();
   }
 
@@ -771,8 +1036,11 @@
     clampCamera();
   }
 
+  let cachedCanvasRect = null;
+  function invalidateCanvasRect() { cachedCanvasRect = null; }
+  window.addEventListener("scroll", invalidateCanvasRect, { passive: true });
   function canvasToLogical(evt) {
-    const rect = canvas.getBoundingClientRect();
+    const rect = cachedCanvasRect || (cachedCanvasRect = canvas.getBoundingClientRect());
     return {
       lx: (evt.clientX - rect.left) * (LOGICAL_W / rect.width),
       ly: (evt.clientY - rect.top) * (LOGICAL_H / rect.height)
@@ -1094,18 +1362,72 @@
     }
     return 23*Math.max(0,1-Math.pow(Math.max(0,t-(h.janusLandAt??-100))/.16,2));
   }
-  // Cache static masonry at the current viewport resolution. Dynamic floor,
-  // mechanisms, actors and projectiles still draw on every display frame.
-  const decorLayers=new Map();
-  // Cache at viewport resolution; large overscan buffers regressed the
-  // charged-water stress test, so retain the smaller surfaces.
-  const WORLD_CACHE_MARGIN=0;
-  function drawCachedWorldDecor(g,name,key,paint){
+  // Static layers stay at viewport resolution. A small overscan only when
+  // the camera can pan avoids repainting the entire map for each mouse pixel.
+  const decorLayers=new Map(),tileAppearanceSnapshots=new Map();
+  let decorWetMap=null,heavyWetView=false;
+  let lastWheelZoomAt = -1e9;
+  function decorViewport(name){
     const map=state.map,sx=canvas.width/LOGICAL_W,sy=canvas.height/LOGICAL_H;
-    const stamp=[canvas.width,canvas.height,cam.zoom,key].join(';');
-    let layer=decorLayers.get(name);
-    const padX=Math.ceil(WORLD_CACHE_MARGIN*sx),padY=Math.ceil(WORLD_CACHE_MARGIN*sy);
-    if(!layer||layer.map!==map||layer.key!==stamp||Math.abs(layer.cx-cam.x)*cam.zoom*sx>Math.max(0,padX-2)||Math.abs(layer.cy-cam.y)*cam.zoom*sy>Math.max(0,padY-2)){
+    const T=DMap.TILE,worldPad=state.homeLevel?T*5:T*2;
+    const worldOx=-worldPad,worldOy=-worldPad;
+    const worldW=map.cols*T+worldPad*2,worldH=map.rows*T+worldPad*2;
+    const bakedZoom=Math.min(0.68,3456/(worldW*sx),2304/(worldH*sy));
+    const fullW=Math.max(1,Math.ceil(worldW*bakedZoom*sx)),fullH=Math.max(1,Math.ceil(worldH*bakedZoom*sy));
+    const activelyZooming=performance.now()-lastWheelZoomAt<180;
+    const layer=decorLayers.get(name);
+    const useFullWorld=Boolean(state.homeLevel&&(cam.zoom<=bakedZoom*1.15||(activelyZooming&&layer?.fullWorld)));
+    if(useFullWorld){
+      const reusable=Boolean(layer&&layer.fullWorld&&layer.map===map&&layer.bakedZoom===bakedZoom&&layer.sx===sx&&layer.sy===sy&&layer.fullW===fullW&&layer.fullH===fullH);
+      return {map,sx,sy,fullWorld:true,bakedZoom,worldOx,worldOy,worldW,worldH,fullW,fullH,margin:0,padX:0,padY:0,cx:map.cols*T*.5,cy:map.rows*T*.5,zoom:cam.zoom,layer,reusable};
+    }
+    const canPan=worldWidth()*cam.zoom>LOGICAL_W+8||worldHeight()*cam.zoom>LOGICAL_H+8;
+    const wetCount=state.wetZones?.length||0;
+    if(decorWetMap!==map){decorWetMap=map;heavyWetView=wetCount>=32;}
+    else if(wetCount>=32)heavyWetView=true;
+    else if(wetCount<=20)heavyWetView=false;
+    const maxPadX=Math.max(24,Math.floor((4096-canvas.width)/(2*Math.max(1,sx))));
+    const maxPadY=Math.max(24,Math.floor((4096-canvas.height)/(2*Math.max(1,sy))));
+    const margin=canPan?Math.min(320,maxPadX,maxPadY,Math.round(Math.max(LOGICAL_W,LOGICAL_H)*0.25)):0;
+    const padX=Math.ceil(margin*sx),padY=Math.ceil(margin*sy);
+    const reusable=layer&&!layer.fullWorld&&layer.map===map&&layer.zoom===cam.zoom&&
+      layer.width===canvas.width&&layer.height===canvas.height&&layer.padX===padX&&layer.padY===padY&&
+      Math.abs(layer.cx-cam.x)*cam.zoom*sx<=Math.max(0,padX-2)&&
+      Math.abs(layer.cy-cam.y)*cam.zoom*sy<=Math.max(0,padY-2);
+    return {map,sx,sy,fullWorld:false,margin,padX,padY,cx:reusable?layer.cx:cam.x,cy:reusable?layer.cy:cam.y,zoom:cam.zoom,layer,reusable};
+  }
+  function drawCachedWorldDecor(g,name,key,paint,view=decorViewport(name)){
+    const {map,sx,sy,margin,padX,padY,cx,cy,zoom}=view;
+    let layer=view.layer;
+    if(view.fullWorld){
+      const bz=view.bakedZoom;
+      if(!view.reusable||layer.key!==key){
+        const surface=layer?.surface||document.createElement('canvas');
+        if(surface.width!==view.fullW)surface.width=view.fullW;
+        if(surface.height!==view.fullH)surface.height=view.fullH;
+        const p=surface.getContext('2d');
+        p.setTransform(1,0,0,1,0,0);p.clearRect(0,0,view.fullW,view.fullH);
+        p.setTransform(bz*sx,0,0,bz*sy,-view.worldOx*bz*sx,-view.worldOy*bz*sy);
+        paint(p,0,view);
+        layer={map,key,surface,fullWorld:true,bakedZoom:bz,sx,sy,fullW:view.fullW,fullH:view.fullH,worldOx:view.worldOx,worldOy:view.worldOy};
+        decorLayers.set(name,layer);
+      }
+      const viewW=LOGICAL_W/zoom,viewH=LOGICAL_H/zoom;
+      const leftW=cam.x-viewW*.5,topW=cam.y-viewH*.5;
+      const srcX=(leftW-layer.worldOx)*layer.bakedZoom*sx,srcY=(topW-layer.worldOy)*layer.bakedZoom*sy;
+      const srcW=viewW*layer.bakedZoom*sx,srcH=viewH*layer.bakedZoom*sy;
+      const sx0=Math.max(0,srcX),sy0=Math.max(0,srcY);
+      const sx1=Math.min(layer.surface.width,srcX+srcW),sy1=Math.min(layer.surface.height,srcY+srcH);
+      if(sx1>sx0&&sy1>sy0){
+        const dx=(sx0-srcX)*(canvas.width/srcW),dy=(sy0-srcY)*(canvas.height/srcH);
+        const dw=(sx1-sx0)*(canvas.width/srcW),dh=(sy1-sy0)*(canvas.height/srcH);
+        g.save();g.setTransform(1,0,0,1,0,0);
+        g.drawImage(layer.surface,sx0,sy0,sx1-sx0,sy1-sy0,dx,dy,dw,dh);
+        g.restore();
+      }
+      return;
+    }
+    if(!view.reusable||layer.key!==key){
       const surface=layer?.surface||document.createElement('canvas');
       const w=canvas.width+padX*2,h=canvas.height+padY*2;
       if(surface.width!==w)surface.width=w;
@@ -1113,11 +1435,32 @@
       const p=surface.getContext('2d');
       p.setTransform(1,0,0,1,0,0);p.clearRect(0,0,w,h);
       p.setTransform(sx,0,0,sy,0,0);
-      p.translate(LOGICAL_W*.5+padX/sx,LOGICAL_H*.5+padY/sy);p.scale(cam.zoom,cam.zoom);p.translate(-cam.x,-cam.y);
-      paint(p,WORLD_CACHE_MARGIN+2);layer={map,key:stamp,surface,cx:cam.x,cy:cam.y};decorLayers.set(name,layer);
+      p.translate(LOGICAL_W*.5+padX/sx,LOGICAL_H*.5+padY/sy);p.scale(zoom,zoom);p.translate(-cx,-cy);
+      paint(p,margin+2,view);
+      layer={map,key,surface,fullWorld:false,cx,cy,zoom,width:canvas.width,height:canvas.height,padX,padY};decorLayers.set(name,layer);
     }
     g.save();g.setTransform(1,0,0,1,0,0);
-    g.drawImage(layer.surface,-padX+(layer.cx-cam.x)*cam.zoom*sx,-padY+(layer.cy-cam.y)*cam.zoom*sy);g.restore();
+    const srcX=Math.max(0,Math.min(layer.surface.width-canvas.width,Math.round(padX-(layer.cx-cam.x)*zoom*sx)));
+    const srcY=Math.max(0,Math.min(layer.surface.height-canvas.height,Math.round(padY-(layer.cy-cam.y)*zoom*sy)));
+    g.drawImage(layer.surface,srcX,srcY,canvas.width,canvas.height,0,0,canvas.width,canvas.height);g.restore();
+  }
+  function renderTileBounds(map,cx,cy,zoom,extra=0){
+    const T=DMap.TILE,hw=(LOGICAL_W/2+extra)/zoom+T*2,hh=(LOGICAL_H/2+extra)/zoom+T*2;
+    return {c0:Math.max(0,Math.floor((cx-hw)/T-.5)+1),c1:Math.min(map.cols,Math.ceil((cx+hw)/T-.5)),
+      r0:Math.max(0,Math.floor((cy-hh)/T-.5)+1),r1:Math.min(map.rows,Math.ceil((cy+hh)/T-.5))};
+  }
+  // Exact primitive comparison (no hash collisions or per-frame giant strings).
+  // Direct tile edits and timed frost/bridge changes still invalidate immediately.
+  function tileAppearanceRevision(name,map,bounds,write){
+    let snapshot=tileAppearanceSnapshots.get(name);
+    if(!snapshot||snapshot.map!==map){snapshot={map,values:[],revision:0};tileAppearanceSnapshots.set(name,snapshot);}
+    const values=snapshot.values;let i=0,changed=false;
+    const take=v=>{if(values[i]!==v){values[i]=v;changed=true;}i++;};
+    take(bounds.c0);take(bounds.c1);take(bounds.r0);take(bounds.r1);
+    for(let r=bounds.r0;r<bounds.r1;r++)for(let c=bounds.c0;c<bounds.c1;c++)write(map.tiles[r][c],c,r,take);
+    if(values.length!==i){values.length=i;changed=true;}
+    if(changed)snapshot.revision++;
+    return snapshot.revision;
   }
   // Lab-only world-aligned cache. Neighbor padding captures geometry that
   // crosses a chunk edge, while the local signature ignores unrelated HP changes.
@@ -1149,12 +1492,123 @@
     }
     while(layer.tiles.size>80)layer.tiles.delete(layer.tiles.keys().next().value);
   }
+  let outerRockPattern = null;
+  function getOuterRockPattern(g) {
+    if (outerRockPattern) return outerRockPattern;
+    const S = 384;
+    const c = document.createElement("canvas");
+    c.width = S; c.height = S;
+    const p = c.getContext("2d");
+    p.fillStyle = "#141926";
+    p.fillRect(0, 0, S, S);
+    // Organic faceted cavern rock slabs (irregular polygons, zero brick-grid lines)
+    const poly = (pts, fill, stroke, hi) => {
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+        p.beginPath();
+        pts.forEach(([x, y], i) => i ? p.lineTo(x + ox, y + oy) : p.moveTo(x + ox, y + oy));
+        p.closePath();
+        p.fillStyle = fill; p.fill();
+        if (stroke) { p.strokeStyle = stroke; p.lineWidth = 2.2; p.stroke(); }
+        if (hi) {
+          p.beginPath();
+          p.moveTo(pts[0][0] + ox, pts[0][1] + oy);
+          p.lineTo(pts[1][0] + ox, pts[1][1] + oy);
+          if (pts[2]) p.lineTo(pts[2][0] + ox, pts[2][1] + oy);
+          p.strokeStyle = hi; p.lineWidth = 1.6; p.stroke();
+        }
+      }
+    };
+    const rocks = [
+      [[18,22],[92,8],[146,48],[118,112],[42,102],[8,62]],
+      [[156,14],[248,6],[296,58],[254,118],[168,104],[138,54]],
+      [[298,18],[376,28],[392,98],[334,132],[276,84]],
+      [[12,126],[88,114],[138,168],[108,236],[32,222],[4,174]],
+      [[148,118],[236,128],[274,186],[226,248],[146,232],[122,174]],
+      [[276,138],[358,124],[396,188],[354,254],[272,238],[254,184]],
+      [[24,248],[114,242],[152,296],[122,366],[36,356],[6,304]],
+      [[158,256],[252,248],[296,304],[258,374],[164,362],[138,308]],
+      [[296,262],[374,254],[404,318],[366,378],[288,366],[268,312]]
+    ];
+    const shades = ["#1a2133","#171d2d","#1d2538","#161c2b","#1c2335"];
+    rocks.forEach((pts, i) => {
+      poly(pts, shades[i % shades.length], "#0c101a", "rgba(155, 178, 222, 0.08)");
+    });
+    // Subtle mineral fissures & pebbles
+    p.strokeStyle = "rgba(8, 10, 17, 0.65)";
+    p.lineWidth = 1.5;
+    p.beginPath();
+    p.moveTo(48, 52); p.lineTo(78, 66); p.lineTo(94, 92);
+    p.moveTo(208, 166); p.lineTo(234, 188); p.lineTo(216, 214);
+    p.moveTo(318, 296); p.lineTo(348, 314); p.lineTo(336, 344);
+    p.stroke();
+    outerRockPattern = g.createPattern(c, "repeat");
+    return outerRockPattern;
+  }
+
+  function drawOuterCavernSurround(g, map, T) {
+    const W = map.cols * T, H = map.rows * T, pad = T * 8;
+    const pat = getOuterRockPattern(g);
+    g.save();
+    g.fillStyle = pat || "#121724";
+    // Fill 4 surrounding strips outside the playable map rectangle
+    g.fillRect(-pad, -pad, W + pad * 2, pad);
+    g.fillRect(-pad, H, W + pad * 2, pad);
+    g.fillRect(-pad, 0, pad, H);
+    g.fillRect(W, 0, pad, H);
+    // Subtle dark cliff rim hugging the outer manor perimeter
+    g.strokeStyle = "rgba(6, 8, 14, 0.72)";
+    g.lineWidth = 10;
+    g.strokeRect(-5, -5, W + 10, H + 10);
+    g.strokeStyle = "rgba(110, 128, 166, 0.14)";
+    g.lineWidth = 2;
+    g.strokeRect(-1, -1, W + 2, H + 2);
+    // Carved north entrance approach path above the manor front gate
+    const fd = state.frontDoor;
+    const gx = fd ? (fd.c + (fd.w || 2) * 0.5) * T : 3 * T;
+    const pw = Math.max(2.4 * T, ((fd?.w || 2) + 0.6) * T);
+    const px = gx - pw * 0.5;
+    const pathLen = T * 4.5;
+    const pathGrad = g.createLinearGradient(0, 0, 0, -pathLen);
+    pathGrad.addColorStop(0, "#242b3d");
+    pathGrad.addColorStop(0.55, "#1a2030");
+    pathGrad.addColorStop(1, "rgba(18, 23, 36, 0)");
+    g.fillStyle = pathGrad;
+    g.fillRect(px, -pathLen, pw, pathLen);
+    // Approach flagstones + flanking cliff walls
+    g.strokeStyle = "rgba(12, 16, 26, 0.55)";
+    g.lineWidth = 2;
+    for (let i = 1; i <= 4; i++) {
+      const yy = -i * T * 0.78;
+      g.globalAlpha = Math.max(0.1, 0.75 - i * 0.16);
+      g.beginPath();
+      g.moveTo(px + 8, yy); g.lineTo(px + pw - 8, yy);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    // Flanking stone gatepost pillars + warm faint torch glow
+    for (const side of [-1, 1]) {
+      const bx = gx + side * (pw * 0.5 + 10) - 12;
+      g.fillStyle = "#2b3347";
+      g.strokeStyle = "#0b0e17";
+      g.lineWidth = 3;
+      g.fillRect(bx, -36, 24, 34);
+      g.strokeRect(bx, -36, 24, 34);
+      const glow = g.createRadialGradient(bx + 12, -18, 2, bx + 12, -18, 48);
+      glow.addColorStop(0, "rgba(255, 192, 96, 0.34)");
+      glow.addColorStop(1, "rgba(255, 160, 64, 0)");
+      g.fillStyle = glow;
+      g.fillRect(bx - 36, -66, 96, 96);
+    }
+    g.restore();
+  }
+
   function drawWorld() {
     const g = ctx;
     const T = DMap.TILE;
     const map = state.map;
     const fighting = state.phase === "battle";
-    const visible=(c,r,extra=0)=>Math.abs(c*T+T/2-cam.x)<(LOGICAL_W/2+extra)/cam.zoom+T*2 && Math.abs(r*T+T/2-cam.y)<(LOGICAL_H/2+extra)/cam.zoom+T*2;
+    const viewport=state.homeLevel?renderTileBounds(map,cam.x,cam.y,cam.zoom):{c0:0,c1:map.cols,r0:0,r1:map.rows};
+    const visible=(c,r)=>c>=viewport.c0&&c<viewport.c1&&r>=viewport.r0&&r<viewport.r1;
 
     g.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
     const bgGrad = g.createRadialGradient(LOGICAL_W * 0.5, LOGICAL_H * 0.5, 80, LOGICAL_W * 0.5, LOGICAL_H * 0.5, LOGICAL_W * 0.75);
@@ -1167,6 +1621,13 @@
     g.translate(LOGICAL_W * 0.5, LOGICAL_H * 0.5);
     g.scale(cam.zoom, cam.zoom);
     g.translate(-cam.x, -cam.y);
+    actorPickFrame={state,inverse:g.getTransform().inverse(),camX:cam.x,camY:cam.y,zoom:cam.zoom,actors:[],bossLabel:null};
+    const useUnifiedBackdrop = Boolean(state.homeLevel && !(workerLabMode && workerLab?.chunks));
+    if (state.homeLevel && !useUnifiedBackdrop) {
+      const fd = state.frontDoor;
+      const surroundKey = `${map.cols}x${map.rows}:${fd?.c ?? 3}:${fd?.w ?? 2}`;
+      drawCachedWorldDecor(g, "outerSurround", surroundKey, p => drawOuterCavernSurround(p, map, T));
+    }
 
     const imminentStonePaths=new Map(state.heroes.filter(h=>h.active&&!h.ko&&
       h.pendingAction?.id==="stone_path").map(h=>[
@@ -1176,10 +1637,10 @@
     const movingFloor=(cell,c,r)=>cell.zone==="ember"||cell.zone==="crypt"||
       (cell.zone==="spikes"&&(cell.bridgeLife>0||imminentStonePaths.has(`${c},${r}`)));
     function paintFloor(g,pass=0,extra=0,bounds=null){
-    for (let r = bounds?.r0??0; r < (bounds?.r1??map.rows); r++) {
-      for (let c = bounds?.c0??0; c < (bounds?.c1??map.cols); c++) {
+    bounds=bounds||(extra?renderTileBounds(map,cam.x,cam.y,cam.zoom,extra):viewport);
+    for (let r = bounds.r0; r < bounds.r1; r++) {
+      for (let c = bounds.c0; c < bounds.c1; c++) {
         const cell = map.tiles[r][c];
-        if(!bounds&&state.homeLevel && !visible(c,r,extra))continue;
         if (cell.wall && !cell.furnitureId && !cell.fixtureId) continue;
         if(pass&&movingFloor(cell,c,r)!==(pass===2))continue;
         const x = c * T;
@@ -1189,6 +1650,10 @@
         // Base flagstone slab
         g.fillStyle = cell.homeColor || floorShades[hash];
         g.fillRect(x, y, T, T);
+        if (cell.homeRoom && !cell.homeTerrain && (c + r) % 2 === 1) {
+          g.fillStyle = "rgba(12, 8, 22, 0.08)";
+          g.fillRect(x, y, T, T);
+        }
 
         // Distinct, handcrafted natural cavern floors for South Bat Grotto & East Ancient Rift
         if(cell.homeTerrain&&cell.zone==="plain"&&!cell.road){
@@ -1476,11 +1941,12 @@
 
         // Only constructed flagstones have square mortar seams.
         if(!cell.homeTerrain||cell.road){
-          g.strokeStyle = "rgba(10, 13, 22, 0.45)";
-          g.lineWidth = 2;
+          const isHomeTile = Boolean(cell.homeRoom);
+          g.strokeStyle = isHomeTile ? "rgba(10, 8, 20, 0.34)" : "rgba(10, 13, 22, 0.45)";
+          g.lineWidth = isHomeTile ? 1.5 : 2;
           g.strokeRect(x, y, T, T);
-          g.strokeStyle = "rgba(255, 255, 255, 0.035)";
-          g.lineWidth = 1.5;
+          g.strokeStyle = isHomeTile ? "rgba(255, 228, 178, 0.025)" : "rgba(255, 255, 255, 0.035)";
+          g.lineWidth = 1.2;
           g.beginPath();
           g.moveTo(x + 2, y + T - 2); g.lineTo(x + 2, y + 2); g.lineTo(x + T - 2, y + 2);
           g.stroke();
@@ -1493,14 +1959,15 @@
     else if(workerLabMode&&workerLab?.chunks){
       drawStaticChunks(g,'floor',(cell,c,r)=>[cell.wall?1:0,cell.furnitureId||'',cell.fixtureId||'',cell.zone,cell.homeColor||'',cell.homeRoom||'',cell.homeTerrain||'',cell.road?1:0,cell.generatorId||'',cell.slope||'',cell.crushedByBoulder?1:0,movingFloor(cell,c,r)?1:0].join('|'),(p,bounds)=>paintFloor(p,1,0,bounds),gameLocale);
       paintFloor(g,2);
-    }else{
-      const appearance=[];
-      for(const row of map.tiles)for(const cell of row){
-        if(!visible(cell.c,cell.r))continue;
-        appearance.push(cell.c,cell.r,cell.wall?1:0,cell.furnitureId||'',cell.fixtureId||'',cell.zone,cell.homeColor||'',cell.homeRoom||'',cell.homeTerrain||'',cell.road?1:0,cell.generatorId||'',cell.slope||'',cell.crushedByBoulder?1:0,movingFloor(cell,cell.c,cell.r)?1:0);
-      }
-      const key=[map.wallsVersion,appearance.join('|')].join(';');
-      drawCachedWorldDecor(g,'floor',key,(p,extra)=>paintFloor(p,1,extra));
+    }else if(!useUnifiedBackdrop){
+      const view=decorViewport('floor'),bounds=renderTileBounds(map,view.cx,view.cy,view.zoom,view.margin+2);
+      const revision=tileAppearanceRevision('floor',map,bounds,(cell,c,r,take)=>{
+        take((cell.wall?1:0)|(cell.road?2:0)|(cell.crushedByBoulder?4:0)|(movingFloor(cell,c,r)?8:0));
+        take(cell.furnitureId);take(cell.fixtureId);take(cell.zone);take(cell.homeColor);take(cell.homeRoom);take(cell.homeTerrain);
+        take(cell.generatorId);take(cell.slope);
+      });
+      const key=[map.wallsVersion,revision,gameLocale].join(';');
+      drawCachedWorldDecor(g,'floor',key,p=>paintFloor(p,1,0,bounds),view);
       paintFloor(g,2);
     }
 
@@ -1561,41 +2028,51 @@
     g.restore();
 
     // 2. Wall drop shadows cast onto walkable tiles below/right
-    g.save();
-    g.fillStyle = "rgba(6, 9, 16, 0.44)";
-    for (let r = 0; r < map.rows; r++) {
-      for (let c = 0; c < map.cols; c++) {
-        const cell=map.tiles[r][c];
-        if(!cell.wall||cell.furnitureId||cell.fixtureId)continue;
-        const x = c * T;
-        const y = r * T;
-        if (r + 1 < map.rows && !map.tiles[r + 1][c].wall) {
-          g.fillRect(x + 8, y + T, T, 16);
-        }
-        if (c + 1 < map.cols && !map.tiles[r][c + 1].wall) {
-          g.fillRect(x + T, y + 10, 12, T - 4);
+    function paintWallDropShadows(targetCtx, bnds) {
+      targetCtx.save();
+      targetCtx.fillStyle = "rgba(6, 9, 16, 0.44)";
+      for (let r = bnds.r0; r < bnds.r1; r++) {
+        for (let c = bnds.c0; c < bnds.c1; c++) {
+          const cell=map.tiles[r][c];
+          if(!cell.wall||cell.furnitureId||cell.fixtureId)continue;
+          const x = c * T;
+          const y = r * T;
+          if (r + 1 < map.rows && !map.tiles[r + 1][c].wall) {
+            targetCtx.fillRect(x + 8, y + T, T, 16);
+          }
+          if (c + 1 < map.cols && !map.tiles[r][c + 1].wall) {
+            targetCtx.fillRect(x + T, y + 10, 12, T - 4);
+          }
         }
       }
+      targetCtx.restore();
     }
-    g.restore();
+    if (!useUnifiedBackdrop) paintWallDropShadows(g, viewport);
 
     // 3. Torchlight & Brazier Warm Lighting Pools (under walls/entities)
+    if (!drawWorld._warmGlowSprite) {
+      const sc = document.createElement("canvas"); sc.width = sc.height = 128;
+      const sg = sc.getContext("2d");
+      const grad = sg.createRadialGradient(64, 64, 3, 64, 64, 64);
+      grad.addColorStop(0, "rgba(255, 178, 84, 1)");
+      grad.addColorStop(0.55, "rgba(245, 125, 52, 0.42)");
+      grad.addColorStop(1, "rgba(245, 125, 52, 0)");
+      sg.fillStyle = grad; sg.fillRect(0, 0, 128, 128);
+      drawWorld._warmGlowSprite = sc;
+    }
     const drawLightGlow = (lx, ly, rad, alpha) => {
       const flicker = 1 + Math.sin(animTime * 6.5 + lx * 0.05) * 0.06;
       const rr = rad * flicker;
-      const grad = g.createRadialGradient(lx, ly, 6, lx, ly, rr);
-      grad.addColorStop(0, `rgba(255, 178, 84, ${alpha})`);
-      grad.addColorStop(0.55, `rgba(245, 125, 52, ${alpha * 0.42})`);
-      grad.addColorStop(1, "rgba(245, 125, 52, 0)");
-      g.fillStyle = grad;
-      g.beginPath(); g.arc(lx, ly, rr, 0, Math.PI * 2); g.fill();
+      g.save();
+      g.globalAlpha = alpha;
+      g.drawImage(drawWorld._warmGlowSprite, lx - rr, ly - rr, rr * 2, rr * 2);
+      g.restore();
     };
     drawLightGlow(DMap.ENTRANCE_WORLD.x, DMap.ENTRANCE_WORLD.y, 175, 0.20);
     if(!state.homeLevel)drawLightGlow(bossHaloPos.x, bossHaloPos.y, 240, 0.28);
-    for (let r = 0; r < map.rows; r++) {
-      for (let c = 0; c < map.cols; c++) {
+    for (let r = viewport.r0; r < viewport.r1; r++) {
+      for (let c = viewport.c0; c < viewport.c1; c++) {
         const cell = map.tiles[r][c];
-        if(state.homeLevel && !visible(c,r))continue;
         if (!cell.wall && cell.brazier) {
           const pos = DMap.cellToWorld(c, r);
           drawLightGlow(pos.x - 24, pos.y - 24, 185, 0.24);
@@ -1615,10 +2092,10 @@
       if(r===map.rows-1&&((c>=7&&c<=9)||(c>=22&&c<=24))&&state.unlockedWings?.includes("south"))return "south_approach";
       return false;
     };
-    for (let r = bounds?.r0??0; r < (bounds?.r1??map.rows); r++) {
-      for (let c = bounds?.c0??0; c < (bounds?.c1??map.cols); c++) {
+    bounds=bounds||(extra?renderTileBounds(map,cam.x,cam.y,cam.zoom,extra):viewport);
+    for (let r = bounds.r0; r < bounds.r1; r++) {
+      for (let c = bounds.c0; c < bounds.c1; c++) {
         const cell = map.tiles[r][c];
-        if(!bounds&&state.homeLevel && !visible(c,r,extra))continue;
         if (!cell.wall || cell.furnitureId || cell.fixtureId) continue;
         if(state.homeLevel&&Boolean(cell.playerBuilt)!==builtPass)continue;
         const x = c * T;
@@ -1885,6 +2362,7 @@
 
     g.restore();
     }
+    let masonryKey;
     function drawMasonryWalls(builtPass=false){
       if(!state.homeLevel){paintMasonryWalls(g,builtPass);return;}
       const index=builtPass?1:0;
@@ -1894,14 +2372,50 @@
       }
       // Thermal appearance and furniture footprints can change without a
       // wall-version increment. Include those in the invalidation signature.
-      const appearance=[];
-      for(const row of map.tiles)for(const t of row)if(t.wall){
-        appearance.push(t.c,t.r,t.playerBuilt?1:0,t.furnitureId||'',t.fixtureId||'',t.rockWing||'',t.bedrock?1:0,t.naturalBreachWall?1:0,t.buildMaterial||'',t.sooted?1:0,(t.frostUntil||0)>state.time?1:0);
+      if(masonryKey===undefined){
+        const revision=tileAppearanceRevision('masonry',map,{c0:0,c1:map.cols,r0:0,r1:map.rows},(t,c,r,take)=>{
+          // Bounds and the per-cell wall flag already encode wall positions.
+          // Pack independent booleans without losing any information.
+          if(!t.wall){take(0);return;}
+          take(1|(t.playerBuilt?2:0)|(t.bedrock?4:0)|(t.naturalBreachWall?8:0)|(t.sooted?16:0)|((t.frostUntil||0)>state.time?32:0));
+          take(t.furnitureId);take(t.fixtureId);take(t.rockWing);take(t.buildMaterial);
+        });
+        masonryKey=[map.wallsVersion,state.unlockedWings?.join(','),revision].join(';');
       }
-      const key=[map.wallsVersion,state.unlockedWings?.join(','),appearance.join('|')].join(';');
-      drawCachedWorldDecor(g,'masonry'+index,key,(p,extra)=>paintMasonryWalls(p,builtPass,extra));
+      const name='masonry'+index,view=decorViewport(name);
+      const bounds=renderTileBounds(map,view.cx,view.cy,view.zoom,view.margin+2);
+      drawCachedWorldDecor(g,name,masonryKey,p=>paintMasonryWalls(p,builtPass,0,bounds),view);
     }
-    drawMasonryWalls(false);
+    if (useUnifiedBackdrop) {
+      const rooms = map.homeRooms.filter(r => !["east", "south"].includes(r.id));
+      const staticRooms = rooms.filter(r => r.id !== "bath");
+      const bed = DMap.getHomeBed(map);
+      const fd = state.frontDoor;
+      const view = decorViewport("worldBackdrop");
+      const bounds = view.fullWorld ? { c0: 0, c1: map.cols, r0: 0, r1: map.rows } : renderTileBounds(map, view.cx, view.cy, view.zoom, view.margin + 2);
+      const floorRev = tileAppearanceRevision("floor", map, bounds, (cell, c, r, take) => {
+        take((cell.wall ? 1 : 0) | (cell.road ? 2 : 0) | (cell.crushedByBoulder ? 4 : 0) | (movingFloor(cell, c, r) ? 8 : 0));
+        take(cell.furnitureId); take(cell.fixtureId); take(cell.zone); take(cell.homeColor); take(cell.homeRoom); take(cell.homeTerrain);
+        take(cell.generatorId); take(cell.slope);
+      });
+      const masonryRev = tileAppearanceRevision("masonry", map, { c0: 0, c1: map.cols, r0: 0, r1: map.rows }, (t, c, r, take) => {
+        if (!t.wall) { take(0); return; }
+        take(1 | (t.playerBuilt ? 2 : 0) | (t.bedrock ? 4 : 0) | (t.naturalBreachWall ? 8 : 0) | (t.sooted ? 16 : 0) | ((t.frostUntil || 0) > state.time ? 32 : 0));
+        take(t.furnitureId); take(t.fixtureId); take(t.rockWing); take(t.buildMaterial);
+      });
+      const backdropKey = `${map.cols}x${map.rows}:${fd?.c ?? 3}:${fd?.w ?? 2}:${map.wallsVersion}:${floorRev}:${masonryRev}:${state.unlockedWings?.join(",")}:${staticRooms.length}:${map.bedroomLayoutRevision || 0}:${map.residenceRevision || 0}:${bed ? `${bed.c},${bed.r},${bed.w},${bed.h}` : ""}:${gameLocale}`;
+      drawCachedWorldDecor(g, "worldBackdrop", backdropKey, p => {
+        drawOuterCavernSurround(p, map, T);
+        paintFloor(p, 1, 0, bounds);
+        paintWallDropShadows(p, bounds);
+        paintMasonryWalls(p, false, 0, bounds);
+        window.drawHomeInterior(p, { ...state, map: { ...map, homeRooms: staticRooms } }, cam.zoom, { skipStandingProps: true, skipHoard: true });
+        paintMasonryWalls(p, true, 0, bounds);
+      }, view);
+      paintFloor(g, 2);
+    } else {
+      drawMasonryWalls(false);
+    }
 
     // Sealed Wing Expansion Blueprint Callouts (readable across zoom levels)
     if (DMap.EXPANSION_WINGS) {
@@ -1935,19 +2449,24 @@
 
     if (state.homeLevel) {
       const rooms=map.homeRooms.filter(r=>!["east","south"].includes(r.id));
-      const staticRooms=rooms.filter(r=>r.id!=="bath");
-      const decorKey=JSON.stringify([staticRooms,map.bedroomLayoutRevision,map.residenceRevision,DMap.getHomeBed(map)]);
-      drawCachedWorldDecor(g,'rooms',decorKey,p=>window.drawHomeInterior(p,{...state,map:{...map,homeRooms:staticRooms}},cam.zoom,{skipStandingProps:true,skipHoard:true}));
+      if (!useUnifiedBackdrop) {
+        const staticRooms=rooms.filter(r=>r.id!=="bath");
+        const bed=DMap.getHomeBed(map);
+        const decorKey=`${staticRooms.length}:${map.bedroomLayoutRevision||0}:${map.residenceRevision||0}:${bed?`${bed.c},${bed.r},${bed.w},${bed.h}`:""}`;
+        drawCachedWorldDecor(g,'rooms',decorKey,p=>window.drawHomeInterior(p,{...state,map:{...map,homeRooms:staticRooms}},cam.zoom,{skipStandingProps:true,skipHoard:true}));
+      }
       const bathRooms=rooms.filter(r=>r.id==='bath'&&Math.abs((r.c+r.w*.5)*T-cam.x)<LOGICAL_W/(2*cam.zoom)+r.w*T*.5+T&&Math.abs((r.r+r.h*.5)*T-cam.y)<LOGICAL_H/(2*cam.zoom)+r.h*T*.5+T);
       if(bathRooms.length)window.drawHomeInterior(g,{...state,map:{...map,homeRooms:bathRooms}},cam.zoom,{skipStandingProps:true,skipHoard:true});
       window.EstateProps.drawVaultHoard(g,state);
       // One renderer for every actual buildable geothermal cell, including
       // the bath. Draw after room art so decoration cannot hide the sockets.
-      for(const row of map.tiles)for(const cell of row)if(cell.geothermalSite&&!cell.wall)
-        window.EstateBuildArt.drawGeothermal(g,cell,T,animTime,mode==='build_generator');
+      for(let r=viewport.r0;r<viewport.r1;r++)for(let c=viewport.c0;c<viewport.c1;c++){
+        const cell=map.tiles[r][c];
+        if(cell.geothermalSite&&!cell.wall)window.EstateBuildArt.drawGeothermal(g,cell,T,animTime,mode==='build_generator');
+      }
       // Reuse the same opaque brick material, above carpets, gilded borders,
       // room lights and decorative floor geometry, before damage indicators.
-      drawMasonryWalls(true);
+      if (!useUnifiedBackdrop) drawMasonryWalls(true);
       window.EstateProps.drawPlanning(g,state,T);
       // Leave the natural floor free of repeated region captions.
       // Draw on free ground only, behind actors and actual chests.
@@ -2077,8 +2596,9 @@
 
     // Installed floor mechanisms sit ABOVE decorative carpets, room inlays
     // and road planning art, but BELOW other traps, fluids and actors.
-    for(const row of map.tiles)for(const cell of row){
-      if(cell.wall||(!cell.conveyor&&!cell.slope)||state.homeLevel&&!visible(cell.c,cell.r))continue;
+    for(let r=viewport.r0;r<viewport.r1;r++)for(let c=viewport.c0;c<viewport.c1;c++){
+      const cell=map.tiles[r][c];
+      if(cell.wall||(!cell.conveyor&&!cell.slope))continue;
       const x=cell.c*T,y=cell.r*T;
         // Composable conveyor tile: a real directional force on stones, not
         // an invisible pre-scripted roll-to-hit trigger.
@@ -2156,10 +2676,9 @@
       g.restore();
     }
     // 5. Braziers (standing corner iron torch pillars)
-    for (let r = 0; r < map.rows; r++) {
-      for (let c = 0; c < map.cols; c++) {
+    for (let r = viewport.r0; r < viewport.r1; r++) {
+      for (let c = viewport.c0; c < viewport.c1; c++) {
         const cell = map.tiles[r][c];
-        if(state.homeLevel && !visible(c,r))continue;
         if (cell.wall || !cell.brazier) continue;
         const bx = c * T + 22;
         const by = r * T + 24;
@@ -2237,7 +2756,7 @@
           else if(mode==="demolish")label=wallSite.label;
           else if(mode==="move_structure")label=structureMoveSource?tr("点击放置","Place here"):tr("点击选择","Select object");
           else if(mode==="repair_structure")label=tr("点击修理","Repair");
-          else if (["build_wall","build_barricade"].includes(mode)) label = hCell.wall ? (hCell.playerBuilt?"🔨 拆除 · 收入库存":"🔨 拆除（回收1建材）") : (mode==="build_barricade"?`🪵 木障 · ${wallSite?.brickCost??3}建材`: `🧱 石墙 · ${wallSite?.brickCost??3}建材${wallSite?.goldCost?`+${wallSite.goldCost}金`:""}`);
+          else if (["build_wall","build_barricade"].includes(mode)) label = mode==="build_barricade"?`🪵 木障 · ${wallSite?.brickCost??3}建材`: `🧱 石墙 · ${wallSite?.brickCost??3}建材${wallSite?.goldCost?`+${wallSite.goldCost}金`:""}`;
           else if (mode === "build_gate_a") label = "🚪 放置/切换 A闸门";
           else if (mode === "build_gate_b") label = "🚪 放置/切换 B闸门";
           else if (mode === "build_slope") label = hCell.slope ? "🪜 点击旋转下坡方向 / 拆除" : "🪜 修筑阶梯坡道 (4金·顺坡加速滚石)";
@@ -2367,7 +2886,14 @@
     }
 
     // 11. Fire Zones
-    for(const fz of state.fireZones)Sprites.drawCombatFireZone(g,fz,state.time);
+    const viewPad = T * 1.5;
+    const vx0 = cam.x - LOGICAL_W / (2 * cam.zoom) - viewPad, vx1 = cam.x + LOGICAL_W / (2 * cam.zoom) + viewPad;
+    const vy0 = cam.y - LOGICAL_H / (2 * cam.zoom) - viewPad, vy1 = cam.y + LOGICAL_H / (2 * cam.zoom) + viewPad;
+    for(const fz of state.fireZones){
+      const fr=(fz.radius||60)+24;
+      if(fz.x+fr<vx0||fz.x-fr>vx1||fz.y+fr<vy0||fz.y-fr>vy1)continue;
+      Sprites.drawCombatFireZone(g,fz,state.time);
+    }
     // Fixed world-space frost warning. No prediction of an actor's future position.
     for(const h of state.heroes){
       const a=h.pendingAction;
@@ -2386,6 +2912,10 @@
     // so unactivated floor spikes and closed trapdoors are visibly submerged when flooded.
     const isFlushTrap=(t)=>t==="t_spikes"||t==="t_trapdoor"||t==="t_lava_pit"||t==="t_shock"||t==="t_frost_bomb";
     const renderTrapEntry=(tr)=>{
+      // Two whole tiles of padding retain direction arrows, labels and the
+      // device's visible extent at the viewport edge.
+      const cell=DMap.worldToCell(tr.x,tr.y);
+      if(state.homeLevel&&!visible(cell.c,cell.r))return;
       const def = Sim.getTrapDef(tr.type);
       if (!def||tr.type==="t_mimic"||Sim.isPitBottomSpike(state,tr)) return; // The physical chest IS the mimic; never cover it with a trap tile.
       g.save();
@@ -2534,7 +3064,7 @@
     const iceHoles=(state.traps||[]).filter(t=>(t.pitStage==="open"||t.iceBroken)&&(t.type==="t_trapdoor"||t.type==="t_lava_pit")&&!Sim.iceSupportsPit(state,t));
     for(const tr of state.traps||[])if(Sim.spikeIsLive(state,tr)&&!iceHoles.some(t=>t.x===tr.x&&t.y===tr.y))iceHoles.push(tr);
     clipShaftSurface(iceHoles);
-    if(window.CombatVFX?.iceSheet&&state.iceZones?.length)window.CombatVFX.iceSheet(g,state.iceZones,waterAnimTime,null,state,electricAnimTime);
+    if(window.CombatVFX?.iceSheet&&state.iceZones?.length)window.CombatVFX.iceSheet(g,state.iceZones,waterAnimTime,null,state,electricAnimTime,waterView);
     g.restore();
     for(const tr of openShafts)if(tr.iceStress>0&&Sim.iceSupportsPit(state,tr))window.CombatVFX?.iceBridgeCracks(g,tr,T);
     clipShaftSurface();
@@ -2549,6 +3079,8 @@
     }
     g.restore();
     for(const cloud of state.gasClouds||[]){
+      const cr=(cloud.radius||80)+48;
+      if(cloud.x+cr<waterView.left||cloud.x-cr>waterView.right||cloud.y+cr<waterView.top||cloud.y-cr>waterView.bottom)continue;
       window.CombatVFX.gas(g,cloud,state.time);
       g.save();g.globalAlpha*=Math.min(1,cloud.life/1.2);
       g.font="bold 16px Microsoft YaHei,sans-serif";
@@ -2556,8 +3088,202 @@
       g.fillText((globalThis.GameI18n?.text || (text=>text))("⚠可燃气体 · 避火"),cloud.x,cloud.y-cloud.radius*.76-30);
       g.restore();
     }
-    for(const sc of state.steamClouds||[])window.CombatVFX.steam(g,sc,state.time);
+    for(const sc of state.steamClouds||[]){
+      const sr=(sc.radius||80)+24;
+      if(sc.x+sr<waterView.left||sc.x-sr>waterView.right||sc.y+sr<waterView.top||sc.y-sr>waterView.bottom)continue;
+      window.CombatVFX.steam(g,sc,state.time);
+    }
     window.CombatVFX?.airflow?.(g,(state.airflowFx||[]).filter(f=>f.kind!=="bombBlast"));
+    // Directional battle scars (baked radial explosion blast crater, frost crystal, individual arrows)
+    if (state.battleScars?.length) {
+      const buildFireTexture = (r, seed) => {
+        // Bake once per scar into a 256x224 offscreen texture:
+        // radial blast shockwave streaks + recessed crater rim + organic smoke puffs + flying charred debris.
+        const reach = r * 1.95;
+        const w = 256, h = 224;
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        const cg = c.getContext("2d");
+        const cx = w * 0.46, cy = h * 0.5;
+        const sc = (w * 0.48) / reach;
+        let st = (seed * 2654435761) >>> 0;
+        const rnd = () => { st = (st * 1664525 + 1013904223) >>> 0; return (st >>> 8) / 16777216; };
+        const puff = (px, py, rad, inner, mid, outer) => {
+          const gr = cg.createRadialGradient(px, py, rad * 0.04, px, py, rad);
+          gr.addColorStop(0, inner);
+          gr.addColorStop(0.5, mid);
+          gr.addColorStop(1, outer);
+          cg.fillStyle = gr;
+          cg.beginPath(); cg.arc(px, py, rad, 0, Math.PI * 2); cg.fill();
+        };
+
+        // 1. Wide shockwave soot ring (soft outer blast pressure rim)
+        const ringR = r * 1.18 * sc;
+        const ringG = cg.createRadialGradient(cx, cy, ringR * 0.42, cx, cy, ringR * 1.32);
+        ringG.addColorStop(0, "rgba(18, 10, 14, 0.34)");
+        ringG.addColorStop(0.52, "rgba(28, 14, 16, 0.24)");
+        ringG.addColorStop(0.78, "rgba(42, 18, 16, 0.14)");
+        ringG.addColorStop(1, "rgba(20, 10, 14, 0)");
+        cg.save();
+        cg.translate(cx, cy); cg.scale(1.16, 0.90);
+        cg.fillStyle = ringG;
+        cg.beginPath(); cg.arc(0, 0, ringR * 1.32, 0, Math.PI * 2); cg.fill();
+        cg.restore();
+
+        // 2. High-velocity radial blast streaks (18 feathered soot plumes shooting outward from epicenter)
+        const streakCount = 18;
+        for (let k = 0; k < streakCount; k++) {
+          const a = (k / streakCount) * Math.PI * 2 + (rnd() - 0.5) * 0.26;
+          const dirBoost = Math.cos(a) > 0 ? 1.28 : 0.92;
+          const len = r * (0.95 + rnd() * 0.85) * dirBoost * sc;
+          const width = r * (0.10 + rnd() * 0.14) * sc;
+          const al = 0.18 + rnd() * 0.16;
+          cg.save();
+          cg.translate(cx, cy);
+          cg.rotate(a);
+          const sg = cg.createLinearGradient(0, 0, len, 0);
+          sg.addColorStop(0, `rgba(14, 8, 12, ${(al * 1.15).toFixed(3)})`);
+          sg.addColorStop(0.45, `rgba(26, 14, 16, ${(al * 0.72).toFixed(3)})`);
+          sg.addColorStop(1, "rgba(20, 10, 14, 0)");
+          cg.fillStyle = sg;
+          cg.beginPath();
+          cg.moveTo(0, -width * 0.42);
+          cg.quadraticCurveTo(len * 0.45, -width * 0.82, len, 0);
+          cg.quadraticCurveTo(len * 0.45, width * 0.82, 0, width * 0.42);
+          cg.closePath();
+          cg.fill();
+          cg.restore();
+        }
+
+        // 3. Organic overlapping mid-blast smoke & warm burnt-sienna scorch puffs
+        for (let k = 0; k < 16; k++) {
+          const a = rnd() * Math.PI * 2;
+          const dist = Math.pow(rnd(), 0.75) * r * 0.72 * sc;
+          const px = cx + Math.cos(a) * dist * 1.14;
+          const py = cy + Math.sin(a) * dist * 0.88;
+          const rad = r * (0.22 + rnd() * 0.26) * sc;
+          const warm = k % 3 === 0;
+          const al = warm ? (0.14 + rnd() * 0.10) : (0.12 + rnd() * 0.12);
+          puff(px, py, rad,
+            warm ? `rgba(116,44,20,${al.toFixed(3)})` : `rgba(16,10,14,${al.toFixed(3)})`,
+            warm ? `rgba(68,24,16,${(al * 0.42).toFixed(3)})` : `rgba(22,12,16,${(al * 0.45).toFixed(3)})`,
+            "rgba(16,10,14,0)");
+        }
+
+        // 4. Recessed explosion crater core (subtle lower-right rim highlight + deep sunken dark pit)
+        const pitR = r * 0.42 * sc;
+        cg.save();
+        cg.translate(cx, cy); cg.scale(1.12, 0.88);
+        // Subtle blown-out crater lip highlight on bottom-right edge for sunken depth
+        const lipG = cg.createRadialGradient(pitR * 0.18, pitR * 0.22, pitR * 0.55, 0, 0, pitR * 1.32);
+        lipG.addColorStop(0, "rgba(0,0,0,0)");
+        lipG.addColorStop(0.72, "rgba(218, 178, 146, 0.18)");
+        lipG.addColorStop(1, "rgba(218, 178, 146, 0)");
+        cg.fillStyle = lipG;
+        cg.beginPath(); cg.arc(0, 0, pitR * 1.32, 0, Math.PI * 2); cg.fill();
+        // Deep sunken dark charcoal pit
+        const pitG = cg.createRadialGradient(-pitR * 0.12, -pitR * 0.12, pitR * 0.08, 0, 0, pitR * 1.05);
+        pitG.addColorStop(0, "rgba(8, 5, 10, 0.86)");
+        pitG.addColorStop(0.58, "rgba(18, 11, 16, 0.68)");
+        pitG.addColorStop(0.88, "rgba(38, 22, 22, 0.28)");
+        pitG.addColorStop(1, "rgba(20, 12, 16, 0)");
+        cg.fillStyle = pitG;
+        cg.beginPath(); cg.arc(0, 0, pitR * 1.05, 0, Math.PI * 2); cg.fill();
+        cg.restore();
+
+        // 5. Tapered organic floor fissures radiating from the sunken pit (fading naturally outward)
+        const crackCount = 7;
+        for (let k = 0; k < crackCount; k++) {
+          const a = (k / crackCount) * Math.PI * 2 + (rnd() - 0.5) * 0.42;
+          const l1 = r * (0.36 + rnd() * 0.22) * sc;
+          const l2 = r * (0.72 + rnd() * 0.44) * sc;
+          const a2 = a + (rnd() - 0.5) * 0.36;
+          const x0 = cx + Math.cos(a) * pitR * 0.35, y0 = cy + Math.sin(a) * pitR * 0.28;
+          const x1 = cx + Math.cos(a) * l1 * 1.12, y1 = cy + Math.sin(a) * l1 * 0.88;
+          const x2 = cx + Math.cos(a2) * l2 * 1.16, y2 = cy + Math.sin(a2) * l2 * 0.90;
+          const cgLine = cg.createLinearGradient(x0, y0, x2, y2);
+          cgLine.addColorStop(0, "rgba(10, 6, 12, 0.72)");
+          cgLine.addColorStop(0.6, "rgba(16, 10, 14, 0.38)");
+          cgLine.addColorStop(1, "rgba(16, 10, 14, 0)");
+          // Faint bevel highlight beside crack
+          cg.strokeStyle = "rgba(220, 186, 158, 0.13)";
+          cg.lineWidth = 2.0; cg.lineCap = "round"; cg.lineJoin = "round";
+          cg.beginPath(); cg.moveTo(x0 + 1, y0 + 1.2); cg.lineTo(x1 + 1, y1 + 1.2); cg.lineTo(x2 + 1, y2 + 1.2); cg.stroke();
+          cg.strokeStyle = cgLine;
+          cg.lineWidth = 1.8;
+          cg.beginPath(); cg.moveTo(x0, y0); cg.lineTo(x1, y1); cg.lineTo(x2, y2); cg.stroke();
+        }
+
+        // 6. Blasted debris chips, soot dust & faint warm ember flecks at epicenter
+        for (let k = 0; k < 68; k++) {
+          const a = rnd() * Math.PI * 2;
+          const dist = Math.pow(rnd(), 0.72) * r * 1.38 * sc;
+          const dirBoost = Math.cos(a) > 0 ? 1.24 : 0.92;
+          const px = cx + Math.cos(a) * dist * dirBoost;
+          const py = cy + Math.sin(a) * dist * 0.88;
+          const grR = (0.9 + rnd() * 2.4) * sc;
+          if (k < 6) {
+            // Subtle warm embers inside crater pit
+            const ea = rnd() * Math.PI * 2, ed = rnd() * pitR * 0.58;
+            puff(cx + Math.cos(ea) * ed, cy + Math.sin(ea) * ed * 0.85, 3.6 * sc, "rgba(255,148,54,0.62)", "rgba(220,86,28,0.22)", "rgba(220,86,28,0)");
+          } else {
+            cg.fillStyle = k % 5 === 0
+              ? `rgba(88,76,78,${(0.28 + rnd() * 0.25).toFixed(2)})`
+              : `rgba(18,10,14,${(0.22 + rnd() * 0.30).toFixed(2)})`;
+            cg.beginPath();
+            cg.ellipse(px, py, grR * 1.3, grR * 0.75, a, 0, Math.PI * 2);
+            cg.fill();
+          }
+        }
+        const dw = reach * 2.08, dh = reach * 2.08 * (h / w);
+        return { canvas: c, dw, dh, ox: -dw * 0.46, oy: -dh * 0.5 };
+      };
+      const scars = state.battleScars;
+      const fireCache = drawWorld._fireScarCache || (drawWorld._fireScarCache = new WeakMap());
+      for (let i = 0; i < scars.length; i++) {
+        const s = scars[i];
+        if (s._tex) delete s._tex;
+        const r = s.radius || 52;
+        if (s.x + r * 2.2 < waterView.left || s.x - r * 2.2 > waterView.right || s.y + r * 2.2 < waterView.top || s.y - r * 2.2 > waterView.bottom) continue;
+        g.save();
+        g.translate(s.x, s.y);
+        g.rotate(s.angle || 0);
+        if (s.kind === "fire") {
+          let tex = fireCache.get(s);
+          if (!tex) { tex = buildFireTexture(r, s.seed || (i + 17)); fireCache.set(s, tex); }
+          g.drawImage(tex.canvas, tex.ox, tex.oy, tex.dw, tex.dh);
+        } else if (s.kind === "frost") {
+          g.fillStyle = "rgba(148, 218, 250, 0.20)";
+          g.beginPath(); g.ellipse(0, 0, r * 0.85, r * 0.68, 0, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = "rgba(214, 246, 255, 0.36)";
+          g.lineWidth = 1.3; g.lineCap = "round";
+          g.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = k * Math.PI / 3;
+            g.moveTo(0, 0); g.lineTo(Math.cos(a) * r * 0.52, Math.sin(a) * r * 0.52);
+          }
+          g.stroke();
+        } else if (s.kind === "arrow") {
+          // Single cleanly drawn embedded arrow (spaced out rather than clumped)
+          g.strokeStyle = "rgba(12, 8, 16, 0.36)"; g.lineWidth = 2.4; g.lineCap = "round";
+          g.beginPath(); g.moveTo(-14, 3); g.lineTo(12, 3); g.stroke();
+          // Impact chip
+          g.fillStyle = "rgba(18, 12, 16, 0.62)";
+          g.beginPath(); g.ellipse(12, 0, 3.2, 2.0, 0, 0, Math.PI * 2); g.fill();
+          // Steel arrowhead tip
+          g.fillStyle = "#9aa4b4";
+          g.beginPath(); g.moveTo(13, 0); g.lineTo(7, -2.8); g.lineTo(8.5, 0); g.lineTo(7, 2.8); g.closePath(); g.fill();
+          // Warm wooden shaft
+          g.strokeStyle = "#b8824d"; g.lineWidth = 2.0;
+          g.beginPath(); g.moveTo(-14, 0); g.lineTo(9, 0); g.stroke();
+          // Split cream fletching feather
+          g.fillStyle = "#e8dfd0";
+          g.beginPath(); g.moveTo(-16, -4); g.lineTo(-9, -0.8); g.lineTo(-12, -0.8); g.closePath(); g.fill();
+          g.beginPath(); g.moveTo(-16, 4); g.lineTo(-9, 0.8); g.lineTo(-12, 0.8); g.closePath(); g.fill();
+        }
+        g.restore();
+      }
+    }
     // Standing furniture, throne, bookshelf, and slot machine sit above floor water/ice.
     if(state.homeLevel&&window.drawHomeStandingProps){
       const furnitureKey=JSON.stringify([map.wallsVersion,state.gold,DMap.getVaultFloor(map,state.gates).key,
@@ -2776,22 +3502,23 @@
       const bossView = seated || bathing || lying || { x:state.bossX, y:state.bossY };
       if(!seated?.westSeat){g.save();g.fillStyle='rgba(0,0,0,.4)';g.beginPath();
       g.ellipse(bossView.x,bossView.y+3,30,9,0,0,Math.PI*2);g.fill();g.restore();}
-      if(seated?.westSeat){
-        CharacterRuntime.drawOwnerWestSeat(g,seated.x,seated.y,.92,animTime);
-      }else if(seated){
-        g.save();g.translate(seated.x,seated.y);
-        g.scale(seated.facing,1);
-        Sprites.drawDemonLordCharacter(g,0,0,.92,animTime,'chair',state.bossHp/state.bossMaxHp>.35?(state.phase==='battle'?'angry':'chill'):'shock',ownerViewOptions);
-        g.restore();drawChairForeground(g,seated);
-      }else if(bathing){
-        Sprites.drawDemonLordCharacter(g,bathing.x,bathing.y,.92,animTime,"bath","chill");
-      }else if(lying){
-        g.save();g.translate(lying.x,lying.y);
-        if(lying.bedDirection)g.rotate(lying.bedDirection*Math.PI/2);
-        Sprites.drawDemonLordCharacter(g,0,0,.92,animTime,"chair","chill",ownerViewOptions);
-        g.restore();
-        drawRestingBlanket(g,lying);
-      }else Sprites.drawDemonLordCharacter(g,state.bossX,state.bossY,.92,animTime,'idle',state.bossHp/state.bossMaxHp>.35?(state.phase==='battle'?'angry':'chill'):'shock',ownerViewOptions);
+      const paintOwner=(g)=>{
+        if(seated?.westSeat)CharacterRuntime.drawOwnerWestSeat(g,seated.x,seated.y,.92,animTime);
+        else if(seated){
+          g.save();g.translate(seated.x,seated.y);g.scale(seated.facing,1);
+          Sprites.drawDemonLordCharacter(g,0,0,.92,animTime,'chair',state.bossHp/state.bossMaxHp>.35?(state.phase==='battle'?'angry':'chill'):'shock',ownerViewOptions);
+          g.restore();
+        }else if(bathing)Sprites.drawDemonLordCharacter(g,bathing.x,bathing.y,.92,animTime,"bath","chill");
+        else if(lying){
+          g.save();g.translate(lying.x,lying.y);
+          if(lying.bedDirection)g.rotate(lying.bedDirection*Math.PI/2);
+          Sprites.drawDemonLordCharacter(g,0,0,.92,animTime,"chair","chill",ownerViewOptions);
+          g.restore();
+        }else Sprites.drawDemonLordCharacter(g,bossView.x,bossView.y,.92,animTime,'idle',state.bossHp/state.bossMaxHp>.35?(state.phase==='battle'?'angry':'chill'):'shock',ownerViewOptions);
+      };
+      recordActorPick(g,"boss","boss",bossView,paintOwner);paintOwner(g);
+      if(seated&&!seated.westSeat)drawChairForeground(g,seated);
+      if(lying)drawRestingBlanket(g,lying);
     }else Sprites.drawDemonLordBoss(g,state.bossX,state.bossY,.96,animTime,state.bossHp/state.bossMaxHp,ownerViewOptions);
     const bossDisplay = state.homeLevel ? (seatedVisual(state.bossSeat) || bathRestVisual(state) || bedRestVisual(state) || {x:state.bossX,y:state.bossY}) : {x:state.bossX,y:state.bossY};    if((state.bossHitFlash||0)>0){
       const f=Math.max(0,Math.min(1,state.bossHitFlash/.48));
@@ -2824,7 +3551,7 @@
       else {const end=state.bossOrder.path.at(-1);g.strokeRect(end.x-12,end.y-12,24,24);}
       g.restore();
     }
-    drawBar(g, bossDisplay.x, bossDisplay.y + 14, 82, 9, state.bossHp, state.bossMaxHp, "#ef665b", "Aldren");
+
 
 
     const monsterById = new Map(state.monsters.filter(m => m.bodyHp > 0 && !m.awayOnRaid).map(m => [m.id,m]));
@@ -3043,17 +3770,28 @@
     const sortedMonsters = state.monsters.slice().sort((a, b) => a.y - b.y);
     const dragonMouths=new Map();
     function drawBattleMonster(m) {
-      const meta = Sim.computeMonsterMeta(m.headHp > 0 ? m.headId : null, m.bodyId, m.legHp > 0 ? m.legId : null, m, state.map);
+      const isSel = selectedUnit && selectedUnit.kind === "monster" && selectedUnit.id === m.id;
+      // Only the selected/idle-unit labels need full combat statistics.
+      // The battle sprite itself needs just the same weight/support balance.
+      const legId=m.legHp>0?m.legId:null;
+      const meta = !fighting||isSel ? Sim.computeMonsterMeta(m.headHp > 0 ? m.headId : null, m.bodyId, legId, m, state.map) : null;
+      const leg=meta?null:(legId?Sim.getLeg(legId):null);
+      const diff=meta||!leg?0:Sim.getBody(m.bodyId).weight-leg.support;
+      const stability=meta?meta.stability:!leg?"legless":diff>0?"overload":diff<0?"super":"balanced";
       const captive = captives.get(m.id);
       const mView = m.seat ? "front" : (Sim.getMonsterView ? Sim.getMonsterView(m, state.time) : "front");
       const battlePose = {time:state.time,view:mView,captive,tethered:tethered.has(m.id),chainOut:chainsOut.has(m.id),onDragonMouth:pt=>dragonMouths.set(m.id,pt)};
       if(m.stoneRide?.stage==="roll")battlePose.locomotion={speed:55,travel:m.stoneRide.worked*55,dirX:m.stoneRide.dx};
-      const isSel = selectedUnit && selectedUnit.kind === "monster" && selectedUnit.id === m.id;
       if (state.homeLevel && m.bodyHp <= 0) {
         // Corpses remain visible only during the brief recovery window.
         // Keep a clickable marker until the player recovers the remains.
-        g.save();g.fillStyle="#d2b3a0";g.textAlign="center";g.font="bold 14px Microsoft YaHei,sans-serif";
-        if(!fighting||isSel)g.fillText((globalThis.GameI18n?.text || (text=>text))("☠ 遗骸"),m.x,m.y-20);
+        g.save();
+        if(m.nativeKind){
+          g.fillStyle="rgba(12,10,16,0.34)";
+          g.beginPath();g.ellipse(m.x,m.y+2,22,8,0,0,Math.PI*2);g.fill();
+        }
+        g.fillStyle="#d2b3a0";g.textAlign="center";g.font="bold 14px Microsoft YaHei,sans-serif";
+        if(!fighting||isSel)g.fillText((globalThis.GameI18n?.text || (text=>text))("☠ 遗骸"),m.x,m.nativeKind?m.y-6:m.y-20);
         if(isSel){g.strokeStyle="#ffd478";g.lineWidth=2.5;g.setLineDash([6,5]);g.beginPath();g.arc(m.x,m.y,31,0,Math.PI*2);g.stroke();}
         g.restore();return;
       }
@@ -3189,15 +3927,20 @@
       } else if (mFrozenFull) {
         g.filter = "saturate(0.75) brightness(1.08) hue-rotate(-8deg)";
       }
-      if(seated){
-        // Keep the original sprite dimensions. Chair front rails mask the
-        // lower legs instead of compressing the entire monster vertically.
-        g.save();g.translate(seated.x,seated.y);
-        if(m.nativeKind)Sprites.drawNaturalMonster(g,0,0,.68,m.nativeKind,mPoseT,"chill",m.facing);
-        else Sprites.drawModularMonster(g,0,0,.56,m,mPoseT,meta.stability,mDrawPose);
-        g.restore();drawChairForeground(g,seated);
-      } else if(m.nativeKind)Sprites.drawNaturalMonster(g,m.x,m.y,.68,m.nativeKind,mPoseT,m.hitFlash>0&&!mPetrified?"panic":"chill",m.facing);
-      else Sprites.drawModularMonster(g,m.x,m.y,.56,m,mPoseT,meta.stability,mDrawPose);
+      const paintMonster=(g,picking=false)=>{
+        const model=picking?{...m,noShadow:true}:m;
+        const pose=picking?{...mDrawPose,onDragonMouth:null}:mDrawPose;
+        if(seated){
+          g.save();g.translate(seated.x,seated.y);
+          if(m.nativeKind)Sprites.drawNaturalMonster(g,0,0,.68,m.nativeKind,mPoseT,"chill",m.facing);
+          else Sprites.drawModularMonster(g,0,0,.56,model,mPoseT,stability,pose);
+          g.restore();
+        }else if(m.nativeKind)Sprites.drawNaturalMonster(g,m.x,m.y,.68,m.nativeKind,mPoseT,m.hitFlash>0&&!mPetrified?"panic":"chill",m.facing);
+        else Sprites.drawModularMonster(g,m.x,m.y,.56,model,mPoseT,stability,pose);
+      };
+      if(!m.awayOnRaid&&m.bodyHp>0)recordActorPick(g,"monster",m.id,monsterView,paintMonster);
+      paintMonster(g);
+      if(seated)drawChairForeground(g,seated);
       g.restore();
       // The gold tread is charged, not selected: Tesla coil arcs & ionized sparks
       // follow the feet instead of a dashed ground ring. No gameplay RNG is consumed.
@@ -3560,6 +4303,12 @@
     const machinePose=window.MachineHaul?.pose(state);
     if(machinePose&&!state.machineStolen)layers.push({y:machinePose.y,draw:()=>window.EstateProps.drawMachine(g,state)});
     layers.sort((a,b)=>a.y-b.y);for(const layer of layers)layer.draw();
+    drawBar(g, bossDisplay.x, bossDisplay.y + 14, 82, 9, state.bossHp, state.bossMaxHp, "#ef665b", "Aldren");
+    if(state.homeLevel){
+      const u=1/Math.max(.12,cam.zoom);g.save();g.font=`bold ${16*u}px Microsoft YaHei, sans-serif`;
+      const labelHalf=g.measureText("Aldren").width/2+3*u;g.restore();
+      actorPickFrame.bossLabel={x:bossDisplay.x,y:bossDisplay.y,labelHalf,labelTop:bossDisplay.y+23+3*u,labelBottom:bossDisplay.y+23+23*u};
+    }
     if(state.bossCarriedPart){const p=state.bossCarriedPart;Sprites.drawPartIcon(g,p.kind,p.id,state.bossX+15,state.bossY-28,.33,0);}
 
     for(const h of state.heroes){
@@ -3618,13 +4367,17 @@
     }
     Sprites.drawCombatBeams(g,state);
     for (const pt of (state.particles || [])) {
+      if(pt.x<vx0||pt.x>vx1||pt.y<vy0||pt.y>vy1)continue;
       window.CombatVFX.particle(g,pt);
     }
 
     // Non-text combat impacts: the contact point, physical direction, and
     // different response for a cut, metal collision, fire, and shield block.
     const impactScale=Math.min(1.75,Math.max(1,.82/Math.max(.25,cam.zoom)));
-    for(const fx of state.combatFx||[])Sprites.drawCombatImpact(g,fx,impactScale);
+    for(const fx of state.combatFx||[]){
+      if(fx.x<vx0||fx.x>vx1||fx.y<vy0||fx.y>vy1)continue;
+      Sprites.drawCombatImpact(g,fx,impactScale);
+    }
     for (const drop of (state.pickups || [])) {
       if(fighting){
         if(drop.gold>0){
@@ -3722,7 +4475,7 @@
     }
     if(state.phase==="battle"){
       const focusIds=new Set();
-      if(selectedUnit?.kind==="boss"&&state.bossArcaneOrder?.targetHeroId)focusIds.add(state.bossArcaneOrder.targetHeroId);
+      if(friendlySelectionIds().includes('boss')&&state.bossArcaneOrder?.targetHeroId)focusIds.add(state.bossArcaneOrder.targetHeroId);
       if(selectedUnit?.kind==="monster"||selectedUnit?.kind==="friendly_group"){
         for(const m of state.monsters)if(friendlySelectionIds().includes(m.id)&&m.order?.type==="attack")focusIds.add(m.order.targetId);
       }
@@ -3861,11 +4614,31 @@
       const f=state.map.homeFurniture.find(f=>f.id===selectedFurnitureId);
       if(f){g.save();g.strokeStyle='#e8ce86';g.lineWidth=3/cam.zoom;g.setLineDash(f.removed?[12,8]:[]);g.strokeRect(f.c*T+4,f.r*T+4,f.w*T-8,f.h*T-8);g.setLineDash([]);g.fillStyle='#f4dca5';g.font=`bold ${14/cam.zoom}px Microsoft YaHei,sans-serif`;g.textAlign='center';g.fillText((globalThis.GameI18n?.text || (text=>text))(`${f.name} · ${furnitureCondition(f)}`), (f.c+f.w/2)*T,f.r*T-12/cam.zoom);g.restore();}
     }
+    if(state.homeLevel) drawHomeAmbientLighting(g, map, T);
     drawChestLesson(g);
     drawHomeTutorialTarget(g);
     // Selection is a world-space overlay, never buried under mechanism art.
     if(Board)Board.draw(g,state,{selection:selectedUnit,zoom:cam.zoom});
     g.restore();
+    // Pre-baked low-res cinematic vignette in screen space (1 fast drawImage/frame).
+    if (state.homeLevel) {
+      if (!drawWorld._vignetteSprite) {
+        const vc = document.createElement("canvas");
+        vc.width = 256; vc.height = 144;
+        const vg = vc.getContext("2d");
+        const vgrad = vg.createRadialGradient(128, 72, 48, 128, 72, 152);
+        vgrad.addColorStop(0, "rgba(8, 10, 26, 0)");
+        vgrad.addColorStop(0.68, "rgba(8, 10, 26, 0.08)");
+        vgrad.addColorStop(1, "rgba(5, 8, 22, 0.34)");
+        vg.fillStyle = vgrad;
+        vg.fillRect(0, 0, 256, 144);
+        drawWorld._vignetteSprite = vc;
+      }
+      g.save();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.drawImage(drawWorld._vignetteSprite, 0, 0, canvas.width, canvas.height);
+      g.restore();
+    }
     // Weather covers the viewport, independent of the world's camera transform.
     if(state.weather==="rain"){
       g.save();
@@ -3903,7 +4676,7 @@
     return traps.every(Boolean)&&traps.every(t=>g?.members?.some(m=>m.key==="trap:"+t.id));
   }
   function spikeLessonStage(){
-    if(!state.homeLevel||state.phase!=="prep"||state.wave!==1||state.treasureStolen||state.homeSpikeLessonDone||
+    if(tutorialsDisabled||!state.homeLevel||state.phase!=="prep"||state.wave!==1||state.treasureStolen||state.homeSpikeLessonDone||
        !state.homeChestLessonDone||!state.homeMachineLessonDone||!state.homeWorkshopLessonDone||!state.homeDefenseLessonAcknowledged||!state.homeSpeedLessonDone)return "";
     if(state.homeSpikeLessonTested)return "tactics";
     if(!spikeLessonTraps().every(Boolean))return "build";
@@ -3924,10 +4697,10 @@
   }
   // Tutorial guidance is derived from the actual milestone flags, not UI visits.
   function chestExploreLessonPending(){
-    return state.homeLevel&&state.phase==="prep"&&state.wave===1&&state.homeStarterChestLessonVersion===2&&state.homeChestLessonDone&&!state.homeChestExploreAcknowledged;
+    return !tutorialsDisabled&&state.homeLevel&&state.phase==="prep"&&state.wave===1&&state.homeStarterChestLessonVersion===2&&state.homeChestLessonDone&&!state.homeChestExploreAcknowledged;
   }
   function homeTutorialTarget(){
-    if(!state.homeLevel||state.phase!=="prep"||state.wave!==1||!state.homeChestLessonDone||chestExploreLessonPending()||state.treasureStolen||mode!=="normal")return null;
+    if(tutorialsDisabled||!state.homeLevel||state.phase!=="prep"||state.wave!==1||!state.homeChestLessonDone||chestExploreLessonPending()||state.treasureStolen||mode!=="normal")return null;
     const map=state.map;
     if(!state.homeMachineLessonDone){
       const p=map.machineWorld;if(!p)return null;
@@ -3969,8 +4742,196 @@
     g.fillStyle="#f5d17a";g.beginPath();g.moveTo(target.x-12,ay);g.lineTo(target.x+12,ay);g.lineTo(target.x,ay+16);g.closePath();g.fill();g.restore();
   }
 
+  function drawHomeAmbientLighting(g, map, T) {
+    if (!map.homeRooms || !map.homeRooms.length) return;
+    // Bake the entire world's multiply + bloom lightmaps once into fixed low-res
+    // world-space canvases (~768x480). Drawn directly in world coords: zero seams
+    // across any DPI/zoom/pan/browser, and zero re-baking while panning or zooming.
+    let emberSig = 0;
+    for (let r = 0; r < map.rows; r++) {
+      const row = map.tiles[r];
+      for (let c = 0; c < map.cols; c++) {
+        const cell = row[c];
+        if (cell.brazier || cell.zone === "ember") emberSig = (emberSig * 31 + (r * 64 + c) + (cell.brazier ? 1 : 2)) | 0;
+      }
+    }
+    const worldPad = T * 14;
+    const worldOx = -worldPad, worldOy = -worldPad;
+    const worldW = map.cols * T + worldPad * 2, worldH = map.rows * T + worldPad * 2;
+    const texScale = 0.14;
+    const texW = Math.max(256, Math.round(worldW * texScale));
+    const texH = Math.max(192, Math.round(worldH * texScale));
+    const lightKey = `${map.cols}x${map.rows}:${map.homeRooms.length}:${map.bedroomLayoutRevision || 0}:${map.residenceRevision || 0}:${map.homeBathRepaired ? 1 : 0}:${emberSig}`;
+
+    let layer = decorLayers.get("ambientLight");
+    if (!layer || layer.map !== map || layer.key !== lightKey || layer.texW !== texW || layer.texH !== texH) {
+      const surface = layer?.surface || document.createElement("canvas");
+      const surfaceMul = layer?.surfaceMul || document.createElement("canvas");
+      if (surface.width !== texW) surface.width = texW;
+      if (surface.height !== texH) surface.height = texH;
+      if (surfaceMul.width !== texW) surfaceMul.width = texW;
+      if (surfaceMul.height !== texH) surfaceMul.height = texH;
+      const pBloom = surface.getContext("2d");
+      const pMul = surfaceMul.getContext("2d");
+      pBloom.setTransform(1, 0, 0, 1, 0, 0); pBloom.clearRect(0, 0, texW, texH);
+      pMul.setTransform(1, 0, 0, 1, 0, 0); pMul.clearRect(0, 0, texW, texH);
+
+      const scaleX = texW / worldW, scaleY = texH / worldH;
+      // Fill 100% of surfaceMul in pixel space first so no uncovered edge can ever appear.
+      pMul.globalCompositeOperation = "source-over";
+      pMul.fillStyle = "rgb(138, 146, 192)";
+      pMul.fillRect(0, 0, texW, texH);
+
+      pMul.setTransform(scaleX, 0, 0, scaleY, -worldOx * scaleX, -worldOy * scaleY);
+      pBloom.setTransform(scaleX, 0, 0, scaleY, -worldOx * scaleX, -worldOy * scaleY);
+
+      for (let i = 0; i < map.homeRooms.length; i++) {
+        const rm = map.homeRooms[i];
+        if (rm.id === "east" || rm.id === "south") continue;
+        pMul.fillStyle = rm.id === "court" ? "rgba(154, 166, 210, 0.68)" : "rgba(176, 168, 210, 0.72)";
+        pMul.fillRect(rm.c * T - 14, rm.r * T - 14, rm.w * T + 28, rm.h * T + 28);
+      }
+      pMul.globalCompositeOperation = "lighter";
+
+      const addMulLight = (lx, ly, rad, r, gr, b, alpha = 1) => {
+        const grad = pMul.createRadialGradient(lx, ly, rad * 0.05, lx, ly, rad);
+        grad.addColorStop(0, `rgba(${r},${gr},${b},${alpha})`);
+        grad.addColorStop(0.52, `rgba(${r},${gr},${b},${(alpha * 0.48).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${r},${gr},${b},0)`);
+        pMul.fillStyle = grad;
+        pMul.fillRect(lx - rad, ly - rad, rad * 2, rad * 2);
+      };
+
+      const addBloom = (lx, ly, rad, r, gr, b, alpha) => {
+        const grad = pBloom.createRadialGradient(lx, ly, rad * 0.04, lx, ly, rad);
+        grad.addColorStop(0, `rgba(${r},${gr},${b},${alpha})`);
+        grad.addColorStop(0.45, `rgba(${r},${gr},${b},${(alpha * 0.42).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${r},${gr},${b},0)`);
+        pBloom.fillStyle = grad;
+        pBloom.fillRect(lx - rad, ly - rad, rad * 2, rad * 2);
+      };
+
+      for (let i = 0; i < map.homeRooms.length; i++) {
+        const rm = map.homeRooms[i];
+        if (rm.id === "east" || rm.id === "south") continue;
+        const x = rm.c * T, y = rm.r * T, w = rm.w * T, h = rm.h * T;
+        const rcx = x + w * 0.5, rcy = y + h * 0.5;
+
+        // Wall sconces matching home-presentation.js positions
+        if (["foyer", "lounge", "dining", "bedroom"].includes(rm.id)) {
+          for (let n = 2; n < rm.h - 1; n += 3) {
+            if (rm.id === "bedroom" && n === 5) continue;
+            const sxPos = x + 19, syPos = y + n * T - 30;
+            addMulLight(sxPos, syPos, T * 3.3, 152, 118, 62, 0.95);
+            addBloom(sxPos, syPos, T * 1.85, 255, 174, 62, 0.26);
+          }
+        }
+
+        // General room main light (works automatically for any room, including future rooms)
+        if (rm.id === "bath") {
+          addMulLight(rcx, rcy + T * 0.3, Math.max(w, h) * 0.70, 168, 100, 44, 0.96);
+          addBloom(x + 2.0 * T, y + 4.4 * T, T * 3.3, 255, 112, 34, 0.24);
+          addBloom(x + 8.6 * T, y + 2.4 * T, T * 3.1, 255, 122, 40, 0.22);
+          if (map.homeBathRepaired) addBloom(x + 4.4 * T, y + 2.1 * T, T * 2.6, 78, 236, 226, 0.22);
+        } else if (rm.id === "bedroom") {
+          addMulLight(x + T * 5.4, y + T * 0.6, T * 3.7, 154, 114, 68, 0.94);
+          addMulLight(x + w - 42, y + T * 7.2, T * 3.7, 156, 112, 62, 0.95);
+          addMulLight(rcx, rcy, T * 4.3, 128, 102, 78, 0.80);
+          addBloom(x + T * 5.4, y + T * 0.6, T * 2.0, 255, 180, 86, 0.21);
+          addBloom(x + w - 42, y + T * 7.2, T * 1.9, 255, 188, 84, 0.24);
+        } else if (rm.id === "gallery") {
+          for (let k = 1; k < rm.h; k += 3) {
+            addMulLight(x + w * 0.5, y + (k + 0.5) * T, T * 2.7, 136, 108, 74, 0.82);
+          }
+        } else {
+          const span = Math.max(w, h);
+          addMulLight(rcx, rcy, span * 0.64, 148, 116, 72, 0.92);
+          addBloom(rcx, rcy, Math.min(T * 3.2, span * 0.36), 255, 192, 96, rm.id === "vault" ? 0.21 : 0.16);
+        }
+      }
+
+      for (let r = 0; r < map.rows; r++) {
+        const row = map.tiles[r];
+        for (let c = 0; c < map.cols; c++) {
+          const cell = row[c];
+          if (cell.brazier && !cell.wall) {
+            const bx = (c + 0.5) * T - 24, by = (r + 0.5) * T - 24;
+            addMulLight(bx, by, T * 3.3, 160, 108, 48, 0.96);
+            addBloom(bx, by, T * 2.0, 255, 148, 48, 0.26);
+          } else if (cell.zone === "ember") {
+            const ex = (c + 0.5) * T, ey = (r + 0.5) * T;
+            addMulLight(ex, ey, T * 2.8, 168, 92, 36, 0.86);
+            addBloom(ex, ey, T * 1.8, 255, 104, 30, 0.24);
+          }
+        }
+      }
+      layer = { map, key: lightKey, texW, texH, surface, surfaceMul, worldOx, worldOy, worldW, worldH };
+      decorLayers.set("ambientLight", layer);
+    }
+
+    g.save();
+    g.globalCompositeOperation = "multiply";
+    g.globalAlpha = 1;
+    g.drawImage(layer.surfaceMul, layer.worldOx, layer.worldOy, layer.worldW, layer.worldH);
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = 0.90 + Math.sin(animTime * 2.6) * 0.10;
+    g.drawImage(layer.surface, layer.worldOx, layer.worldOy, layer.worldW, layer.worldH);
+    g.restore();
+
+    // Crisp warm lantern halo around Aldren using pre-baked sprite
+    if (Number.isFinite(state.bossX) && Number.isFinite(state.bossY) && drawWorld._warmGlowSprite) {
+      const ar = T * 1.65;
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = 0.24 + Math.sin(animTime * 3.8) * 0.03;
+      g.drawImage(drawWorld._warmGlowSprite, state.bossX - ar, state.bossY - 12 - ar, ar * 2, ar * 2);
+      g.restore();
+    }
+
+    // Zero-GC deterministic HD-2D atmospheric dust motes & magma embers (pre-baked 16x16 sprites)
+    if (!drawWorld._dustMoteSprite) {
+      const makeMote = (inner, outer) => {
+        const c = document.createElement("canvas"); c.width = c.height = 16;
+        const cg = c.getContext("2d");
+        const gr = cg.createRadialGradient(8, 8, 1, 8, 8, 8);
+        gr.addColorStop(0, inner); gr.addColorStop(1, outer);
+        cg.fillStyle = gr; cg.fillRect(0, 0, 16, 16);
+        return c;
+      };
+      drawWorld._dustMoteSprite = makeMote("rgba(255, 232, 164, 0.95)", "rgba(255, 204, 110, 0)");
+      drawWorld._emberSparkSprite = makeMote("rgba(255, 198, 92, 0.98)", "rgba(255, 86, 24, 0)");
+    }
+    const viewW = LOGICAL_W / cam.zoom, viewH = LOGICAL_H / cam.zoom;
+    const minX = cam.x - viewW * 0.54, maxX = cam.x + viewW * 0.54;
+    const minY = cam.y - viewH * 0.54, maxY = cam.y + viewH * 0.54;
+    g.save();
+    g.globalCompositeOperation = "lighter";
+    for (let i = 0; i < map.homeRooms.length; i++) {
+      const rm = map.homeRooms[i];
+      if (rm.id === "east" || rm.id === "south" || rm.id === "court") continue;
+      const rx = rm.c * T, ry = rm.r * T, rw = rm.w * T, rh = rm.h * T;
+      if (rx + rw < minX || rx > maxX || ry + rh < minY || ry > maxY) continue;
+      const isBath = rm.id === "bath";
+      const sprite = isBath ? drawWorld._emberSparkSprite : drawWorld._dustMoteSprite;
+      const count = isBath ? 8 : (rm.id === "lounge" || rm.id === "dining" ? 6 : 3);
+      for (let k = 0; k < count; k++) {
+        const seed = i * 37 + k * 19;
+        const phase = (animTime * (isBath ? 0.24 : 0.09) + (seed % 100) * 0.01) % 1;
+        const px = rx + (((seed * 73) % 90 + 5) / 100) * rw + Math.sin(animTime * (isBath ? 2.2 : 0.8) + seed) * (isBath ? 14 : 18);
+        const py = isBath
+          ? (ry + rh - 18 - phase * (rh - 36))
+          : (ry + (((seed * 41) % 86 + 7) / 100) * rh + Math.cos(animTime * 0.7 + seed) * 14);
+        const fade = Math.sin(phase * Math.PI);
+        const sz = isBath ? (8 + (seed % 5)) : (7 + (seed % 6));
+        g.globalAlpha = fade * (isBath ? 0.65 : 0.34);
+        g.drawImage(sprite, px - sz * 0.5, py - sz * 0.5, sz, sz);
+      }
+    }
+    g.restore();
+  }
+
   function drawChestLesson(g){
-    if(!state.homeLevel||state.homeChestLessonDone||state.phase!=="prep"||mode!=="normal")return;
+    if(tutorialsDisabled||!state.homeLevel||state.homeChestLessonDone||state.phase!=="prep"||mode!=="normal")return;
     const p=Sim.starterChestLessonPending(state)[0];if(!p)return;
     const pulse=(Math.sin(animTime*4)+1)/2;
     g.save();g.strokeStyle="#f5d17a";g.lineWidth=3/cam.zoom;
@@ -4004,10 +4965,15 @@
       (!Number.isFinite(cp.life)||cp.life>0);
     const def=useful?(cp.kind==="head"?Sim.getHead(cp.partId):cp.kind==="wing"?Sim.getWing(cp.partId):Sim.getLeg(cp.partId)):null;
     const rare=def&&((def.tag||"").includes("稀有")||Boolean(def.jackpot||def.rareGoldenDragon));
+    const isNativeRemains=cp.kind==="remains"&&(cp.prologueRemains||cp.nativeRemains||cp.partId==="native");
     const lines=useful?[
       `${rare?"✦ 稀有 · ":""}${({head:"头部",legs:"腿部",wing:"翼部"}[cp.kind]||"零件")}：${def.name}`,
       `剩余耐久 ${cp.hp}`,
       "点击回收入库"
+    ]:isNativeRemains?[
+      tr("☠ 魔物遗骸","☠ Creature Remains"),
+      tr("宅邸旧部遗骸，无法复活。","Remains of a fallen estate creature; cannot be revived."),
+      ...(state.phase==="prep"?[tr("点击清理遗骸","Click to clear remains")]:[])
     ]:cp.kind==="remains"?[
       cp.partId==="bone"?"☠ 亡灵骨笼残骸 · 骨材不腐":"☠ 躯干遗骸 · 已损毁",
       "躯干不可拆装；幸存部件可独立回收",
@@ -4015,7 +4981,8 @@
     ]:["残骸失效 · 无法再安装"];
     if(state.phase==="battle"){
       if(state.heroes.some(h=>h.active&&!h.ko&&h.hp>0&&Math.hypot(h.x-hoverWorld.x,h.y-hoverWorld.y)<=30))return;
-      if(cp.kind==="remains")lines.splice(0,lines.length,"损毁躯干 · 不可装配");
+      if(isNativeRemains)lines.splice(0,lines.length,tr("☠ 魔物遗骸","☠ Creature Remains"));
+      else if(cp.kind==="remains")lines.splice(0,lines.length,"损毁躯干 · 不可装配");
       else if(useful)lines.splice(2,lines.length-2,"战斗中需要派人员回收，并运回储藏室");
       else return;
     }
@@ -4241,6 +5208,10 @@
   }
 
   function renderBenchPreview() {
+    // In home mode all five preview canvases are descendants of this
+    // closed details element. Draw the current live pose on the first
+    // frame after opening, but never paint an invisible preview.
+    if(state.homeLevel&&!document.getElementById("homeMachineDetails").open)return;
     benchCtx.clearRect(0, 0, 64, 76);
 
     let headId = state.bench.headId;
@@ -4513,8 +5484,14 @@
     }
   }
 
-  let midgameBubbleLv=0,midgameBubbleTimer=null;
-  function showMidgameBubble(text){
+  let midgameBubbleLv=0,midgameBubbleTimer=null,lastShortageBubbleKey=null;
+  const REACTION_HINT_COPY={
+    charged_water:["带电积水可电伤其他己方魔偶，但放电者不受自身电流伤害。","Electrified water can shock other allied golems, but not the source of the current."],
+    electrolysis_blast:["持续通电的积水会电解出可燃气体，遇火焰或炸弹头会引发大爆炸。","Electrified water breaks down into explosive gas that ignites on contact with fire or bomb heads."],
+    bomb_head_blast:["炼金炸弹头被击毁或引燃后会在原地殉爆，敌我同伤，注意让友军散开。","A destroyed or lit Bomb Head detonates in place and hurts allies too—keep nearby golems clear."],
+    steam_scald:["水与火焰或熔岩相遇会产生高温蒸汽，既会烫伤单位也会遮挡远程视线。","Water meeting fire or lava creates scalding steam that damages units and blocks ranged sightlines."]
+  };
+  function showMidgameBubble(text,opts={}){
     let box=document.getElementById("midgameStoryBubble");
     if(!box){
       box=document.createElement("div");
@@ -4522,12 +5499,62 @@
       box.style.cssText="position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:45;max-width:460px;background:rgba(20,26,43,0.94);border:1.5px solid #e8b04b;border-radius:10px;padding:10px 32px 10px 14px;color:#f4efe4;font-size:13px;line-height:1.5;box-shadow:0 8px 24px rgba(0,0,0,0.45);pointer-events:auto;";
       document.body.append(box);
     }
-    box.innerHTML=`<b style="color:#f4b94c">Aldren：</b><span></span><button type="button" aria-label="Close" style="position:absolute;top:6px;right:8px;background:none;border:0;color:#9da8c4;cursor:pointer;font-size:15px;line-height:1;">×</button>`;
-    box.querySelector("span").textContent=text;
-    box.querySelector("button").onclick=()=>{box.hidden=true;if(midgameBubbleTimer)clearTimeout(midgameBubbleTimer);};
+    const actionHtml=opts.actionLabel?`<button type="button" class="bubble-action-btn"></button>`:"";
+    box.innerHTML=`<b style="color:#f4b94c">Aldren：</b><span class="bubble-text"></span>${actionHtml}<button type="button" class="bubble-close-btn" aria-label="Close" style="position:absolute;top:6px;right:8px;background:none;border:0;color:#9da8c4;cursor:pointer;font-size:15px;line-height:1;">×</button>`;
+    box.querySelector(".bubble-text").textContent=text;
+    const actBtn=box.querySelector(".bubble-action-btn");
+    if(actBtn&&opts.onAction){actBtn.textContent=opts.actionLabel;actBtn.onclick=()=>{box.hidden=true;if(midgameBubbleTimer)clearTimeout(midgameBubbleTimer);opts.onAction();};}
+    box.querySelector(".bubble-close-btn").onclick=()=>{box.hidden=true;if(midgameBubbleTimer)clearTimeout(midgameBubbleTimer);};
     box.hidden=false;
     if(midgameBubbleTimer)clearTimeout(midgameBubbleTimer);
-    midgameBubbleTimer=setTimeout(()=>{if(box)box.hidden=true;},8000);
+    midgameBubbleTimer=setTimeout(()=>{if(box)box.hidden=true;},opts.duration||8000);
+  }
+  function flushPendingReactionHints(){
+    if(!state?.homeLevel||state.labId||!state.pendingReactionHints?.length)return;
+    const key=state.pendingReactionHints.shift();
+    const pair=REACTION_HINT_COPY[key];
+    if(!pair)return;
+    showMidgameBubble(tr(pair[0],pair[1]),{
+      duration:10000,
+      actionLabel:tr("⚡ 元素反应","⚡ Reactions"),
+      onAction:()=>{if(elementChartModal)elementChartModal.classList.add("open");}
+    });
+  }
+  function hasCompleteStoredSet(s){
+    if(!s?.homeLevel)return true;
+    const has=k=>(Sim.listHomePartInstances?.(s,k)||[]).some(p=>p.hp>0);
+    return has("head")&&has("body")&&has("leg");
+  }
+  function homePartShortageHint(s){
+    if(!s?.homeLevel||s.phase!=="prep"||s.wave!==1||s.homeWorkshopLessonDone||!(s.homeDraws>0)||(s.gold||0)>=Sim.SPIN_COST||hasCompleteStoredSet(s))return null;
+    const starterIds=["home_heirloom","home_south_chest","home_east_chest"];
+    const unopened=starterIds.some(id=>(s.chests||[]).some(c=>c.id===id&&!c.looted&&!c.mimicTrapId));
+    if(unopened){
+      return {
+        kind:"chests",
+        text:tr("金币不足且暂未凑齐整机：宅邸外洞窟里还有未开启的宝箱，可以去找找看。","Low on gold and still short a full set: there are more unopened chests in the caverns outside the manor.")
+      };
+    }
+    return {
+      kind:"refit",
+      text:tr("库存零件暂未凑齐新魔偶：可在拼装台选中已有魔偶直接替换部件。","Still short a full set for a new golem: select an existing golem at the workbench to swap in your new parts.")
+    };
+  }
+  function syncShortageHints(){
+    const hint=homePartShortageHint(state);
+    for(const id of ["spinShortageHint","assemblyShortageHint"]){
+      const el=document.getElementById(id);
+      if(!el)continue;
+      if(hint){el.querySelector("span").textContent=hint.text;el.hidden=false;}
+      else el.hidden=true;
+    }
+    const modalOpen=document.getElementById("spinModal")?.classList.contains("open")||document.getElementById("assemblyModal")?.classList.contains("open");
+    if(hint&&!modalOpen&&lastShortageBubbleKey!==hint.kind){
+      lastShortageBubbleKey=hint.kind;
+      showMidgameBubble(hint.text,{duration:9500});
+    }else if(!hint){
+      lastShortageBubbleKey=null;
+    }
   }
   function maybeShowMidgameBubble(){
     if(!state.homeLevel||state.phase!=="prep"||state.labId||royalStoryPreview||goodStoryPreview||defeatPreview)return;
@@ -4557,27 +5584,41 @@
     const treasuryDecision=state.phase==="battle"&&Boolean(state.treasureChoicePending);
 
     const spikeStage=spikeLessonStage();
-    let heading = "守住自己的家", detail = "";
+    let heading = tr("守住自己的家","Defend Your Home"), detail = "", tutorialStep = "";
     if (state.phase === "prep") {
       maybeShowMidgameBubble();
-      if(!state.homeChestLessonDone){heading="打开宝箱";detail="右键点击宝箱领取 500 金。";}
+      if(!tutorialsDisabled&&!state.homeChestLessonDone){
+        tutorialStep="chest";
+        heading=tr("打开宝箱","Open the Chest");
+        detail=tr("右键点击宝箱领取 500 金。","Right-click the chest to claim 500 gold.");
+      }
       else if(chestExploreLessonPending()){
+        tutorialStep="chest_explore";
         heading=tr("获得 500 金","Received 500g");
         detail=tr("宅邸外还有其他宝箱，记得找找看。","There are more chests in the caverns outside the estate. Keep an eye out!");
       }
-      else if(state.wave===1&&!state.homeMachineLessonDone){
-        heading="摇奖";detail="点击摇奖机，摇奖获取零件。";
+      else if(!tutorialsDisabled&&state.wave===1&&!state.homeMachineLessonDone){
+        tutorialStep="spin";
+        heading=tr("摇奖","Spin");
+        detail=tr("点击摇奖机，摇奖获取零件。","Click the slot machine to spin for parts.");
       }
-      else if(state.wave===1&&!state.homeWorkshopLessonDone){
-        heading="拼装魔偶";detail="集齐头、躯干和腿，在储藏室拼装台组装魔偶。";
+      else if(!tutorialsDisabled&&state.wave===1&&!state.homeWorkshopLessonDone){
+        tutorialStep="workshop";
+        heading=tr("拼装魔偶","Assemble a Golem");
+        detail=tr("集齐头、躯干和腿，在储藏室拼装台组装魔偶。","Collect a head, torso, and legs, then assemble a golem at the storage workbench.");
       }
-      else if(state.wave===1&&!state.homeDefenseLessonAcknowledged){
-        heading="部署魔偶";detail="左键选中魔偶，按住 Shift 可多选魔偶，右键地面部署。";
+      else if(!tutorialsDisabled&&state.wave===1&&!state.homeDefenseLessonAcknowledged){
+        tutorialStep="deploy";
+        heading=tr("部署魔偶","Deploy Golems");
+        detail=tr("左键选中魔偶，按住 Shift 可多选魔偶，右键地面部署。","Left-click a golem to select (hold Shift for multi-select), then right-click the floor to deploy.");
       }
-      else if(state.wave===1&&state.homeDefenseLessonAcknowledged&&!state.homeSpeedLessonDone&&alive.length){
-        heading="游戏速度";detail="魔偶走得太慢？试试调节右上角的游戏速度。";
+      else if(!tutorialsDisabled&&state.wave===1&&state.homeDefenseLessonAcknowledged&&!state.homeSpeedLessonDone&&alive.length){
+        tutorialStep="speed";
+        heading=tr("游戏速度","Game Speed");
+        detail=tr("魔偶走得太慢？试试调节右上角的游戏速度。","Golems moving slowly? Try adjusting the game speed in the top-right bar.");
       }
       else if(spikeStage){
+        tutorialStep="spike";
         const lessons={
           build:[tr("1/4 · 建造尖刺","1/4 · Build Spikes"),tr("已获两块免费铁刺。在「机关」选铁刺，放到门外两个闪光格。","You have two free spike traps. Open Traps, choose Spikes, and place them on the two glowing tiles outside the gate.")],
           group:[tr("2/4 · 机关编组","2/4 · Group Traps"),tr("Shift＋左键选中两块铁刺，再点右侧「编为1组」。","Shift-click both spikes, then choose Assign Group 1 on the right.")],
@@ -4586,9 +5627,14 @@
           tactics:[tr("伏击时机","Time Your Ambush"),tr("敌人会绕开伸出的铁刺。先缩回，等敌人踩上再按 1。避开己方魔偶。","Enemies avoid exposed spikes. Retract them, wait for enemies to step on, then press 1. Keep allies clear.")]
         };[heading,detail]=lessons[spikeStage];
       }
-      else if(!alive.length){heading="再拼装一只魔偶";detail="使用库存零件组装魔偶，或摇奖补充。";}
-      else if(Sim.homeCampaignLevel(state)===1&&state.homeSpikeLessonDone){
-        heading="准备迎敌";detail="部署魔偶，布置陷阱。准备就绪后，点击「迎敌」开始战斗。";
+      else if(!alive.length){
+        heading=tr("再拼装一只魔偶","Assemble Another Golem");
+        detail=tr("使用库存零件组装魔偶，或摇奖补充。","Use stored parts to assemble a golem, or spin for more.");
+      }
+      else if(!tutorialsDisabled&&Sim.homeCampaignLevel(state)===1&&state.homeSpikeLessonDone){
+        tutorialStep="ready";
+        heading=tr("准备迎敌","Prepare for Battle");
+        detail=tr("部署魔偶，布置陷阱。准备就绪后，点击「迎敌」开始战斗。","Deploy golems and place traps. When ready, click Start Battle.");
       }
       else {heading=Sim.getHomeStageTheme(Sim.homeCampaignLevel(state)).title;
         detail="";
@@ -4596,7 +5642,7 @@
     } else if (state.phase === "battle") {
       if(treasuryDecision){
         heading="💰 金币箱已被抢走";
-        detail=`损失剩余 ${state.treasuryLossGold||0} 金。Aldren 和摇奖机仍在，不是坏结局；现在选择继续、重玩这一批或重开游戏。`;
+        detail=tr(`损失剩余 ${state.treasuryLossGold||0} 金。战斗继续，可重玩这一批或重开游戏。`,`Lost ${state.treasuryLossGold||0}g. The battle continues; you can retry or start over.`);
       }else if(fleeingThief){
         const isTreasury=state.homeChestEconomyVersion<1&&fleeingThief.carryingLoot&&(!fleeingThief.carryingLoot.chestId||
           fleeingThief.carryingLoot.chestId==="home_heirloom");
@@ -4634,25 +5680,34 @@
       heading="魔偶都散架了";
       detail="可以回到上一批开战前，保留抽奖结果，重新安排防守。";
     }
-    const salvageLesson=state.phase==="battle"&&state.homeSalvageLessonPending;
+    const salvageLesson=!tutorialsDisabled&&state.phase==="battle"&&state.homeSalvageLessonPending;
     if(salvageLesson){
       heading=tr("抢救魔偶部件","Recover golem parts");
       detail=tr("布防时点击回收。战斗时选中 Aldren 或魔偶，右键零件并运回储藏室。","Click parts to collect in preparation. In battle, select Aldren or a golem, right-click a part and return it to storage.");
     }
-    const speedLesson=heading==="游戏速度";
+    const speedLesson=tutorialStep==="speed";
     document.getElementById("btnSpeed").classList.toggle("speed-tutorial-highlight",speedLesson);
-    const hideCompletedTutorial=heading!=="准备迎敌"&&!speedLesson&&!spikeStage&&state.phase==="prep"&&state.wave===1&&state.homeChestLessonDone&&state.homeDefenseLessonAcknowledged&&state.homeMachineLessonDone&&state.homeWorkshopLessonDone&&alive.length&&!canRetry&&!state.treasureStolen&&!["build_warehouse","erase_warehouse","build_room","build_road"].includes(mode);
+    const nonBuildMode=!["build_warehouse","erase_warehouse","build_room","build_road"].includes(mode);
+    const hideCompletedTutorial=(tutorialsDisabled&&state.phase==="prep"&&alive.length&&!canRetry&&!state.treasureStolen&&nonBuildMode)||(tutorialStep!=="ready"&&!speedLesson&&!spikeStage&&state.phase==="prep"&&state.wave===1&&state.homeChestLessonDone&&state.homeDefenseLessonAcknowledged&&state.homeMachineLessonDone&&state.homeWorkshopLessonDone&&alive.length&&!canRetry&&!state.treasureStolen&&nonBuildMode);
     goal.style.display=hideCompletedTutorial?"none":"";
-    const copy = heading+"|"+detail+"|"+canRetry+"|"+treasuryDecision+"|"+Boolean(salvageLesson)+"|"+
+    const showingTutorialBanner=Boolean(!tutorialsDisabled&&(tutorialStep||salvageLesson)&&nonBuildMode&&!canRetry&&!treasuryDecision&&!fleeingThief&&!ownerThreat);
+    const copy = heading+"|"+detail+"|"+canRetry+"|"+treasuryDecision+"|"+Boolean(salvageLesson)+"|"+Boolean(showingTutorialBanner)+"|"+tutorialsDisabled+"|"+
       state.homeDraws+"|"+state.gold+"|"+onRoute.length+"|"+
       (fleeingThief?.id||"")+"|"+(state.machineHp??120)+"|"+mode+"|"+(homeTutorialTarget()?.kind||"");
-    if (goal.dataset.copy!==copy) { goal.replaceChildren(); const b=document.createElement("strong");b.textContent=heading;const span=document.createElement("span");span.textContent=detail;goal.append(b,span);if(state.phase==="prep"&&!state.homeChestLessonDone&&!['build_warehouse','erase_warehouse','build_room','build_road'].includes(mode)){const locate=document.createElement("button");locate.textContent="找到宝箱";locate.onclick=focusChestLesson;goal.append(locate);}
+    if (goal.dataset.copy!==copy) { goal.replaceChildren(); const b=document.createElement("strong");b.textContent=heading;const span=document.createElement("span");
+      const rawDetail=globalThis.GameI18n?.text ? globalThis.GameI18n.text(detail) : detail;
+      const rmbMatch=rawDetail.match(/(右键|Right-click|right-click)/);
+      if(rmbMatch&&state.wave===1&&state.phase==="prep"){
+        const parts=rawDetail.split(/(右键|Right-click|right-click)/);
+        for(const p of parts){if(/^(右键|Right-click|right-click)$/.test(p)){const k=document.createElement("kbd");k.className="kbd-hint";k.textContent=p;span.append(k);}else if(p)span.append(document.createTextNode(p));}
+      }else{span.textContent=detail;}
+      goal.append(b,span);if(!tutorialsDisabled&&state.phase==="prep"&&!state.homeChestLessonDone&&nonBuildMode){const locate=document.createElement("button");locate.textContent="找到宝箱";locate.onclick=focusChestLesson;goal.append(locate);}
     if(chestExploreLessonPending()){
       const ack=document.createElement("button");ack.id="chestExploreAck";ack.textContent=tr("我已知晓","Got it");
       ack.onclick=()=>{state.homeChestExploreAcknowledged=true;saveProgress("开箱教程");syncUI();};goal.append(ack);
     }
     const tutorialTarget=homeTutorialTarget();
-    if(tutorialTarget&&["摇奖","拼装魔偶","部署魔偶"].includes(heading)){
+    if(tutorialTarget&&["spin","workshop","deploy"].includes(tutorialStep)){
       const locate=document.createElement("button");locate.id="homeTutorialLocate";locate.textContent=tutorialTarget.label;
       locate.onclick=focusHomeTutorial;goal.append(locate);
     }
@@ -4681,7 +5736,7 @@
       goal.append(locate);
     }
     if(treasuryDecision){
-      const accept=document.createElement("button");accept.textContent="继续防守（接受金币损失）";
+      const accept=document.createElement("button");accept.id="treasuryLossAck";accept.textContent=tr("我已知晓","Got it");
       accept.addEventListener("click",()=>{
         const r=Sim.continueAfterTreasuryLoss(state);
         showToast(r.ok?"继续保卫摇奖机，金币损失不会自动恢复":r.reason,!r.ok);
@@ -4695,7 +5750,17 @@
       const retry=document.createElement("button");retry.textContent="重玩这一批（还原开战前）";
       retry.addEventListener("click",retryHomeCheckpoint);goal.append(retry);
     }
+    if(showingTutorialBanner){
+      const skipAll=document.createElement("button");
+      skipAll.id="btnSkipAllTutorials";
+      skipAll.className="skip-all-tutorials-btn";
+      skipAll.textContent=tr("关闭全部教程","Disable Tutorials");
+      skipAll.title=tr("关闭全部新手教程提示（可随时在菜单重新开启）","Turn off all tutorial hints (re-enable anytime in Menu)");
+      skipAll.onclick=()=>setTutorialsDisabled(true);
+      goal.append(skipAll);
+    }
     goal.dataset.copy=copy; }
+    syncTutorialToggleLabel();
     // The player rulebook is maintained only in index.html.
     const campaignLevel=Sim.homeCampaignLevel(state);
     syncRaidTargetPreview();
@@ -4710,7 +5775,8 @@
     targetButton.classList.toggle("scout-tutorial-highlight",scoutTargetHint);
     if(scoutLesson&&!stagePartChoiceDue()&&!firstScout.tutorialCameraShown&&!["intercepted","escaped"].includes(firstScout.status)){
       firstScout.tutorialCameraShown=true;
-      cam.x=firstScout.x;cam.y=firstScout.y;cam.zoom=.75;userZoomed=true;clampCamera();
+      // Arrival toast and clickable edge marker already provide guidance.
+      // Do not interrupt construction or override the player's camera.
     }
     document.getElementById("chipWave").innerHTML=`第 <b>${campaignLevel}/7</b> 关`;
     document.getElementById("chipBoss").innerHTML=`Aldren <b>${state.bossHp}/${state.bossMaxHp}</b>`;
@@ -4723,9 +5789,30 @@
       const sc=state.prepScout;
       const rep=state.prepScoutReport;
       const hasScoutInfo=state.homeLevel&&!state.labId&&state.phase==="prep"&&campaignLevel>=2&&(rep||(sc&&!["intercepted","escaped"].includes(sc.status)));
-      briefingBar.style.display=hasScoutInfo?"block":"none";
+      const isResolved=Boolean(hasScoutInfo&&rep&&!scoutTargetHint&&(rep.status==="escaped"||rep.status==="intercepted"));
+      let shouldHideResolved=false;
+      if(isResolved){
+        const rSig=`${campaignLevel}|${rep.status}|${rep.weakestEntry||""}|${rep.equipmentChanged||0}`;
+        if(briefingBar.dataset.resolvedSig!==rSig){
+          briefingBar.dataset.resolvedSig=rSig;
+          briefingBar.dataset.resolvedAt=String(Date.now());
+          briefingBar.classList.remove("is-fading");
+          clearTimeout(briefingBar._fadeTimer);clearTimeout(briefingBar._hideTimer);
+          briefingBar._fadeTimer=setTimeout(()=>{if(briefingBar.dataset.resolvedSig===rSig)briefingBar.classList.add("is-fading");},5000);
+          briefingBar._hideTimer=setTimeout(()=>{if(briefingBar.dataset.resolvedSig===rSig)briefingBar.style.display="none";},6000);
+        }
+        const elapsed=Date.now()-(Number(briefingBar.dataset.resolvedAt)||0);
+        if(elapsed>=5000)briefingBar.classList.add("is-fading");
+        if(elapsed>=6000)shouldHideResolved=true;
+      }else{
+        clearTimeout(briefingBar._fadeTimer);clearTimeout(briefingBar._hideTimer);
+        delete briefingBar.dataset.resolvedSig;
+        delete briefingBar.dataset.resolvedAt;
+        briefingBar.classList.remove("is-fading");
+      }
+      briefingBar.style.display=(hasScoutInfo&&!shouldHideResolved)?"block":"none";
       briefingBar.classList.remove("is-battle");
-      if(hasScoutInfo){
+      if(hasScoutInfo&&!shouldHideResolved){
         const scPct=sc?Math.round((sc.surveyCoverage||0)*100):0;
         const scKey=rep?`${rep.status}:${rep.weakestEntry||""}:${rep.equipmentChanged||0}`:`${sc.status}:${sc.hp}:${Math.floor(scPct/10)}`;
         const sig=`${campaignLevel}|${scKey}|${scoutTargetHint}`;
@@ -4754,7 +5841,7 @@
           }else if(sc){
             const txt=document.createElement("span");
             txt.textContent=sc.status==="fleeing"
-              ?"💨 探子携情报撤退，拦截可阻止回报。"
+              ?"💨 探子已完成侦察，正在撤离。"
               :`🔮 探子 ${sc.hp}/${sc.maxHp} HP · 侦察 ${scPct}%`;
             const btnLoc=document.createElement("button");btnLoc.className="locate";btnLoc.textContent="👁 定位探子";
             btnLoc.onclick=()=>locateLiveScout();
@@ -4887,6 +5974,7 @@
     repairWalls.disabled=state.phase!=="prep"||!wallRepair.count||!wallRepair.affordable;
     repairWalls.title="修复受损及被摧毁的墙体。";
 
+
     document.getElementById("homeDemolish").classList.toggle("active-mode",mode==="demolish");
     {const b=document.getElementById("homeReflector"),reason=Sim.mechanismBuildReason(state,"reflector");b.disabled=state.phase!=="prep"||!!reason;b.title=reason;}
     document.getElementById("homeReflector").classList.toggle("active-mode",mode==="build_reflector");
@@ -4901,7 +5989,15 @@
       b.classList.toggle("active-mode",mode==="place_trap"&&pendingTrapId===trap);
       const label=({t_spikes:"🗡 铁刺",t_shock:"⚡ 电陷阱",t_mimic:"宝箱怪",t_trapdoor:"翻板陷坑",t_frost_bomb:"❄️ 寒霜炸弹",t_faucet:"🚰 水龙头",t_lava_pit:"熔岩陷坑"})[trap];
       b.textContent=`${label} · ${stock?`库存 ${stock} · 免费`:`${def.cost}金`}${def.power?` · -${def.power}电力`:""}${noPower?"（供电不足）":""}`;
-      b.title=def.desc;
+      const triggerTip=({
+        t_spikes:"可手动开关或 Shift 编为 1–9 组伸缩。",
+        t_shock:"需手动开关或 Shift 编为 1–9 组放电。",
+        t_mimic:"伪装宝箱，敌人靠近自动伏击。",
+        t_trapdoor:"踩踏自动翻开，也可手动开关或编为 1–9 组。",
+        t_frost_bomb:"默认自动发射，可切手动或编为 1–9 组。",
+        t_faucet:"可手动开关或 Shift 编为 1–9 组放水。"
+      })[trap];
+      b.title=triggerTip?`${def.desc} ${triggerTip}`:def.desc;
     }
     document.getElementById("homeCollect").textContent=state.phase==='battle'?"派魔偶回收钱袋":`收取钱袋${state.pickups.length ? ` (${state.pickups.length})` : ""}`;
     document.getElementById("homeCollect").disabled=state.phase==='battle'||!state.pickups.length;
@@ -5018,6 +6114,9 @@
       const tip=document.createElement('span');tip.textContent=tr("建材 ","Materials ")+(state.bricks||0);head.append(tip);
       if(mode==="build_furniture"){const help=document.createElement('small');help.textContent=tr("左键连续建造 · 右键退出","Left-click to build repeatedly · Right-click to exit");head.append(help);}
       menu.append(head);
+      const note=document.createElement('div');note.className='furniture-purpose-note';
+      note.textContent=tr("家具可阻挡敌人、供角色落座休整，木质家具可被引燃，也维系着宅邸原貌。","Furniture blocks enemies, lets units sit or rest, and preserves the manor's homey layout. Wooden pieces can catch fire.");
+      menu.append(note);
       const list=document.createElement('div');list.className='home-furniture-build-grid';
       for(const f of Sim.homeFurnitureCatalog(state)){
         const button=document.createElement('button');button.className='furniture-build-card';button.dataset.furnitureType=f.id;
@@ -5038,7 +6137,15 @@
       if(all.blocked){const note=document.createElement("small");note.textContent=tr("原址被占用："+all.blocked+"件","Blocked furniture sites: "+all.blocked);menu.append(note);}
       repair.onclick=()=>{const r=Sim.repairAllHomeFurniture(state);showToast(r.ok?(r.blocked?tr("已修复 "+r.count+" 件；"+r.blocked+" 件原址被占用","Repaired "+r.count+"; "+r.blocked+" blocked"):tr("家具已修复","Furniture repaired")):r.reason,!r.ok);if(r.ok)saveProgress("修复全部家具");syncUI();};menu.append(repair);
     }
+    syncDragModeButton();
+    const toolsEl=document.getElementById("homeTools");
+    if(toolsEl){
+      const earlyOnboarding=state.phase==="prep"&&state.wave===1&&!state.homeWorkshopLessonDone&&!state.homeSpikeLessonDone;
+      toolsEl.classList.toggle("onboarding-muted",earlyOnboarding);
+    }
     renderFurnitureBuildMenu();
+    syncShortageHints();
+    flushPendingReactionHints();
     if(selectedFurnitureId) {
       const f=state.map.homeFurniture.find(f=>f.id===selectedFurnitureId);
       const panel=document.getElementById('panelInspect'),key=`f:${selectedFurnitureId}:${state.phase}:${state.map.wallsVersion}:${state.bricks}:${f&&f.hp}`;
@@ -5124,12 +6231,12 @@
     const pMax = Sim.getPowerMax(state);
     document.getElementById("chipWave").innerHTML = `波次 <b>${state.wave}/${state.maxWaves}</b>`;
     document.getElementById("chipBoss").innerHTML = `Aldren <b>${state.bossHp}/${state.bossMaxHp}</b>`;
-    document.getElementById("chipGold").innerHTML = `💰 金币 <b>${trapTestMode?'∞':state.gold}</b>`;
+    document.getElementById("chipGold").innerHTML = `金币 <b>${trapTestMode?'∞':state.gold}</b>`;
     document.getElementById("homeJackpotPool").innerHTML=`👑 三金累积奖池 <b>${Sim.getJackpotPool(state)}金币</b><small>每次付费+7金 · 三金全部领取 · 中奖重置12金</small>`;
-    document.getElementById("chipBricks").innerHTML = `🧱 建材 <b>${trapTestMode?'∞':state.bricks || 0}</b>`;
+    document.getElementById("chipBricks").innerHTML = `建材 <b>${trapTestMode?'∞':state.bricks || 0}</b>`;
 
     const pChip = document.getElementById("chipPower");
-    pChip.innerHTML = `⚡ 供电 <b>${pUsed}/${pMax}</b>`;
+    pChip.innerHTML = `供电 <b>${pUsed}/${pMax}</b>`;
     pChip.title=pUsed>pMax?`实际运行 ${Sim.getPowerRunning(state)} / ${pMax}；需求 ${pUsed}，部分设施停机`:"电力需求 / 总供电量";
     pChip.style.color = pUsed > pMax ? "#ff857d" : "";
     document.getElementById("chipDefenders").innerHTML = `守军 <b>${state.monsters.filter(m => m.bodyHp > 0 && !m.awayOnRaid).length}</b>`;
@@ -5161,7 +6268,7 @@
     prepPause.classList.toggle("active-mode",state.phase==="prep"&&state.paused);
     const playBtn = document.getElementById("btnPlayPause");
     if (state.phase === "prep") { playBtn.textContent = "▶ 开始抵御"; playBtn.disabled = false; }
-    else if (state.phase === "battle") { playBtn.textContent = state.paused ? "▶ 继续战斗" : "⏸ 暂停"; playBtn.disabled = Boolean(state.treasureChoicePending); playBtn.title=state.paused?"恢复战斗":"暂停战斗，可继续下达指令"; }
+    else if (state.phase === "battle") { playBtn.textContent = state.paused ? "▶ 继续战斗" : "⏸ 暂停"; playBtn.disabled = false; playBtn.title=state.paused?"恢复战斗":"暂停战斗，可继续下达指令"; }
     else if (state.phase === "intermission") { playBtn.textContent = "🛠 关间休整中"; playBtn.disabled = true; }
     else { playBtn.textContent = "本局已结束"; playBtn.disabled = true; }
 
@@ -5394,7 +6501,50 @@
     syncStagePartChoice();
     syncConfrontation();
     syncHomeUI();
+    syncInspectorDrawer();
     if(state.homeLevel&&spinModal.classList.contains('open'))syncSpinModalUI();
+  }
+
+  function syncInspectorDrawer(){
+    if(!state.homeLevel)return;
+    const shell=document.querySelector(".shell");
+    if(!shell)return;
+    const hasSelection=Boolean(selectedUnit||selectedFurnitureId||Board?.hasSelection?.());
+    const open=hasSelection||inspectorPinned;
+    shell.classList.toggle("inspector-open",open);
+    const bm=document.getElementById("btnHudBagBookmark");
+    const bagTab=document.getElementById("tabBag");
+    if(bm&&bagTab){
+      const raw=(bagTab.textContent||"").replace(/^[^\p{L}\p{N}]+/u,"").trim();
+      bm.textContent=raw||"背包";
+      bm.classList.toggle("active",open&&botTab==="bag");
+    }
+    const dock=document.getElementById("unitDock");
+    if(dock&&!document.getElementById("btnCloseInspector")){
+      const tabRow=dock.querySelector(".inspector-main-tabs");
+      if(tabRow){
+        const closeBtn=document.createElement("button");
+        closeBtn.id="btnCloseInspector";
+        closeBtn.type="button";
+        closeBtn.className="inspector-close-btn";
+        closeBtn.textContent="×";
+        closeBtn.title="关闭面板";
+        closeBtn.setAttribute("aria-label","关闭面板");
+        closeBtn.onclick=()=>{
+          inspectorPinned=false;
+          selectedUnit=null;
+          selectedFurnitureId=null;
+          Board?.clearSelection?.();
+          syncUI();
+        };
+        tabRow.append(closeBtn);
+      }
+    }
+    const btn=document.getElementById("btnExpandMap");
+    if(btn){
+      btn.classList.toggle("active-mode",!open);
+      btn.textContent=open?"◧ 隐藏侧栏":"◧ 显示侧栏";
+    }
   }
 
   let royalDialogueStart=0,royalDialogueRender=0;
@@ -5646,26 +6796,52 @@
   }
 
 
+  const MERCHANT_PORTRAITS = {
+    idle: "assets/shop-icons/merchant-portrait-v2.webp",
+    chuckle: "assets/shop-icons/merchant-portrait-chuckle.webp",
+    coins: "assets/shop-icons/merchant-portrait-coins.webp",
+    scroll: "assets/shop-icons/merchant-portrait-scroll.webp"
+  };
+  let merchantPoseTimer = 0, merchantPoseCycle = 0;
+  function setMerchantPose(pose = "idle", revertMs = 0) {
+    const img = document.querySelector("#demonMerchantPanel .merchant-portrait");
+    if (!img) return;
+    const src = MERCHANT_PORTRAITS[pose] || MERCHANT_PORTRAITS.idle;
+    if (img.getAttribute("src") !== src) img.setAttribute("src", src);
+    clearTimeout(merchantPoseTimer);
+    if (revertMs > 0 && pose !== "idle") {
+      merchantPoseTimer = setTimeout(() => {
+        if (img.getAttribute("src") !== MERCHANT_PORTRAITS.idle) img.setAttribute("src", MERCHANT_PORTRAITS.idle);
+      }, revertMs);
+    }
+  }
+  document.querySelector("#demonMerchantPanel .merchant-portrait-panel")?.addEventListener("click", () => {
+    const order = ["chuckle", "coins", "scroll", "idle"];
+    const next = order[merchantPoseCycle++ % order.length];
+    setMerchantPose(next, next === "idle" ? 0 : 2800);
+  });
+
   function syncMerchantMaterials(){
-    for(const row of document.querySelectorAll("[data-material-sale]")){
-      const kind=row.dataset.materialSale,field="bricks";
-      const stock=Math.max(0,state[field]||0),price=Sim.HOME_MATERIAL_SALE_PRICE[kind];
-      const input=row.querySelector("input"),maxButton=row.querySelector("[data-material-max]"),sell=row.querySelector("[data-material-sell]");
-      const blocked=state.phase!=="intermission"||state.raid?.status==="running"||stock===0;
-      row.querySelector("[data-material-stock]").textContent=`×${stock}`;
-      input.max=String(stock);input.disabled=blocked;maxButton.disabled=blocked;
-      if(Number(input.value)>stock&&stock>0)input.value=String(stock);
-      if(!stock&&document.activeElement!==input)input.value="0";
-      if(stock&&input.value==="0"&&document.activeElement!==input)input.value="1";
-      const n=Number(input.value),valid=Number.isSafeInteger(n)&&n>0&&n<=stock;
-      sell.disabled=blocked||!valid;
-      sell.textContent=valid?`出售 · ${n*price}金`:"出售";
+    for(const row of document.querySelectorAll("[data-material-sale],[data-material-buy]")){
+      const buying=Boolean(row.dataset.materialBuy),kind=row.dataset.materialBuy||row.dataset.materialSale;
+      const stock=Math.max(0,state.bricks||0),price=(buying?Sim.HOME_MATERIAL_BUY_PRICE:Sim.HOME_MATERIAL_SALE_PRICE)[kind];
+      const limit=buying?Math.min(Math.floor(Math.max(0,state.gold)/price),Number.MAX_SAFE_INTEGER-stock):stock;
+      const input=row.querySelector("input"),maxButton=row.querySelector("[data-material-max]"),action=row.querySelector("[data-material-sell],[data-material-purchase]");
+      const blocked=state.phase!=="intermission"||state.raid?.status==="running"||limit===0;
+      const stockLabel=row.querySelector("[data-material-stock]");if(stockLabel)stockLabel.textContent=`×${stock}`;
+      input.max=String(limit);input.disabled=blocked;maxButton.disabled=blocked;
+      if(Number(input.value)>limit&&limit>0&&document.activeElement!==input)input.value=String(limit);
+      if(!limit&&document.activeElement!==input)input.value="0";
+      if(limit&&input.value==="0"&&document.activeElement!==input)input.value="1";
+      const n=Number(input.value),valid=Number.isSafeInteger(n)&&n>0&&n<=limit;
+      action.disabled=blocked||!valid;
+      action.textContent=buying?(valid?tr(`购买 · ${n*price}金`,`Buy · ${n*price}g`):tr("购买","Buy")):(valid?tr(`出售 · +${n*price}金`,`Sell · +${n*price}g`):tr("出售","Sell"));
       input.oninput=syncMerchantMaterials;
-      maxButton.onclick=()=>{input.value=String(stock);syncMerchantMaterials();};
-      sell.onclick=()=>{
-        const result=Sim.sellHomeMaterial(state,kind,Number(input.value));
-        showToast(result.ok?`出售成功 · +${result.goldGained}金`:result.reason,!result.ok);
-        if(result.ok)saveProgress("出售建材");
+      maxButton.onclick=()=>{input.value=String(limit);syncMerchantMaterials();};
+      action.onclick=()=>{
+        const result=buying?Sim.buyHomeMaterial(state,kind,Number(input.value)):Sim.sellHomeMaterial(state,kind,Number(input.value));
+        showToast(result.ok?(buying?tr(`购买成功 · +${result.count}建材`,`Purchased · +${result.count} materials`):tr(`出售成功 · +${result.goldGained}金`,`Sold · +${result.goldGained}g`)):result.reason,!result.ok);
+        if(result.ok){setMerchantPose("coins",2400);saveProgress(buying?"购买建材":"出售建材");}
         syncUI();
       };
     }
@@ -5682,7 +6858,7 @@
       refresh.onclick=()=>{
         const res=Sim.refreshDemonMerchant(state);
         showToast(res.ok?"花费50金币，商人已换货":res.reason,!res.ok);
-        if(res.ok)saveProgress("魔族商人刷新");
+        if(res.ok){setMerchantPose("scroll",2400);saveProgress("魔族商人刷新");}
         syncUI();
       };
     }
@@ -5719,7 +6895,10 @@
       button.addEventListener("click", () => {
         const res = Sim.buyFromDemonMerchant(state, offer.id);
         showToast(res.ok ? `已购买：${res.name}` : res.reason, !res.ok);
-        if (res.ok) saveProgress("魔族商人购买");
+        if (res.ok) {
+          setMerchantPose(offer.kind === "blueprint" ? "scroll" : "chuckle", 2400);
+          saveProgress("魔族商人购买");
+        }
         syncUI();
       });
       const info=document.createElement("div");info.className="merchant-copy";info.append(title,desc);
@@ -5770,31 +6949,71 @@
     const team=[...selectedRaidMonsterIds].map(id=>living.find(m=>m.id===id)).filter(m=>m&&!m.awayOnRaid&&!m.ceilingRailId&&m.legHp>0);
     panel.hidden=dispatchBusy||!team.length||ap<1;
     if(panel.hidden){raidRiskKey="";raidRiskJob=null;return;}
-    const key=JSON.stringify([selectedRaidTargetId,selectedRaidTactic,Sim.raidGuardCount(state,selectedRaidTargetId),team.map(m=>[
+    const teamSig=team.map(m=>[
       m.id,m.headId,m.bodyId,m.legId,m.wingId,m.headHp,m.bodyHp,m.legHp,m.wingHp,m.maxHeadHp,m.maxBodyHp,m.maxLegHp,m.maxWingHp,m.shield,m.level,m.weapon,m.ampSlots,m.cargo,m.flightState,m.frenzyTimer,m.nativeKind,m.slimeRegenCarry,m.carriedPart
-    ])]);
+    ]);
+    const keyFor=tid=>JSON.stringify([tid,selectedRaidTactic,Sim.raidGuardCount(state,tid),state.raidWins?.treasury||0,teamSig]);
+    const key=keyFor(selectedRaidTargetId);
     function paint(r){
-      status.textContent=`成功机会：${r.successLabel} · 损失风险：${r.lossLabel}`;
+      const fullTip=`成功机会：${r.successLabel} · 损失风险：${r.lossLabel}`;
+      status.title=fullTip;
+      status.innerHTML=`<span class="risk-badge win">胜率：${r.successLabel}</span><span class="risk-badge loss">${r.lossLabel}</span>`;
       status.className="raid-risk-status"+(r.lossTone==="danger"||r.successLabel==="很低"?" risk-danger":r.lossTone==="caution"||r.successLabel==="低"?" risk-caution":r.successLabel==="高"?" risk-good":"");
+    }
+    function prewarmOthers(activeKey){
+      const others=Sim.RAID_TARGETS.map(t=>t.id).filter(id=>id!==selectedRaidTargetId&&!raidRiskCache.has(keyFor(id)));
+      if(!others.length)return;
+      let idx=0,warmJob=null,warmKey="";
+      function warmStep(){
+        if(raidRiskKey!==activeKey||state.phase!=="intermission"||state.raid?.status==="running"||Sim.getExpeditionAP(state)<1)return;
+        if(!warmJob){
+          while(idx<others.length&&raidRiskCache.has(keyFor(others[idx])))idx++;
+          if(idx>=others.length)return;
+          const tid=others[idx++];warmKey=keyFor(tid);
+          warmJob=Sim.createRaidRiskEstimator(state,tid,team,32,{tactic:selectedRaidTactic});
+          if(!warmJob){setTimeout(warmStep,0);return;}
+        }
+        const t0=performance.now();
+        do{warmJob.step();}while(warmJob.done<warmJob.total&&performance.now()-t0<8);
+        if(warmJob.done>=warmJob.total){
+          raidRiskCache.set(warmKey,warmJob.result());
+          if(raidRiskCache.size>24)raidRiskCache.delete(raidRiskCache.keys().next().value);
+          warmJob=null;
+        }
+        setTimeout(warmStep,0);
+      }
+      setTimeout(warmStep,16);
     }
     if(key===raidRiskKey){
       const cached=raidRiskCache.get(key);if(cached)paint(cached);
       return;
     }
     raidRiskKey=key;raidRiskJob=null;
-    const cached=raidRiskCache.get(key);if(cached){paint(cached);return;}
-    status.className="raid-risk-status";status.textContent="正在评估劫掠风险…";
-    const job=Sim.createRaidRiskEstimator(state,selectedRaidTargetId,team,64,{tactic:selectedRaidTactic});
+    const cached=raidRiskCache.get(key);
+    if(cached){paint(cached);prewarmOthers(key);return;}
+    const job=Sim.createRaidRiskEstimator(state,selectedRaidTargetId,team,32,{tactic:selectedRaidTactic});
     if(!job)return;raidRiskJob=job;
-    function chunk(){
-      if(raidRiskJob!==job||raidRiskKey!==key||state.phase!=="intermission"||state.raid?.status==="running"||Sim.getExpeditionAP(state)<1)return;
-      const start=performance.now();let count=0;
-      do{job.step();count++;}while(job.done<job.total&&count<3&&performance.now()-start<7);
-      if(job.done<job.total){setTimeout(chunk,0);return;}
+    // Run an immediate 14ms burst so most forecasts finish synchronously in one frame!
+    const t0=performance.now();
+    do{job.step();}while(job.done<job.total&&performance.now()-t0<14);
+    if(job.done>=job.total){
       const result=job.result();raidRiskCache.set(key,result);
       if(raidRiskCache.size>24)raidRiskCache.delete(raidRiskCache.keys().next().value);
-      // Paint only the current selection.
-      if(raidRiskJob===job&&raidRiskKey===key)updateRaidRisk(state.monsters.filter(m=>m.bodyHp>0),false,Sim.getExpeditionAP(state));
+      paint(result);prewarmOthers(key);return;
+    }
+    if(job.done>=8)paint(job.result());
+    else{status.className="raid-risk-status";status.textContent="正在评估劫掠风险…";}
+    function chunk(){
+      if(raidRiskJob!==job||raidRiskKey!==key||state.phase!=="intermission"||state.raid?.status==="running"||Sim.getExpeditionAP(state)<1)return;
+      const start=performance.now();
+      do{job.step();}while(job.done<job.total&&performance.now()-start<14);
+      if(job.done<job.total){
+        if(job.done>=8)paint(job.result());
+        setTimeout(chunk,0);return;
+      }
+      const result=job.result();raidRiskCache.set(key,result);
+      if(raidRiskCache.size>24)raidRiskCache.delete(raidRiskCache.keys().next().value);
+      if(raidRiskJob===job&&raidRiskKey===key){paint(result);prewarmOthers(key);}
     }
     setTimeout(chunk,0);
   }
@@ -5863,23 +7082,26 @@
     }
     wasIntermission = isInterm;
     if (!isInterm) {raidRiskKey="";raidRiskJob=null;raidRosterRenderKey="";raidTargetRenderKey="";return;}
+    syncIntermissionRepairAll();
     syncDemonMerchant();
 
-    document.getElementById("intermGold").innerHTML = `💰 <b>${state.gold}</b>`;
+    document.getElementById("intermGold").innerHTML = `<i class="interm-ico ico-gold" aria-hidden="true"></i><b>${state.gold}</b>`;
     const ap=Sim.getExpeditionAP(state),dispatchBusy=state.raid?.status==="running",dispatchLocked=dispatchBusy||ap===0;
     const apChip=document.getElementById("intermDispatchStatus");
     apChip.textContent=dispatchBusy?"派遣中":ap===0?"本次派遣已完成":"本关可派遣一次";
     apChip.classList.toggle("ap-exhausted",ap===0&&!dispatchBusy);
-    document.getElementById("intermMaterials").innerHTML=`🧱 建材 <b>${state.bricks||0}</b>`;
+    const matEl=document.getElementById("intermMaterials");
+    matEl.innerHTML=`<i class="interm-ico ico-bricks" aria-hidden="true"></i><b>${state.bricks||0}</b>`;
+    matEl.title="建材";
     const infamyEl = document.getElementById("intermInfamy");
     if (infamyEl) {
       const inf = state.infamy || 0;
-      infamyEl.innerHTML = `🏴 恶名 <b>${inf}</b>`;
+      infamyEl.innerHTML = `<i class="interm-ico ico-infamy" aria-hidden="true"></i><span>恶名</span><b>${inf}</b>`;
       infamyEl.classList.toggle("infamy-hot", inf >= 3);
     }
     const nextStage = Sim.homeCampaignLevel(state);
     const clearedStage = nextStage-1;
-    document.getElementById("intermDispatchTutorial").hidden=dispatchTutorialAcknowledged;
+    document.getElementById("intermDispatchTutorial").hidden=tutorialsDisabled||dispatchTutorialAcknowledged;
     const newOffers=Sim.getDemonMerchantOffers(state).filter(o=>o.minLevel===nextStage && !o.owned && o.remaining>0);
     const shopBadge = document.getElementById("intermShopBadge");
     if (shopBadge) shopBadge.hidden = intermView === "shop" || newOffers.length === 0;
@@ -5916,13 +7138,6 @@
     }
     // Keep the actual controls mounted during periodic HUD refreshes.
     const slice = living.slice(intermMonPage * pageSize, (intermMonPage + 1) * pageSize);
-    const allRepair=Sim.getHomeAllMonsterRepairQuote(state),allRepairBtn=document.getElementById("btnIntermRepairAll");
-    if(allRepairBtn){
-      allRepairBtn.textContent=monsterRepairLabel(allRepair,true);
-      allRepairBtn.disabled=!allRepair.ok;
-      allRepairBtn.title=allRepair.reason||`修复全部${allRepair.count}只魔偶（含其他页）`;
-      allRepairBtn.onclick=repairAllDolls;
-    }
     const rosterKey=JSON.stringify([intermMonPage,dispatchBusy,dispatchLocked,slice.map(m=>[Sim.getHomeMonsterRepairQuote(state,m),m.id,m.headId,m.bodyId,m.legId,m.wingId,m.headHp,m.maxHeadHp,m.bodyHp,m.maxBodyHp,m.legHp,m.maxLegHp,m.wingHp,m.maxWingHp,m.awayOnRaid,m.ampSlots,m.weapon,m.cargo,Sim.raidProfile(m).air,Sim.raidProfile(m).ranged,Sim.raidProfile(m).meta.stability,selectedRaidMonsterIds.has(m.id)])]);
     if(raidRosterRenderKey!==rosterKey){
     raidRosterRenderKey=rosterKey;monList.replaceChildren();
@@ -5936,7 +7151,9 @@
         const info = document.createElement("div");
         info.className = "interm-mon-info";
         const rp=Sim.raidProfile(m);
-        info.innerHTML = `<b>${Sim.getBody(m.bodyId).name}</b><small>${rp.air?"飞行":"地面"} · ${rp.ranged?"远程":"近战"} · ${rp.meta.stability==="overload"?"超重 · ":""}HP ${m.bodyHp}/${m.maxBodyHp}</small>`;
+        const hpPct=Math.max(0,Math.min(100,Math.round(100*m.bodyHp/Math.max(1,m.maxBodyHp))));
+        const hpClass=hpPct<=35?"low":hpPct<100?"mid":"full";
+        info.innerHTML = `<div class="interm-mon-row"><b>${Sim.getBody(m.bodyId).name}</b><span class="interm-mon-tags"><span class="mon-tag">${rp.air?"飞行":"地面"}</span><span class="mon-tag">${rp.ranged?"远程":"近战"}</span>${rp.meta.stability==="overload"?'<span class="mon-tag warn">超重</span>':""}<span class="mon-hp ${hpClass}" title="HP ${m.bodyHp}/${m.maxBodyHp}">${m.bodyHp}/${m.maxBodyHp}</span></span></div>`;
         const btns = document.createElement("div");
         btns.className = "interm-mon-btns";
         const b = document.createElement("button");
@@ -5986,7 +7203,10 @@
       card.className = "interm-target-card" + (sel ? " selected" : "");
       card.disabled = dispatchLocked;
       card.setAttribute("aria-pressed",String(sel));
-      card.innerHTML = `<b>${t.name}</b><span class="interm-target-reward">💰 <span>${t.baseGold}</span></span><span class="interm-target-meta"><span>守军 ${Sim.raidGuardCount(state,t.id)}人</span>${t.id==="treasury"?"<span>重弩塔</span>":t.id==="outpost"?"<span>雇佣兵</span>":""}<span class="interm-target-infamy" title="${state.infamy===0?"敌军将追击 Aldren":""}">恶名 +${t.infamy}</span></span>`;
+      const guards=Sim.raidGuardCount(state,t.id);
+      const spec=t.id==="treasury"?"重弩塔":t.id==="outpost"?"雇佣兵":"";
+      card.title=`${t.name} · 守军 ${guards}人${spec?" · "+spec:""} · 恶名 +${t.infamy}`;
+      card.innerHTML = `<span class="interm-target-head"><b>${t.name}</b><span class="interm-target-reward"><i class="interm-ico ico-gold sm" aria-hidden="true"></i><span>${t.baseGold}</span></span></span><span class="interm-target-meta"><span class="target-stat" title="守军 ${guards}人"><i class="interm-ico ico-defenders sm" aria-hidden="true"></i><span>${guards}</span></span>${spec?`<span class="target-spec">${spec}</span>`:""}<span class="interm-target-infamy" title="${state.infamy===0?"敌军将追击 Aldren":"恶名 +"+t.infamy}"><i class="interm-ico ico-infamy sm" aria-hidden="true"></i>+${t.infamy}</span></span>`;
       card.addEventListener("click", () => { selectedRaidTargetId = t.id; syncIntermission(); });
       tgtList.appendChild(card);
     }
@@ -5995,8 +7215,7 @@
     const startRaidBtn = document.getElementById("btnStartRaid");
     startRaidBtn.disabled=!selectedRaidMonsterIds.size||dispatchBusy||ap<1;
     const target=Sim.RAID_TARGETS.find(t=>t.id===selectedRaidTargetId)||Sim.RAID_TARGETS[0];
-    startRaidBtn.textContent="⚔ "+selectedRaidMonsterIds.size+"只出征 · "+target.name;
-    const value=document.getElementById("raidSquadValue");if(value)value.textContent="队伍估值 "+living.filter(m=>selectedRaidMonsterIds.has(m.id)).reduce((n,m)=>n+Sim.raidUnitValue(m),0)+" 金";
+    startRaidBtn.innerHTML=`<i class="interm-ico ico-raid btn-ico" aria-hidden="true"></i><span>${selectedRaidMonsterIds.size}只出征 · ${target.name}</span>`;
     updateRaidRisk(living,dispatchBusy,ap);
     const gatherTeam=living.filter(m=>selectedRaidMonsterIds.has(m.id)&&!m.awayOnRaid&&m.legHp>0),gatherLabel=document.getElementById("gatherEstimate");
     if(gatherLabel){
@@ -6012,7 +7231,7 @@
         for(const [id,txt] of [["gatherMaterials",materials],["gatherGold",gold],["gatherGems",gems],["gatherGemDetail",detail]])document.getElementById(id).textContent=txt;
       }
     }    const gatherBtn=document.getElementById("btnGatherStone");
-    gatherBtn.textContent="⛏ 派出 "+gatherTeam.length+" 只采集";
+    gatherBtn.innerHTML=`<i class="interm-ico ico-gather btn-ico" aria-hidden="true"></i><span>派出 ${gatherTeam.length} 只采集</span>`;
     gatherBtn.disabled=!gatherTeam.length||dispatchBusy||ap<1;
     gatherBtn.title=dispatchBusy?"派遣中":ap===0?"本次派遣已完成":"采集建材、矿物";
     startRaidBtn.title=dispatchBusy?"派遣中":ap===0?"本次派遣已完成":"出发劫掠";
@@ -6170,6 +7389,7 @@
     if(selectedUnit?.kind!=="boss")ownerInspectorPage="overview";
     const body = document.getElementById("panelInspect");
     const title = document.getElementById("selTitle");
+    if(selectedUnit?.kind!=="monster"||!state.monsters.some(m=>m.id===selectedUnit.id&&m.bodyHp<=0))delete body.dataset.deadKey;
     const markupOwner=selectedUnit&&["scout","reflector","bath","boss","trap","generator"].includes(selectedUnit.kind)?selectedUnit.kind+":"+selectedUnit.id:"";
     if(body.dataset.markupOwner!==markupOwner)body.dataset.markupOwner="";
     if(selectedUnit?.kind==="mechanism_group"){
@@ -6243,6 +7463,14 @@
       if(dev){
         add("顺时针转向 ↻",!canEdit,()=>edit("rotate"));
         add(kind==="belt"?"反转方向":"伸出 / 收回",!["prep","battle"].includes(state.phase),()=>{const r=Board.direct(state,dev);showToast(r.reason,!r.ok);if(r.ok)saveProgress("机关操作");syncUI();});
+        if(kind==="piston"&&!Board?.groupFor(state,dev)){
+          const isManual=dev.obj.controlMode==="manual";
+          add(isManual?"切换自动":"切换手动",!["prep","battle"].includes(state.phase),()=>{
+            dev.obj.controlMode=isManual?"auto":"manual";
+            if(isManual){dev.obj.manualLatched=false;dev.obj.manualPending=false;}
+            saveProgress("机关操作");syncUI();
+          });
+        }
       }
       add("拆除 · 收入库存",!canEdit,()=>edit("remove"));
       return;
@@ -6399,15 +7627,17 @@
       if (m) {
         if(state.homeLevel && m.bodyHp<=0){
           const deadKey=`dead:${m.id}:${state.phase}:${state.bricks}`;
-          if(body.dataset.deadKey===deadKey)return;
+          title.textContent=m.nativeKind==='slime'?tr('史莱姆 · 已死亡','Slime · Dead'):`💀 ${m.displayName||Sim.getBody(m.bodyId).name} · 已死亡`;
+          if(body.dataset.deadKey===deadKey&&body.querySelector('#btnClearDeadUnit'))return;
           body.dataset.deadKey=deadKey;
-          title.textContent=`💀 ${m.displayName||Sim.getBody(m.bodyId).name} · 已死亡`;
+          body.dataset.markupOwner='';body.dataset.homeKey='';
           body.replaceChildren();
           const note=document.createElement("div");
           note.textContent=m.nativeKind?"原生魔物已死亡，无法通过修补复活。":
             tr("躯干已毁，死亡魔偶无法复活。幸存散件可以独立回收。","The torso is destroyed. This golem cannot be revived. Surviving parts can be recovered separately.");
           const button=document.createElement("button");
-          button.textContent=m.nativeKind?"🧹 清理遗骸":"🧹 收殓遗骸 · +1普通建材";
+          button.id='btnClearDeadUnit';
+          button.textContent=m.nativeKind?tr('清理遗骸','Clear Remains'):'🧹 收殓遗骸 · +1普通建材';
           button.disabled=state.phase!=="prep";
           button.title=button.disabled?"战斗结束进入布防阶段才能清理":tr("清理躯干不会销毁幸存散件","Clearing the torso leaves surviving parts intact");
           button.onclick=()=>{
@@ -6419,7 +7649,7 @@
           const warning=document.createElement("small");
           warning.style.cssText="display:block;color:#ffca87;margin:5px 0";
           warning.textContent=tr("清理躯干不会销毁幸存散件。","Clearing the torso leaves surviving parts intact.");
-          body.append(note,warning,button);return;
+          body.append(note);if(!m.nativeKind)body.append(warning);body.append(button);return;
         }
         title.textContent=m.displayName||Sim.getBody(m.bodyId).name;
         compactInspector.render(state,m);
@@ -6452,22 +7682,23 @@
     }
 
     if (selectedUnit && selectedUnit.kind === "trap") {
-      const tr = state.traps.find(x => x.id === selectedUnit.id);
-      if (tr) {
-        const tDef = Sim.getTrapDef(tr.type);
-        if(tr.type==="t_faucet"){
-          const broken=tr.integrity===0,canEdit=["prep","intermission"].includes(state.phase),cost=Sim.trapRepairCost(tr);
+      const trap = state.traps.find(x => x.id === selectedUnit.id);
+      if (trap) {
+        const tDef = Sim.getTrapDef(trap.type);
+        if(trap.type==="t_faucet"){
+          const broken=trap.integrity===0,canEdit=["prep","intermission"].includes(state.phase),cost=Sim.trapRepairCost(trap);
           const pausedFlow=state.paused||state.toyPreview;
           const canResume=state.phase==="prep"&&state.paused&&!state.toyPreview&&!state.treasureChoicePending;
-          const sharedFloor=Sim.pitAt(state,tr.x,tr.y)||state.traps.find(t=>t.type==="t_spikes"&&Math.hypot(t.x-tr.x,t.y-tr.y)<1);
+          const sharedFloor=Sim.pitAt(state,trap.x,trap.y)||state.traps.find(t=>t.type==="t_spikes"&&Math.hypot(t.x-trap.x,t.y-trap.y)<1);
+          const faucetGroupId=Board?.groupFor(state,{kind:"trap",id:trap.id});
           title.textContent="🚰 水龙头";
           updateInspectorMarkup(body,markupOwner,`
-            <div>状态：<b>${broken?"已损毁":tr.faucetOpen?(pausedFlow?"已打开 · 暂停放水":"放水中"):"已关闭"}</b></div>
-            <div>耐久 ${Sim.trapDurability(tr).hp}/${Sim.trapDurability(tr).max}</div>
+            <div>状态：<b>${broken?"已损毁":trap.faucetOpen?(pausedFlow?"已打开 · 暂停放水":"放水中"):"已关闭"}</b>${faucetGroupId?` · ${(globalThis.GameI18n?.text||(v=>v))("机关组")} ${faucetGroupId}`:""}</div>
+            <div>耐久 ${Sim.trapDurability(trap).hp}/${Sim.trapDurability(trap).max}</div>
             <div style="font-size:11.5px;color:var(--muted)">${tDef.desc}</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button id="btnFaucetToggle" aria-pressed="${!!tr.faucetOpen}" ${broken||!["prep","battle"].includes(state.phase)?"disabled":""}>${tr.faucetOpen?"关闭水龙头":canResume?"打开并恢复游戏":"打开水龙头"}</button>
-              ${tr.faucetOpen&&canResume?`<button id="btnFaucetResume" class="primary">恢复游戏 · 放水</button>`:""}
+              <button id="btnFaucetToggle" aria-pressed="${!!trap.faucetOpen}" ${broken||!["prep","battle"].includes(state.phase)?"disabled":""}>${trap.faucetOpen?"关闭水龙头":canResume?"打开并恢复游戏":"打开水龙头"}</button>
+              ${trap.faucetOpen&&canResume?`<button id="btnFaucetResume" class="primary">恢复游戏 · 放水</button>`:""}
               ${cost!==null?`<button id="btnFaucetRepair" ${!canEdit||state.gold<cost?"disabled":""}>修复 · ${cost}金</button>`:""}
               ${sharedFloor?`<button id="btnFaucetSelectFloor">${gameLocale==="en"?(sharedFloor.type==="t_spikes"?"Select Floor Spikes":"Select Trapdoor"):(sharedFloor.type==="t_spikes"?"选择尖刺":"选择翻板陷坑")}</button>`:""}
               <button id="btnFaucetRemove" ${canEdit?"":"disabled"}>拆除 · 收入库存</button>
@@ -6476,50 +7707,63 @@
           document.getElementById("btnFaucetToggle").onclick=()=>{
             // Only a clearly labelled preparation action resumes simulation.
             // Battle pauses and mandatory tutorials retain their protection.
-            const resume=!tr.faucetOpen&&canResume;
+            const resume=!trap.faucetOpen&&canResume;
             if(resume)toggleTacticalPause();
-            const r=Sim.toggleFaucet(state,tr.id);
+            const r=Sim.toggleFaucet(state,trap.id);
             if(!r.ok&&resume&&!state.paused)toggleTacticalPause();
             showToast(r.reason,!r.ok);if(r.ok)saveProgress("水龙头开关");syncUI();
           };
           const resume=document.getElementById("btnFaucetResume");if(resume)resume.onclick=()=>{if(state.paused)toggleTacticalPause();if(!state.paused)saveProgress("水龙头开关");};
-          const repair=document.getElementById("btnFaucetRepair");if(repair)repair.onclick=()=>{const r=Sim.repairTrap(state,tr.id);showToast(r.reason||"已修复",!r.ok);if(r.ok)saveProgress("修复水龙头");syncUI();};
-          document.getElementById("btnFaucetRemove").onclick=()=>{const r=Sim.dismantleTrap(state,tr.id);if(r.ok){selectedUnit=null;saveProgress("拆除水龙头");}else showToast(r.reason,true);syncUI();};
+          const repair=document.getElementById("btnFaucetRepair");if(repair)repair.onclick=()=>{const r=Sim.repairTrap(state,trap.id);showToast(r.reason||"已修复",!r.ok);if(r.ok)saveProgress("修复水龙头");syncUI();};
+          document.getElementById("btnFaucetRemove").onclick=()=>{const r=Sim.dismantleTrap(state,trap.id);if(r.ok){selectedUnit=null;saveProgress("拆除水龙头");}else showToast(r.reason,true);syncUI();};
           return;
         }
-        const broken=tr.integrity===0;
-        const ball=tr.type==="t_boulder"?(state.boulders||[]).find(b=>b.sourceTrapId===tr.id&&b.life>0):null;
-        const needsReload=tr.type==="t_boulder"&&!ball?.docked&&!broken;
-        const isMimic=tr.type==="t_mimic";
-        const repairCost=Sim.trapRepairCost(tr),needsRepair=repairCost!==null;
+        const broken=trap.integrity===0;
+        const ball=trap.type==="t_boulder"?(state.boulders||[]).find(b=>b.sourceTrapId===trap.id&&b.life>0):null;
+        const needsReload=trap.type==="t_boulder"&&!ball?.docked&&!broken;
+        const isMimic=trap.type==="t_mimic";
+        const repairCost=Sim.trapRepairCost(trap),needsRepair=repairCost!==null;
         const allRepair=Sim.trapRepairPlan(state);
         const canEditTrap = state.phase === "prep" || state.phase === "intermission";
         const trapEditDisabled = canEditTrap ? "" : "disabled";
-        const groupId=Board?.groupFor(state,{kind:"trap",id:tr.id});
-        const isShock=tr.type==="t_shock",shockOn=isShock&&Sim.shockSwitchOn(tr),shockLive=isShock&&Sim.isShockTrapLive(tr);
-        const isFrost=tr.type==="t_frost_bomb",frostReady=isFrost&&!groupId&&!broken&&tr.powered!==false&&!tr.frostBomb&&!(tr.cd>0)&&["prep","battle"].includes(state.phase);
-        const statusTxt=broken?"<span style='color:#ff8475'>已损毁</span>":tr.type==="t_mimic"?(tr.mimicAwake?"怪物形态":"宝箱形态"):tr.spent?"<span style='color:#d6a68f'>已触发 · 战后复位</span>":
+        const groupId=Board?.groupFor(state,{kind:"trap",id:trap.id});
+        const isShock=trap.type==="t_shock",shockOn=isShock&&Sim.shockSwitchOn(trap),shockLive=isShock&&Sim.isShockTrapLive(trap);
+        const isFrost=trap.type==="t_frost_bomb",frostReady=isFrost&&!groupId&&!broken&&trap.powered!==false&&!trap.frostBomb&&!(trap.cd>0)&&["prep","battle"].includes(state.phase);
+        const statusTxt=broken?"<span style='color:#ff8475'>已损毁</span>":trap.type==="t_mimic"?(trap.mimicAwake?"怪物形态":"宝箱形态"):trap.spent?"<span style='color:#d6a68f'>已触发 · 战后复位</span>":
           isShock?(shockOn?(shockLive?"<span style='color:#93e7ff'>放电中</span>":"<span style='color:#ef665b'>供电不足</span>"):"已关闭"):
-          tr.powered===false?"<span style='color:#ef665b'>供电不足</span>":
-          isFrost&&tr.frostBomb?"发射中":
-          tr.controlMode==="manual"&&tr.type!=="t_boulder"&&!isFrost?(tr.manualActive?"<span style='color:#ffb58e'>持续开启</span>":tr.manualLatched?"开启指令·等待就绪":"已关闭"):
+          trap.powered===false?"<span style='color:#ef665b'>供电不足</span>":
+          isFrost&&trap.frostBomb?"发射中":
+          trap.controlMode==="manual"&&trap.type!=="t_boulder"&&!isFrost?(trap.manualActive?"<span style='color:#ffb58e'>持续开启</span>":trap.manualLatched?"开启指令·等待就绪":"已关闭"):
           needsReload?(ball?.pitState?"石球落坑":ball?.returning?"绞盘回收中":ball?.returnBlocked?"回收受阻":ball?"石球在外":"待装填"):
-          tr.cd<=0?"<span style='color:#52d697'>待命</span>":
-          `冷却中 ${tr.cd.toFixed(1)}s`;
-        const controlTxt=isFrost?(tr.controlMode==="manual"?"手动触发·单次发射":"自动触发"):tr.type==="t_spikes"?"手动伸缩":tr.type==="t_mimic"?`生命 ${tr.integrity===0?0:tr.mimicHp??tDef.maxHp}/${tDef.maxHp}`:tr.controlMode==="manual"?(tr.type==="t_boulder"?"手动触发·单次发射":"手动保持开关"):"自动触发";
-        const isPit=["t_trapdoor","t_lava_pit"].includes(tr.type),bottom=isPit?Sim.pitSpikes(state,tr):null,floor=isPit?Sim.pitFloor(state,tr):null;
-        const sharedFaucet=state.traps.find(t=>t.type==="t_faucet"&&DMap.worldToCell(t.x,t.y).c===DMap.worldToCell(tr.x,tr.y).c&&DMap.worldToCell(t.x,t.y).r===DMap.worldToCell(tr.x,tr.y).r);
-        const bottomRepair=Sim.trapRepairCost(bottom),door=state.frontDoor,onDoor=door&&!door.demolished&&tr.x>=door.x&&tr.x<=door.x+door.w&&tr.y>=door.y&&tr.y<=door.y+door.h;
+          trap.cd<=0?"<span style='color:#52d697'>待命</span>":
+          `冷却中 ${trap.cd.toFixed(1)}s`;
+        const controlTxt=isFrost?(trap.controlMode==="manual"?"手动触发·单次发射":"自动触发"):trap.type==="t_spikes"?"手动伸缩":trap.type==="t_mimic"?`生命 ${trap.integrity===0?0:trap.mimicHp??tDef.maxHp}/${tDef.maxHp}`:trap.controlMode==="manual"?(trap.type==="t_boulder"?"手动触发·单次发射":"手动保持开关"):"自动触发";
+        const isPit=["t_trapdoor","t_lava_pit"].includes(trap.type),bottom=isPit?Sim.pitSpikes(state,trap):null,floor=isPit?Sim.pitFloor(state,trap):null;
+        const sharedFaucet=state.traps.find(t=>t.type==="t_faucet"&&DMap.worldToCell(t.x,t.y).c===DMap.worldToCell(trap.x,trap.y).c&&DMap.worldToCell(t.x,t.y).r===DMap.worldToCell(trap.x,trap.y).r);
+        const bottomRepair=Sim.trapRepairCost(bottom),door=state.frontDoor,onDoor=door&&!door.demolished&&trap.x>=door.x&&trap.x<=door.x+door.w&&trap.y>=door.y&&trap.y<=door.y+door.h;
         title.textContent = isPit?({plain:"翻板陷坑",lava:"翻板陷坑 · 熔岩",spikes:"翻板陷坑 · 尖刺"})[floor]:tDef?tDef.name:"迷宫陷阱";
+        const triggerHint=isMimic?tr("无需手动，敌人靠近宝箱后自动伏击。","Triggers automatically when an enemy approaches."):
+          trap.type==="t_spikes"?(groupId?tr(`已编入机关组 ${groupId}，按数字键 ${groupId} 切换伸缩。`,`Assigned to Group ${groupId}. Press ${groupId} to toggle.`):tr("Shift 选中后可编为 1–9 组，按数字键随时手动伸缩。","Shift-select to assign Group 1–9 and toggle with number keys.")):
+          isShock?(groupId?tr(`已编入机关组 ${groupId}，按数字键 ${groupId} 开关放电。`,`Assigned to Group ${groupId}. Press ${groupId} to toggle.`):tr("点击下方开关手动通电，或 Shift 选中编为 1–9 组统一控制。","Toggle power below, or Shift-select to assign Group 1–9.")):
+          isFrost?tr("可自动感应发射，也可切换手动或编组后按 1–9 键发射。","Fires automatically, or switch to manual / assign Group 1–9."):
+          trap.controlMode==="manual"?tr("已设为手动模式，按对应 1–9 组键触发。","Manual mode: press its assigned 1–9 group key to trigger."):
+          tr("默认自动触发；布防期 Shift 选中可编为 1–9 组改手动。","Triggers automatically. Shift-select in prep to assign Group 1–9.");
+        const isPitManualToggle=isPit&&!groupId&&!broken&&["prep","battle"].includes(state.phase);
+        const pitIsOpen=isPit&&(trap.manualLatched===true||trap.pitStage==="open"||trap.pitStage==="windup");
+        const isSpikeToggle=trap.type==="t_spikes"&&!groupId&&!broken&&["prep","battle"].includes(state.phase);
+        const spikeIsOpen=trap.type==="t_spikes"&&trap.manualLatched===true;
         updateInspectorMarkup(body,markupOwner,`
           <div>状态：<b>${statusTxt}</b>${isShock?(groupId?` · ${(globalThis.GameI18n?.text|| (v=>v))("机关组")} ${groupId}`:""):` · <b>${controlTxt}</b>`}</div>
-          ${tr.type==='t_mimic'?'':`<div>耐久 ${Sim.trapDurability(tr).hp}/${Sim.trapDurability(tr).max}</div>`}
+          ${trap.type==='t_mimic'?'':`<div>耐久 ${Sim.trapDurability(trap).hp}/${Sim.trapDurability(trap).max}</div>`}
           <div style="font-size:11.5px;color:var(--muted);">${tDef ? tDef.desc : ""}</div>
+          <div class="trap-trigger-hint">${triggerHint}</div>
 
           <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:2px;">
-            ${isShock?`<button id="btnShockToggle" class="${shockOn?"":"primary"}" aria-pressed="${shockOn}" ${broken||tr.spent||!["prep","battle"].includes(state.phase)?"disabled":""}>${shockOn?"关闭电陷阱":"打开电陷阱"}</button>`:""}
-            ${isFrost?(groupId?`<small>机关组 ${groupId}</small>`:`<button id="btnFrostFire" class="primary" ${frostReady?"":"disabled"}>发射炸弹</button><button id="btnFrostMode" ${!["prep","battle"].includes(state.phase)?"disabled":""}>${tr.controlMode==="manual"?"切换自动":"切换手动"}</button>`):""}
-            ${tr.type === "t_boulder" ? `<button id="btnTrRot" style="padding:3px 7px;font-size:11px;" ${trapEditDisabled}>↻ 顺时针转方向</button>` : ""}
+            ${isShock?`<button id="btnShockToggle" class="${shockOn?"":"primary"}" aria-pressed="${shockOn}" ${broken||trap.spent||!["prep","battle"].includes(state.phase)?"disabled":""}>${shockOn?"关闭电陷阱":"打开电陷阱"}</button>`:""}
+            ${isSpikeToggle?`<button id="btnSpikeToggle" class="${spikeIsOpen?"":"primary"}" aria-pressed="${spikeIsOpen}" ${trap.powered===false?"disabled":""}>${spikeIsOpen?"收回铁刺":"伸出铁刺"}</button>`:""}
+            ${isPitManualToggle?`<button id="btnPitToggle" class="${pitIsOpen?"":"primary"}" aria-pressed="${pitIsOpen}" ${!pitIsOpen&&trap.powered===false?"disabled":""}>${pitIsOpen?"关闭翻板":"打开翻板"}</button><button id="btnPitMode">${trap.controlMode==="manual"?"切换自动":"切换手动"}</button>`:""}
+            ${isFrost?(groupId?`<small>机关组 ${groupId}</small>`:`<button id="btnFrostFire" class="primary" ${frostReady?"":"disabled"}>发射炸弹</button><button id="btnFrostMode" ${!["prep","battle"].includes(state.phase)?"disabled":""}>${trap.controlMode==="manual"?"切换自动":"切换手动"}</button>`):""}
+            ${trap.type === "t_boulder" ? `<button id="btnTrRot" style="padding:3px 7px;font-size:11px;" ${trapEditDisabled}>↻ 顺时针转方向</button>` : ""}
             ${needsReload ? `<button id="btnTrReload" style="padding:3px 7px;font-size:11px;" ${trapEditDisabled}>搬回／装填石球${ball?.pitState?"(8金)":!ball?"(12金)":"(免费)"}</button>` : ""}
             ${needsRepair ? `<button id="btnTrRepair" class="primary" style="padding:3px 7px;font-size:11px;" ${state.gold < repairCost || !canEditTrap ? "disabled" : ""}>${isMimic?"治疗":"🔧 维修损坏机关"}(${repairCost}金)</button>` : ""}
             ${canEditTrap?`<button id="btnTrRepairAll" style="padding:3px 7px;font-size:11px;" ${!allRepair.count||!allRepair.affordable?"disabled":""} title="包含受伤但存活的宝箱怪治疗">修复全部陷阱${allRepair.count?`(${allRepair.cost}金)`:""}</button>`:""}
@@ -6530,15 +7774,18 @@
             <button id="btnTrDel" class="danger" style="padding:3px 7px;font-size:11px;" ${trapEditDisabled}>🔨 拆除 · 收入库存</button>
           </div>
         `);
-        const shockToggle=document.getElementById("btnShockToggle");if(shockToggle)shockToggle.onclick=()=>{const r=Sim.setShockSwitch(state,tr.id,!Sim.shockSwitchOn(tr));if(!r.ok)showToast(r.reason,true);else saveProgress("机关操作");syncUI();};
-        const frostFire=document.getElementById("btnFrostFire");if(frostFire)frostFire.onclick=()=>{const r=Sim.fireFrostBomb(state,tr.id);showToast(r.reason,!r.ok);if(r.ok)saveProgress("寒霜炸弹已发射");syncUI();};
-        const frostMode=document.getElementById("btnFrostMode");if(frostMode)frostMode.onclick=()=>{tr.controlMode=tr.controlMode==="manual"?"auto":"manual";tr.manualLatched=false;tr.manualPulse=false;tr.manualActive=false;saveProgress("机关操作");syncUI();};
+        const shockToggle=document.getElementById("btnShockToggle");if(shockToggle)shockToggle.onclick=()=>{const r=Sim.setShockSwitch(state,trap.id,!Sim.shockSwitchOn(trap));if(!r.ok)showToast(r.reason,true);else saveProgress("机关操作");syncUI();};
+        const spikeToggle=document.getElementById("btnSpikeToggle");if(spikeToggle)spikeToggle.onclick=()=>{Sim.setSpikeSwitch(state,trap,!trap.manualLatched);saveProgress("机关操作");syncUI();};
+        const pitToggle=document.getElementById("btnPitToggle");if(pitToggle)pitToggle.onclick=()=>{const r=Sim.setTrapdoorSwitch(state,trap.id,!(trap.manualLatched===true||trap.pitStage==="open"||trap.pitStage==="windup"));if(!r.ok)showToast(r.reason,true);else saveProgress("机关操作");syncUI();};
+        const pitMode=document.getElementById("btnPitMode");if(pitMode)pitMode.onclick=()=>{trap.controlMode=trap.controlMode==="manual"?"auto":"manual";trap.manualLatched=false;trap.manualPulse=false;trap.manualActive=false;if(trap.pitStage==="open"){trap.pitStage=null;trap.pitTimer=0;}saveProgress("机关操作");syncUI();};
+        const frostFire=document.getElementById("btnFrostFire");if(frostFire)frostFire.onclick=()=>{const r=Sim.fireFrostBomb(state,trap.id);showToast(r.reason,!r.ok);if(r.ok)saveProgress("寒霜炸弹已发射");syncUI();};
+        const frostMode=document.getElementById("btnFrostMode");if(frostMode)frostMode.onclick=()=>{trap.controlMode=trap.controlMode==="manual"?"auto":"manual";trap.manualLatched=false;trap.manualPulse=false;trap.manualActive=false;saveProgress("机关操作");syncUI();};
         const reloadBtn=document.getElementById("btnTrReload");
-        if(reloadBtn)reloadBtn.onclick=()=>{const res=Sim.repairTrap(state,tr.id);showToast(res.reason||"已装填",!res.ok);syncUI();};
+        if(reloadBtn)reloadBtn.onclick=()=>{const res=Sim.repairTrap(state,trap.id);showToast(res.reason||"已装填",!res.ok);syncUI();};
         const repBtn = document.getElementById("btnTrRepair");
         if (repBtn) {
           repBtn.onclick=() => {
-            const res = Sim.repairTrap(state, tr.id);
+            const res = Sim.repairTrap(state, trap.id);
             if (!res.ok) showToast(res.reason, true);
             else {showToast(isMimic?"宝箱怪已恢复全部生命":"🔧 机械已修复，可在冷却结束后反复发动！");saveProgress(isMimic?"治疗宝箱怪":"维修机关");}
             syncUI();
@@ -6551,15 +7798,15 @@
         const rotBtn = document.getElementById("btnTrRot");
         if (rotBtn) {
           rotBtn.onclick=() => {
-            const dx = tr.dirX != null ? tr.dirX : 1;
-            const dy = tr.dirY != null ? tr.dirY : 0;
-            Sim.setTrapConfig(state, tr.id, { dirX: -dy, dirY: dx });
+            const dx = trap.dirX != null ? trap.dirX : 1;
+            const dy = trap.dirY != null ? trap.dirY : 0;
+            Sim.setTrapConfig(state, trap.id, { dirX: -dy, dirY: dx });
             syncUI();
           };
         }
         const bottomDel=document.getElementById("btnPitSpikeDel");if(bottomDel)bottomDel.onclick=()=>{const r=Sim.dismantleTrap(state,bottom.id);showToast(r.ok?"已回收坑底尖刺":r.reason,!r.ok);if(r.ok)saveProgress("拆除坑底尖刺");syncUI();};
         document.getElementById("btnTrDel").onclick=() => {
-          const res = Sim.dismantleTrap(state, tr.id);
+          const res = Sim.dismantleTrap(state, trap.id);
           if (!res.ok) showToast(res.reason || "当前不能拆除", true);
           else {selectedUnit = null;showToast(res.recovered?"已回收至库存":"已清除损毁机关");saveProgress("拆除陷阱");}
           syncUI();
@@ -6567,7 +7814,6 @@
         return;
       }
     }
-
     if (selectedUnit && selectedUnit.kind === "generator") {
       const gen = (state.generators || []).find(x => x.id === selectedUnit.id && x.hp > 0);
       if (gen) {
@@ -6614,8 +7860,22 @@
   }
 
   function syncLogs() {
+    if(botTab!=="log")return;
     const el=document.getElementById("panelLog");
+    const lossEntries=Object.entries(state.waveLossCauses||{}).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
+    const lossKey=lossEntries.map(([k,n])=>`${k}:${n}`).join(",");
+    const logKey=`${state.phase}|${state.logs.length}|${state.logs[0]?.t ?? ""}|${state.logs[0]?.text ?? ""}|${lossKey}|${gameLocale}`;
+    if(el.dataset.logKey===logKey)return;
+    el.dataset.logKey=logKey;
     el.replaceChildren();
+    if(lossEntries.length){
+      const card=document.createElement("div");card.className="loss-cause-summary";
+      const label=document.createElement("b");label.textContent=tr("本波魔偶损毁归因：","Golem losses this wave: ");
+      const detail=document.createElement("span");
+      detail.textContent=lossEntries.map(([k,n])=>`${tr(k,k)} ×${n}`).join(" · ");
+      card.append(label,detail);
+      el.appendChild(card);
+    }
     // Gameplay information, not a scrolling damage meter. The complete source
     // log is retained for tests/debugging, but battle UI shows actionable intel.
     const intel=/发现|识破|侦察|警报|通报|撬|破门|砸开|拆掉|破坏|破解|撤退|营救|救援|宝箱|盗走|陷阱|滚石|岩板|断电|闸门|断腿|断头|坠落|伏击|埋伏|换件|号令|集火|目标|战术|护卫 Aldren|成功|阵亡|重伤|失能|终局|对峙/;
@@ -6649,6 +7909,7 @@
     document.getElementById("panelInspect").style.display = tab === "inspect" ? "flex" : "none";
     document.getElementById("panelBag").style.display = tab === "bag" ? "flex" : "none";
     document.getElementById("panelLog").style.display = tab === "log" ? "flex" : "none";
+    if (tab === "log") syncLogs();
   }
 
   document.getElementById("archTabBuild").addEventListener("click", () => setArchTab("build"));
@@ -6658,9 +7919,27 @@
     syncBuilderTools();
     requestAnimationFrame(resizeWorldCanvas);
   });
-  document.getElementById("tabInspect").addEventListener("click", () => setBotTab("inspect"));
-  document.getElementById("tabBag").addEventListener("click", () => setBotTab("bag"));
+  document.getElementById("tabInspect").addEventListener("click", () => { setBotTab("inspect"); syncInspectorDrawer(); });
+  document.getElementById("tabBag").addEventListener("click", () => { inspectorPinned = true; setBotTab("bag"); syncInspectorDrawer(); });
   document.getElementById("tabLog").addEventListener("click", () => setBotTab("log"));
+  document.getElementById("btnHudBagBookmark")?.addEventListener("click", () => {
+    const shell = document.querySelector(".shell");
+    const isBagOpen = shell?.classList.contains("inspector-open") && botTab === "bag";
+    if (isBagOpen) {
+      inspectorPinned = false;
+      if (!selectedUnit && !selectedFurnitureId && !Board?.hasSelection?.()) {
+        syncInspectorDrawer();
+      } else {
+        setBotTab("inspect");
+        syncInspectorDrawer();
+      }
+    } else {
+      inspectorPinned = true;
+      setBotTab("bag");
+      syncInspectorDrawer();
+    }
+    if (Sfx.select) Sfx.select();
+  });
 
   document.getElementById("toolWall").addEventListener("click", () => { mode = mode === "build_wall" ? "normal" : "build_wall"; syncUI(); });
   document.getElementById("toolGateA").addEventListener("click", () => { mode = mode === "build_gate_a" ? "normal" : "build_gate_a"; syncUI(); });
@@ -6701,12 +7980,7 @@
       if (Sfx.buildWall) Sfx.buildWall();
       if (Sfx.deploy) Sfx.deploy();
       showToast(`⛏ 扩建【${res.wing.name}】成功！+${res.wing.brickReward}建材、新宝箱${res.foundWing?"，发现蝠巢侧室！另得蝠翼×1":""}${res.foundBook?"，发现《铁壁硬化》武技书×1（见战利品背包）":""}`);
-      const bp = DMap.cellToWorld(res.wing.badgeCell.c, res.wing.badgeCell.r);
-      cam.x = state.homeLevel?bp.x:bp.x * 0.48 + worldWidth() * 0.24;
-      cam.y = state.homeLevel?bp.y:bp.y * 0.48 + worldHeight() * 0.24;
-      cam.zoom = Math.max(0.34, Math.min(cam.zoom, 0.45));
-      userZoomed = true;
-      clampCamera();
+      // Expansion changes terrain, not the player's camera selection.
     }
     syncUI();
   }
@@ -6793,6 +8067,13 @@
     if(r.ok)saveProgress("回收地面零件");syncUI();
   }
   function commandSelectedAt(wx, wy, attackOnly = false) {
+    if(selectedUnit?.kind==='boss'&&state.phase==='battle'){
+      const target=pickAttackHero(wx,wy);
+      if(target){
+        const r=Sim.setOwnerArcaneTarget(state,target.id);
+        showToast(r.reason,!r.ok);if(r.ok){mode='normal';saveProgress('指定攻击目标');}syncUI();return;
+      }
+    }
     if(state.homeLevel&&!attackOnly&&["boss","monster"].includes(selectedUnit?.kind)){
       const carrier=selectedUnit.kind==="boss"?"boss":selectedUnit.id;
       const wreck=state.monsters.find(m=>m.id!==carrier&&!m.nativeKind&&!m.awayOnRaid&&(m.bodyHp<=0||m.headHp<=0)&&Math.hypot(m.x-wx,m.y-wy)<=29);
@@ -6812,16 +8093,12 @@
     // No friendly-fire attack buttons or part-selection UI. Only the Lord may
     // deliberately hit an ally, and only outside combat. First right-click
     // asks for confirmation; a second on the same living ally is required.
-    if(state.homeLevel && selectedUnit?.kind==="boss" && !attackOnly){
+    if(state.homeLevel && selectedUnit?.kind==="boss" && !attackOnly && state.phase!=="prep")pendingBossStrike=null;
+    if(state.homeLevel && selectedUnit?.kind==="boss" && !attackOnly && state.phase==="prep"){
       const ally=state.monsters.find(m=>m.bodyHp>0&&!m.awayOnRaid&&
         Math.hypot((seatedVisual(m.seat)?.x??m.x)-wx,
                    (seatedVisual(m.seat)?.y??m.y)-wy)<=32);
       if(ally){
-        if(state.phase!=="prep"){
-          pendingBossStrike=null;
-          showToast("战斗中不会对己方魔偶发动手动攻击");
-          return;
-        }
         const now=performance.now();
         if(pendingBossStrike?.targetId!==ally.id || now>pendingBossStrike.expiresAt){
           pendingBossStrike={targetId:ally.id,expiresAt:now+4000};
@@ -6995,9 +8272,16 @@
       return;
     }
     if(mode==="build_furniture"){mode="normal";syncUI();return;}
+    if(mode==='normal'&&selectedUnit?.kind==='monster'&&state.monsters.some(m=>m.id===selectedUnit.id&&m.bodyHp<=0)){
+      showToast(tr('该单位已死亡，布防阶段可在右侧清理遗骸','This unit is dead. Clear its remains in the Unit panel during preparation.'),true);syncUI();return;
+    }
     if(mode!=="normal"){
       wallDraft=null;pendingBossStrike=null;
       mode="normal";structureMoveSource=null;selectedChestId=null;warehouseDraft=null;patrolDraft=[];patrolOwner=null;aimingBoulder=false;boulderAnchor=null;syncUI();return;
+    }
+    if(selectedUnit?.kind==='boss'&&state.phase==='battle'){
+      const {lx,ly}=canvasToLogical(evt),{wx,wy}=logicalToWorld(lx,ly);
+      if(pickAttackHero(wx,wy)){commandSelectedAt(wx,wy,true);return;}
     }
     if(selectedUnit?.kind==="friendly_group"){
       const {lx,ly}=canvasToLogical(evt),{wx,wy}=logicalToWorld(lx,ly);
@@ -7058,7 +8342,7 @@
       const ampPickup=(state.pickups||[]).find(p=>Math.hypot(p.x-wx,p.y-wy)<30&&(p.gold>0||p.ampDrop&&
         (p.items||[]).some(it=>Sim.getLootDef(it.id||it)?.kind==="amp")));
       const corpse=state.corpses.find(cp=>["head","legs","wing"].includes(cp.kind)&&cp.partId&&cp.hp>0&&!cp.ashed&&Math.hypot(cp.x-wx,cp.y-wy)<29);
-      const target=state.heroes.find(h=>h.active&&!h.ko&&h.hp>0&&Math.hypot(h.x-wx,h.y-wy)<=30);
+      const target=pickAttackHero(wx,wy);
       const tile=DMap.getCell(state.map,DMap.worldToCell(wx,wy).c,DMap.worldToCell(wx,wy).r);
       const point=tile&&!tile.wall?DMap.cellToWorld(DMap.worldToCell(wx,wy).c,DMap.worldToCell(wx,wy).r):{x:wx,y:wy};
       const kind=state.phase==="battle"&&target?"attack":ampPickup?"pickup":corpse?"part":target?"attack":"move";
@@ -7072,7 +8356,27 @@
     commandSelectedAt(wx, wy);
   });
 
+  // Shift is a tactical multi-select modifier, not browser text selection.
+  // Keep normal text selection/editing available and never cancel the game click.
+  document.addEventListener("mousedown",evt=>{
+    if(evt.button!==0||!evt.shiftKey||!["prep","battle"].includes(state.phase))return;
+    if(evt.target?.closest?.("input,textarea,select")||evt.target?.isContentEditable)return;
+    evt.preventDefault();
+    window.getSelection()?.removeAllRanges();
+  },true);
+
   canvas.addEventListener("mousedown", (evt) => {
+    cachedCanvasRect = canvas.getBoundingClientRect();
+    if (evt.button === 1) {
+      const { lx, ly } = canvasToLogical(evt);
+      dragging = true;
+      dragMoved = false;
+      dragButtonMask = 4;
+      dragStart = { x: lx, y: ly, camX: cam.x, camY: cam.y };
+      canvas.classList.add("dragging");
+      evt.preventDefault();
+      return;
+    }
     if (evt.button !== 0) return;
     const { lx, ly } = canvasToLogical(evt);
     if(workerLab?.active){dragging=true;dragMoved=false;dragStart={x:lx,y:ly,camX:cam.x,camY:cam.y};canvas.classList.add('dragging');return;}
@@ -7111,13 +8415,13 @@
       groupingDrag=true;groupingDragStart={x:lx,y:ly};Board.beginBox(wx,wy,true);evt.preventDefault();return;
     }
     if(mode==="build_toy_belt"&&evt.shiftKey){mode="normal";Board?.clearSelection();selectedUnit=null;}
-    if(mode==="normal"&&evt.shiftKey&&["prep","battle"].includes(state.phase)){
+    if(mode==="normal"&&["prep","battle"].includes(state.phase)&&((dragMode==="pan"&&evt.shiftKey)||(dragMode==="box"&&!evt.shiftKey))){
       const {wx,wy}=logicalToWorld(lx,ly);
       const device=Board&&state.homeLevel&&state.phase==="prep"?Board.pick(state,wx,wy):null;
-      const actor=friendlyActors().some(a=>Math.hypot(a.x-wx,a.y-wy)<=34);
-      // Starting on a mechanism (without a unit in front of it) selects
+      const actor=!!friendlyActorPick(wx,wy);      // Starting on a mechanism (without a unit in front of it) selects
       // mechanisms; empty-space rectangles resolve by their actual contents.
       friendlyDrag={x:wx,y:wy,lx,ly,ids:[...friendlySelectionIds()],
+        plainBox:dragMode==="box"&&!evt.shiftKey,
         preferDevices:!!device&&!actor||selectedUnit?.kind==="mechanism_group"&&!actor,
         preferActors:actor};
       hoverWorld={x:wx,y:wy};evt.preventDefault();return;
@@ -7127,6 +8431,7 @@
     }
     dragging = true;
     dragMoved = false;
+    dragButtonMask = 1;
     dragStart = { x: lx, y: ly, camX: cam.x, camY: cam.y };
     canvas.classList.add("dragging");
   });
@@ -7143,6 +8448,8 @@
       return;
     }
     if (dragging) {
+      // A release outside the iframe may not deliver mouseup to the game.
+      if(!(evt.buttons&dragButtonMask)){cancelCameraDrag();return;}
       const dx = lx - dragStart.x;
       const dy = ly - dragStart.y;
       if (Math.hypot(dx, dy) > 5) dragMoved = true;
@@ -7155,16 +8462,22 @@
   });
 
   window.addEventListener("mouseup", (evt) => {
-    if (evt.button !== 0) return;
+    if (evt.button !== 0 && !(evt.button === 1 && dragging)) return;
+    if (evt.button === 1 && dragging) {
+      dragging = false;
+      dragMoved = false;
+      dragButtonMask = 1;
+      canvas.classList.remove("dragging");
+      return;
+    }
     const { lx, ly } = canvasToLogical(evt);
     const { wx, wy } = logicalToWorld(lx, ly);
     if(workerLab?.active){
       if(!dragging)return;dragging=false;canvas.classList.remove('dragging');
       if(dragMoved)return;
       const rect=canvas.getBoundingClientRect();if(evt.clientX<rect.left||evt.clientX>rect.right||evt.clientY<rect.top||evt.clientY>rect.bottom)return;
-      const hit=state.monsters.filter(m=>m.bodyHp>0&&!m.awayOnRaid&&Math.hypot(m.x-wx,m.y-wy)<38).sort((a,b)=>Math.hypot(a.x-wx,a.y-wy)-Math.hypot(b.x-wx,b.y-wy))[0];
-      const hero=state.heroes.find(h=>h.active&&Math.hypot(h.x-wx,h.y-wy)<34);
-      selectedUnit=hit?{kind:'monster',id:hit.id}:Math.hypot(state.bossX-wx,state.bossY-wy)<45?{kind:'boss',id:'boss'}:hero?{kind:'hero',id:hero.id}:null;syncUI();return;
+      const hit=pickVisibleActor(wx,wy,{livingOnly:true});const hero=state.heroes.find(h=>h.active&&Math.hypot(h.x-wx,h.y-wy)<34);
+      selectedUnit=hit?{kind:hit.kind,id:hit.id}:hero?{kind:'hero',id:hero.id}:null;syncUI();return;
     }
     if(wallDraft){
       const start=wallDraft;wallDraft=null;
@@ -7174,7 +8487,7 @@
       let built=0,removed=0,skipped=0,reason="";
       for(const c of batch?cells:[start]){
         const p=DMap.cellToWorld(c.c,c.r),site=Sim.inspectWallSite(state,p.x,p.y,material);
-        if(!site.ok||batch&&site.action!=="built"){skipped++;reason=site.reason||"已有墙体或家具";continue;}
+        if(!site.ok||site.action!=="built"){skipped++;reason=site.reason||"已有墙体或家具";continue;}
         const res=Sim.toggleWallAt(state,p.x,p.y,material);
         if(!res.ok){skipped++;reason=res.reason;continue;}
         if(res.action==="built")built++;else removed++;
@@ -7188,11 +8501,13 @@
     if(friendlyDrag){
       const start=friendlyDrag;friendlyDrag=null;
       const small=Math.hypot(lx-start.lx,ly-start.ly)<7;
+      if(start.plainBox&&small){
+        dragging=true;dragMoved=false;
+      }else{
       // Shift-click toggles membership; a drag starts a fresh unit selection.
       const ids=new Set(small?start.ids:[]),actors=friendlyActors();
       const inside=a=>a.x>=Math.min(start.x,wx)&&a.x<=Math.max(start.x,wx)&&a.y>=Math.min(start.y,wy)&&a.y<=Math.max(start.y,wy);
-      const actorHit=small?actors.filter(a=>Math.hypot(a.x-wx,a.y-wy)<=34).sort((a,b)=>Math.hypot(a.x-wx,a.y-wy)-Math.hypot(b.x-wx,b.y-wy))[0]:null;
-      const actorHits=small?(actorHit?[actorHit]:[]):actors.filter(inside);
+      const actorHit=small?friendlyActorPick(wx,wy,actors):null;      const actorHits=small?(actorHit?[actorHit]:[]):actors.filter(inside);
       const canGroup=Board&&state.homeLevel&&state.phase==="prep";
       const deviceHit=canGroup&&small?Board.pick(state,wx,wy):null;
       const deviceHits=canGroup&&!small?Board.devices(state).filter(inside):[];
@@ -7207,6 +8522,7 @@
       else for(const a of actorHits)ids.add(a.id);
       if(actorHits.length||!small&&["boss","monster","friendly_group"].includes(selectedUnit?.kind))setFriendlySelection([...ids]);
       return;
+      }
     }
     if(reflectorDrag){
       if(reflectorDrag.moved)Sim.setReflectorSlide(state,reflectorDrag.id,wx,wy);
@@ -7294,15 +8610,18 @@
       syncUI();
       return;
     }
+    const normalActorHit=mode==="normal"?pickVisibleActor(wx,wy):null;
+    const livingActorHit=normalActorHit?.kind==="boss"||normalActorHit?.kind==="monster"&&state.monsters.some(m=>m.id===normalActorHit.id&&m.bodyHp>0);
     if(state.homeLevel&&mode==="normal"&&["prep","battle"].includes(state.phase)){
       const cp=groundRecoveryTarget(wx,wy);
-      const actor=friendlyActors().some(a=>Math.hypot(a.x-wx,a.y-wy)<=24)||state.phase==="battle"&&pickAttackHero(wx,wy);
+      const actor=livingActorHit||state.phase==="battle"&&pickAttackHero(wx,wy);
       if(cp&&!actor){collectLoosePart(cp);return;}
       const wreck=groundWreckageTarget(wx,wy);
       if(wreck&&!actor&&state.phase==="prep"){
         const r=Sim.clearGroundWreckage(state,wreck.id);
-        showToast(r.ok?tr(r.materials?"遗骸已清理，回收1建材":"遗骸已清理",r.materials?"Wreckage cleared · +1 Material":"Wreckage cleared"):r.reason,!r.ok);
-        if(r.ok){if(selectedUnit?.id===wreck.sourceMonsterId)selectedUnit=null;saveProgress("收殓魔偶遗骸");}
+        const isNative=wreck.prologueRemains||wreck.nativeRemains||wreck.partId==="native";
+        showToast(r.ok?(isNative?tr("遗骸已清理","Remains cleared"):tr(r.materials?"遗骸已清理，回收1建材":"遗骸已清理",r.materials?"Wreckage cleared · +1 Material":"Wreckage cleared")):r.reason,!r.ok);
+        if(r.ok){if(selectedUnit?.id===wreck.sourceMonsterId)selectedUnit=null;saveProgress(isNative?"清理魔物遗骸":"收殓魔偶遗骸");}
         syncUI();return;
       }
     }
@@ -7336,7 +8655,7 @@
       syncUI();return;
     }
     // Hidden battle loot must never swallow a character/command click.
-    const pickup = state.phase==="battle"?null:(state.pickups || []).find(p => Math.hypot(p.x-wx,p.y-wy) <= 33 / Math.max(.5,cam.zoom));
+    const pickup = state.phase==="battle"||livingActorHit?null:(state.pickups || []).find(p => Math.hypot(p.x-wx,p.y-wy) <= 33 / Math.max(.5,cam.zoom));
     if (pickup) {
       const r=Sim.collectPickup(state,pickup.id);
       if(!r.ok)showToast(r.reason,true);
@@ -7490,10 +8809,11 @@
 
     // Actors are selectable even when they overlap furniture, the 777, or traps.
     // On a crowded map their real hit area takes precedence over scenery.
-    const hitMon = state.monsters.find(m => Math.hypot(m.x - wx, m.y - wy) <= 30);
-    if (hitMon) {
+    const actorHit=mode==="normal"?normalActorHit:pickVisibleActor(wx,wy,{boss:false});
+    if(actorHit?.kind==="boss"){selectBossAtPointer();return;}
+    const hitMon=actorHit?.kind==="monster"?state.monsters.find(m=>m.id===actorHit.id):null;    if (hitMon) {
       if (selectedUnit && selectedUnit.kind === "monster" && selectedUnit.id === hitMon.id && mode === "normal") { selectedUnit = null; syncUI(); return; }
-      selectedFurnitureId = null;
+      selectedFurnitureId = null;selectedRoom=null;
       selectedUnit = { kind: "monster", id: hitMon.id };
       if (Sfx.select) Sfx.select();
       setBotTab("inspect");
@@ -7534,14 +8854,6 @@
       if(trapHit){if(device?.kind==="trap"&&device.id===trapHit.id)Board.select(state,device);else Board.clearSelection();selectedFurnitureId=null;selectedUnit={kind:"trap",id:trapHit.id};setBotTab("inspect");syncUI();return;}
       if(device){Board.select(state,device);selectedFurnitureId=null;selectedUnit={kind:device.kind,id:device.kind==="belt"?device.c+","+device.r:device.id};
         setBotTab("inspect");syncUI();return;}
-    }
-    if(state.homeLevel && mode==="normal" &&
-       ((Math.abs(wx-state.bossX)<=32&&wy>=state.bossY-72&&wy<=state.bossY+15) || Math.hypot(wx-state.bossX,wy-state.bossY)<=40 || (seatedVisual(state.bossSeat)&&Math.hypot(wx-seatedVisual(state.bossSeat).x,wy-seatedVisual(state.bossSeat).y)<=42) || (bathRestVisual(state)&&Math.hypot(wx-bathRestVisual(state).x,wy-bathRestVisual(state).y)<=46) || (bedRestVisual(state)&&Math.hypot(wx-bedRestVisual(state).x,wy-bedRestVisual(state).y)<=46))){
-      selectedUnit=selectedUnit?.kind==="boss"?null:{kind:"boss",id:"boss"};
-      selectedFurnitureId=null;
-      if(selectedUnit && Sfx.select)Sfx.select();
-      setBotTab("inspect");
-      syncUI();return;
     }
     if(state.homeLevel && mode==="normal"){
       if(Sim.hitsHomeBath(state,wx,wy)){selectedUnit={kind:'bath',id:'home_bath'};selectedFurnitureId=null;setBotTab('inspect');syncUI();revealFurnitureInspector();return;}
@@ -7630,6 +8942,7 @@
 
   canvas.addEventListener("wheel", (evt) => {
     evt.preventDefault();
+    lastWheelZoomAt = performance.now();
     const { lx, ly } = canvasToLogical(evt);
     const before = logicalToWorld(lx, ly);
     const factor = evt.deltaY < 0 ? 1.14 : 0.88;
@@ -7639,7 +8952,7 @@
     cam.x = before.wx - (lx - LOGICAL_W * 0.5) / cam.zoom;
     cam.y = before.wy - (ly - LOGICAL_H * 0.5) / cam.zoom;
     clampCamera();
-    document.getElementById("camHint").textContent = `缩放 ${Math.round(cam.zoom * 100)}%`;
+    document.getElementById("camHint").textContent = `${tr("缩放","Zoom")} ${Math.round(cam.zoom * 100)}%`;
   }, { passive: false });
 
   document.getElementById("btnCamFit").addEventListener("click", () => { userZoomed = false; fitCameraOverview(); syncUI(); });
@@ -7653,6 +8966,20 @@
     syncUI();
   });
   document.getElementById("btnExpandMap").addEventListener("click", () => {
+    if (state.homeLevel) {
+      const shell = document.querySelector(".shell");
+      const open = shell?.classList.contains("inspector-open");
+      if (open) {
+        inspectorPinned = false;
+        selectedUnit = null;
+        selectedFurnitureId = null;
+        Board?.clearSelection?.();
+      } else {
+        inspectorPinned = true;
+      }
+      syncInspectorDrawer();
+      return;
+    }
     const shell = document.querySelector(".shell");
     const expanded = shell.classList.toggle("expanded-map");
     const btn = document.getElementById("btnExpandMap");
@@ -7676,7 +9003,7 @@
 
   function toggleTacticalPause(){
     if(workerLab?.active){workerLab.togglePause();return;}
-    if(!["prep","battle"].includes(state.phase)||state.treasureChoicePending||state.homeSalvageLessonPending&&state.phase==="battle")return;
+    if(!["prep","battle"].includes(state.phase))return;
     state.paused=!state.paused;syncUI();
   }
   document.getElementById("btnPrepPause").addEventListener("click",toggleTacticalPause);
@@ -7696,11 +9023,20 @@
     syncUI();
   });
 
-  document.getElementById("btnEndingPage").addEventListener("click",()=>{if(Sim.getEndingSummary(state).kind==="goodwill_epiphany")endingTime=endingTime<12?12:0;});
-  document.getElementById("btnEndingClose").addEventListener("click", () => endingModal.classList.remove("open"));
-  document.getElementById("btnEndingRestart").addEventListener("click",()=>openSaveMenu('new'));
+  document.getElementById("btnEndingPage").addEventListener("click",()=>{
+    if(!endingModal.classList.contains("open")||state.phase!=="victory"||Sim.getEndingSummary(state).kind!=="goodwill_epiphany")return;
+    endingScene=endingScene===0?1:0;endingTime=0;
+    drawEndingCanvas();
+    syncEndingNavigation(true);
+  });
+  const endingCanExit=()=>!(state.phase==="victory"&&Sim.getEndingSummary(state).kind==="goodwill_epiphany"&&endingScene===0);
+  document.getElementById("btnEndingClose").addEventListener("click",()=>{if(endingCanExit())endingModal.classList.remove("open");});
+  document.getElementById("btnEndingRestart").addEventListener("click",()=>{if(endingCanExit())openSaveMenu('new');});
   document.getElementById("btnSpeed").addEventListener("change", (event) => {
     const speed=Number(event.currentTarget.value);
+    // Native select retains focus and consumes arrow/space camera shortcuts.
+    // A committed speed selection returns keyboard control to gameplay.
+    event.currentTarget.blur();
     if([0.5,1,2,5].includes(speed)){
       if(workerLab?.active){workerLab.speed(speed);return;}
       state.speedMult=speed;
@@ -7772,7 +9108,13 @@
     const r=Sim.repairAllHomeWalls(state);if(r.ok){mode="normal";saveProgress("修复全部墙体");}
     showToast(r.ok?`已修复${r.count}格墙体 · ${r.bricks}建材 / ${r.gold}金`+(r.blocked?` · ${r.blocked}格待腾空`:""):r.reason,!r.ok);syncUI();
   });
-  document.getElementById("homeBuildGenerator").onclick=()=>{selectedUnit=null;mode=mode==="build_generator"?"normal":"build_generator";if(mode==="build_generator"){const sites=state.map.tiles.flat().filter(t=>t.geothermalSite&&!t.wall);const site=sites.find(t=>!t.generatorId)||sites[0];if(site)focusHomePoint(DMap.cellToWorld(site.c,site.r),.68);else showToast("开凿地下层或东翼岩窟后可发现天然熔岩裂隙");}syncUI();};
+  document.getElementById("homeBuildGenerator").onclick=()=>{
+    selectedUnit=null;selectedFurnitureId=null;Board?.clearSelection();boardMouseMode=null;wallDraft=null;warehouseDraft=null;structureMoveSource=null;
+    mode=mode==="build_generator"?"normal":"build_generator";
+    // Choosing a tool never chooses the location for the player.
+    if(mode==="build_generator"&&!state.map.tiles.some(row=>row.some(t=>t.geothermalSite&&!t.wall)))showToast("开凿地下层或东翼岩窟后可发现天然熔岩裂隙");
+    syncUI();
+  };
   document.getElementById("homeBuildWall").addEventListener("click",()=>{selectedUnit=null;Board?.clearSelection();boardMouseMode=null;wallDraft=null;mode=mode==="build_wall"?"normal":"build_wall";syncUI();});
   for(const [id,tool]of [['homeBuildDoorH','build_door_h'],['homeBuildDoorV','build_door_v']])document.getElementById(id).onclick=()=>{selectedUnit=null;Board?.clearSelection();boardMouseMode=null;mode=mode===tool?'normal':tool;syncUI();};
 
@@ -7872,6 +9214,7 @@
   }
   document.getElementById("btnIntermShop")?.addEventListener("click", () => {
     setIntermView(intermView === "shop" ? "dispatch" : "shop");
+    if (intermView === "shop") setMerchantPose("idle", 0);
   });
   document.getElementById("btnIntermMonPrev")?.addEventListener("click", () => {
     intermMonPage = Math.max(0, intermMonPage - 1);
@@ -8663,7 +10006,7 @@
 
     // The good epilogue uses the same clipped, ink-bordered comic panels as the prologue.
     // Two pages only: everyday work, then the monument. No separate electricity sequence.
-    const page=t<12?0:1,u=page?Math.max(0,t-12):t;
+    const page=endingScene,u=t;
     const W2=1120,H2=320;
     g.fillStyle="#090b12";g.fillRect(0,0,W2,H2);
     const rect=(x,y,w,h,c,edge)=>{g.fillStyle=c;g.fillRect(x,y,w,h);if(edge){g.strokeStyle=edge;g.lineWidth=1.7;g.strokeRect(x,y,w,h);}};
@@ -8759,7 +10102,7 @@
     const panel=(x,y,w,h,fn)=>drawComicPanel(g,x,y,w,h,()=>{g.save();g.translate(x,y);fn(w,h);g.restore();});
     const caption=page===0?"后来，魔偶们在外面的世界找到了自己的用处。地下城也终于恢复了往日的安宁，Aldren 过上了他一直向往的生活。":"多年以后，为了纪念 Aldren 给人们生活带来的改变，城镇居民在广场上为他立了一座雕像。";
     const body=document.getElementById("endingBody");if(body.textContent!==caption)body.textContent=caption;
-    const next=document.getElementById("btnEndingPage");next.textContent=page===0?"下一幕":"重播";
+    // Navigation is updated on scene transitions, not during each animation frame.
     if(page===0){
       // Full-height comic panel: Janus shepherds two directions at once.
       panel(8,8,424,304,(w,h)=>{
@@ -9317,7 +10660,7 @@
   function hitCloseupLever(e){
     const r=spinCloseupCanvas.getBoundingClientRect();
     if(!r.width||!r.height)return false;
-    const x=(e.clientX-r.left)*648/r.width,y=(e.clientY-r.top)*270/r.height;
+    const x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*192/r.height;
     const {x:mx,y:my,w:mw,h:mh}=HOME_SLOT_STAGE_RECT;
     const g=Sprites.getAlchemyLeverGeom(mx,my,mw,mh,0,false);
     const dx=g.knobX-g.pivX,dy=g.knobY-g.pivY;
@@ -9336,7 +10679,7 @@
   function repeatHomeSpinFromModal(count) {
     if(!state.homeLevel || !spinModal.classList.contains("open"))return;
     if(state.homeSpinJob || state.homeSpinResult){
-      showToast("摇奖机正在运转，请稍候",true);return;
+      showToast(tr("摇奖机正在运转，请稍候","Slot machine is running, please wait"),true);return;
     }
     if(spinReveal && !spinReveal.locked.every(Boolean)){
       showToast("请先看完或跳过这一轮转轮动画",true);return;
@@ -9542,67 +10885,104 @@
     }
   }
 
-  const HOME_SLOT_STAGE_RECT = { x: 220, y: 12, w: 266, h: 244 };
+  const HOME_SLOT_STAGE_RECT = { x: 112, y: 12, w: 406, h: 244 };
 
   function drawHomeSpinBackdrop(g, W, H, t, mood, reducedMotion) {
-    const bg = g.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#192036");
-    bg.addColorStop(0.65, "#111626");
-    bg.addColorStop(1, "#0b0e19");
-    g.fillStyle = bg;
-    g.fillRect(0, 0, W, H);
+    const floorY = H + 20;
+    const wainscotY = H - 42;
+    const flicker = reducedMotion ? 1 : (0.94 + Math.sin(t * 4.2) * 0.04 + Math.cos(t * 7.1) * 0.02);
 
-    // Subtle arched vault stonework
+    // 1. Aldren's Cozy Plum-Burgundy Bedchamber Wall (natural close-up, no staged symmetry)
+    const bg = g.createLinearGradient(0, 0, 0, wainscotY);
+    bg.addColorStop(0, "#241731");
+    bg.addColorStop(0.6, "#342044");
+    bg.addColorStop(1, "#3f264b");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, wainscotY);
+
+    // Subtle vertical damask wallpaper stripes
     g.save();
-    g.strokeStyle = "rgba(104, 126, 178, 0.11)";
-    g.lineWidth = 1;
-    for (let by = 24; by < H - 28; by += 36) {
-      const shift = (Math.floor(by / 36) % 2) * 30;
-      for (let bx = -30 + shift; bx < W; bx += 60) {
-        g.strokeRect(bx, by, 60, 36);
-      }
+    for (let x = 0; x < W; x += 26) {
+      g.fillStyle = (Math.floor(x / 26) % 2 === 0) ? "rgba(255, 224, 178, 0.024)" : "rgba(14, 8, 22, 0.075)";
+      g.fillRect(x, 0, 13, wainscotY);
     }
 
-    // Mood-tinted radial spotlight behind the 777 machine
+    // 2. Warm Carved Oak Wainscoting along lower wall + brass chair rail
+    const wainGrad = g.createLinearGradient(0, wainscotY, 0, floorY);
+    wainGrad.addColorStop(0, "#503122");
+    wainGrad.addColorStop(1, "#382117");
+    g.fillStyle = wainGrad;
+    g.fillRect(0, wainscotY, W, floorY - wainscotY);
+    g.strokeStyle = "rgba(24, 12, 8, 0.45)";
+    g.lineWidth = 1.5;
+    for (let px = -14; px < W; px += 76) {
+      g.strokeRect(px, wainscotY + 10, 62, floorY - wainscotY - 18);
+    }
+    g.fillStyle = "#6e4931";
+    g.fillRect(0, wainscotY - 4, W, 6);
+    g.fillStyle = "rgba(232, 180, 96, 0.45)";
+    g.fillRect(0, wainscotY - 4, W, 1.5);
+
+    // 3. Soft Asymmetric Wall Lantern Sconce on the right wall (fits any room if player moves the machine)
+    const sx = W - 64, sy = 44;
+    const sg = g.createRadialGradient(sx, sy + 24, 4, sx, sy + 24, 96 * flicker);
+    sg.addColorStop(0, "rgba(255, 214, 128, 0.42)");
+    sg.addColorStop(0.5, "rgba(228, 134, 72, 0.15)");
+    sg.addColorStop(1, "rgba(180, 70, 90, 0)");
+    g.fillStyle = sg; g.beginPath(); g.arc(sx, sy + 24, 96 * flicker, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#2b1c26"; g.strokeStyle = "#8c6132"; g.lineWidth = 2.2;
+    g.beginPath(); g.roundRect(sx - 14, sy, 28, 44, [14, 14, 3, 3]); g.fill(); g.stroke();
+    const lg = g.createRadialGradient(sx, sy + 20, 2, sx, sy + 20, 20);
+    lg.addColorStop(0, "rgba(255, 232, 160, 0.92)");
+    lg.addColorStop(0.7, "rgba(224, 122, 76, 0.65)");
+    lg.addColorStop(1, "rgba(120, 44, 52, 0.35)");
+    g.fillStyle = lg; g.beginPath(); g.roundRect(sx - 12, sy + 2, 24, 40, [12, 12, 2, 2]); g.fill();
+    g.strokeStyle = "#3a221d"; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx, sy + 44); g.moveTo(sx - 14, sy + 22); g.lineTo(sx + 14, sy + 22); g.stroke();
+
+    // 5. Mood-tinted warm spotlight behind the big 777 machine
     const spotCx = HOME_SLOT_STAGE_RECT.x + HOME_SLOT_STAGE_RECT.w * 0.39;
     const spotCy = H * 0.48;
-    const spot = g.createRadialGradient(spotCx, spotCy, 18, spotCx, spotCy, W * 0.46);
+    const spot = g.createRadialGradient(spotCx, spotCy, 22, spotCx, spotCy, W * 0.48);
     if (mood === "jackpot") {
-      spot.addColorStop(0, "rgba(255, 206, 84, 0.30)");
-      spot.addColorStop(0.55, "rgba(232, 140, 44, 0.10)");
-      spot.addColorStop(1, "rgba(14, 18, 32, 0)");
+      spot.addColorStop(0, "rgba(255, 214, 96, 0.45)");
+      spot.addColorStop(0.55, "rgba(232, 148, 52, 0.16)");
+      spot.addColorStop(1, "rgba(44, 24, 52, 0)");
     } else if (mood === "win") {
-      spot.addColorStop(0, "rgba(102, 232, 212, 0.22)");
-      spot.addColorStop(0.55, "rgba(74, 152, 224, 0.08)");
-      spot.addColorStop(1, "rgba(14, 18, 32, 0)");
+      spot.addColorStop(0, "rgba(120, 236, 208, 0.28)");
+      spot.addColorStop(0.55, "rgba(232, 178, 86, 0.12)");
+      spot.addColorStop(1, "rgba(44, 24, 52, 0)");
     } else if (mood === "spinning") {
-      spot.addColorStop(0, "rgba(255, 190, 88, 0.22)");
-      spot.addColorStop(0.55, "rgba(116, 172, 255, 0.09)");
-      spot.addColorStop(1, "rgba(14, 18, 32, 0)");
-    } else if (mood === "empty") {
-      spot.addColorStop(0, "rgba(120, 138, 178, 0.12)");
-      spot.addColorStop(1, "rgba(14, 18, 32, 0)");
+      spot.addColorStop(0, "rgba(255, 198, 96, 0.32)");
+      spot.addColorStop(0.55, "rgba(212, 124, 68, 0.12)");
+      spot.addColorStop(1, "rgba(44, 24, 52, 0)");
     } else {
-      spot.addColorStop(0, "rgba(230, 176, 86, 0.16)");
-      spot.addColorStop(0.6, "rgba(72, 96, 156, 0.07)");
-      spot.addColorStop(1, "rgba(14, 18, 32, 0)");
+      spot.addColorStop(0, "rgba(246, 194, 108, 0.20)");
+      spot.addColorStop(0.6, "rgba(180, 102, 64, 0.07)");
+      spot.addColorStop(1, "rgba(44, 24, 52, 0)");
     }
     g.fillStyle = spot;
-    g.fillRect(0, 0, W, H);
+    g.fillRect(0, 0, W, floorY);
 
-    // Grounded workshop dais / brass-trimmed stone plinth
-    const floorY = HOME_SLOT_STAGE_RECT.y + HOME_SLOT_STAGE_RECT.h - 5;
+    // 6. Warm Oak Bedroom Floorboards + subtle rug edge beneath the machine
     const floorGrad = g.createLinearGradient(0, floorY, 0, H);
-    floorGrad.addColorStop(0, "#242c44");
-    floorGrad.addColorStop(1, "#121624");
+    floorGrad.addColorStop(0, "#4e3021");
+    floorGrad.addColorStop(1, "#2f1b13");
     g.fillStyle = floorGrad;
     g.fillRect(0, floorY, W, H - floorY);
-    g.fillStyle = "rgba(232, 180, 76, 0.35)";
+    g.fillStyle = "rgba(232, 180, 96, 0.42)";
     g.fillRect(0, floorY, W, 1.5);
 
-    // Floating alchemy embers / celebration sparks
+    // Soft cozy vignette focusing eyes on the spinning reels
+    const vig = g.createRadialGradient(W * 0.5, H * 0.5, W * 0.28, W * 0.5, H * 0.5, W * 0.68);
+    vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+    vig.addColorStop(1, "rgba(14, 8, 18, 0.42)");
+    g.fillStyle = vig;
+    g.fillRect(0, 0, W, H);
+
+    // Floating warm candle dust / celebration sparks
     if (!reducedMotion) {
-      const sparkCount = mood === "jackpot" ? 26 : (mood === "win" || mood === "spinning" ? 16 : 9);
+      const sparkCount = mood === "jackpot" ? 26 : (mood === "win" || mood === "spinning" ? 16 : 8);
       for (let i = 0; i < sparkCount; i++) {
         const seed = i * 73.13 + 11.7;
         const speed = mood === "jackpot" ? 34 : (mood === "spinning" ? 28 : 16);
@@ -9625,7 +11005,7 @@
 
   function drawSpinCloseup() {
     if (!spinModal.classList.contains("open")) return;
-    const W = 648, H = 270;
+    const W = 600, H = 192;
     spinCloseupCtx.clearRect(0, 0, W, H);
     const r = lastSpinResult;
     const entry = (r && r.entry) || { headId: state.bench.headId, bodyId: state.bench.bodyId, legId: state.bench.legId };
@@ -9645,7 +11025,7 @@
         Sprites.drawAlchemySlotMachine(g, mx, my, mw, mh, {
           t:animTime,
           pullAmt:downPull,
-          compact:false,dusty:false,
+          compact:false,dusty:false,frontView:true,
           locked:[true,true,true],
           targetIds:{headId:state.bench.headId,bodyId:state.bench.bodyId,legId:state.bench.legId},
           resultParts:prevParts,
@@ -9666,7 +11046,7 @@
         Sprites.drawAlchemySlotMachine(g, mx, my, mw, mh, {
           t:animTime,
           pullAmt:revealPull,
-          compact:false,dusty:false,locked:[true,true,true],
+          compact:false,dusty:false,frontView:true,locked:[true,true,true],
           resultParts:r.lastParts,showPartIcons:true,pools:[Sim.HEADS,Sim.BODIES,Sim.LEGS],
           ...opts
         });
@@ -9675,7 +11055,7 @@
 
       drawHomeSpinBackdrop(g,W,H,animTime,"idle",reducedMotion);
       Sprites.drawAlchemySlotMachine(g,mx,my,mw,mh,{
-        t:animTime,pullAmt:0,compact:false,dusty:false,locked:[true,true,true],
+        t:animTime,pullAmt:0,compact:false,dusty:false,frontView:true,locked:[true,true,true],
         targetIds:{headId:state.bench.headId,bodyId:state.bench.bodyId,legId:state.bench.legId},
         pools:[Sim.HEADS,Sim.BODIES,Sim.LEGS],showPartIcons:true
       });
@@ -9773,7 +11153,7 @@
       if(Sfx.setSlotRolling)Sfx.setSlotRolling(true);
       if(res.monster){
         selectedUnit={kind:"monster",id:res.monster.id};selectedFurnitureId=null;
-        if(state.homeDraws===1){cam.x=res.monster.x;cam.y=res.monster.y;cam.zoom=.60;userZoomed=true;clampCamera();}
+        // The reward popup already identifies the golem. Keep the current view.
       }
       if(closeUpEnabled){spinModal.classList.add("open");syncSpinModalUI();}
       showToast(res.count>1?`🎰 ${res.count} 连摇 · 转轮滚动中…`:"🎰 摇杆已拉下 · 转轮滚动中…");
@@ -11823,7 +13203,7 @@
     introOverlay.classList.remove("open");
     if(!saveReady){saveReady=true;lastProgressKey=progressKey();saveProgress('新游戏');}
     if (Sfx.deploy) Sfx.deploy();
-    if(state.homeLevel)focusChestLesson();else showToast("先召唤魔偶，再安排防守。");
+    if(state.homeLevel&&state.phase==="prep")focusChestLesson();else if(!state.homeLevel)showToast("先召唤魔偶，再安排防守。");
   }
   document.getElementById("btnIntroNext").addEventListener("click", closeIntro);
   document.getElementById("btnReplayIntro").addEventListener("click", () => {
@@ -11901,7 +13281,7 @@
       aimingBoulder=false;boulderAnchor=null;pendingLootUid=null;openDrawerSlot=null;raidExpanded=true;endingShown=false;spinReveal=null;spinAnimTimer=0;lastSpinResult=null;
       if(document.getElementById('assemblyModal').classList.contains('open'))closeAssemblyModal();
       keysDown.clear();for(const id of ['saveMenu','introOverlay','spinModal','intermissionModal','endingModal','confrontationModal','rulesModal'])document.getElementById(id).classList.remove('open');
-      fitTacticalCamera();focusChestLesson();syncUI();saveStatus.textContent='已读取存档';saveStatus.classList.remove('failed');
+      fitTacticalCamera();if(state.phase==="prep")focusChestLesson();syncUI();saveStatus.textContent='已读取存档';saveStatus.classList.remove('failed');
       showToast(state.phase==='battle'?'已读取进度，战斗已暂停，可先检查部署':'已读取进度');
     }catch{showToast('存档无法恢复，当前游戏未被覆盖',true);}
   };
@@ -11932,13 +13312,26 @@
 
 
   const modal = document.getElementById("rulesModal");
-  document.getElementById("btnRules").addEventListener("click", () => modal.classList.add("open"));
+  function openRulesModal() {
+    const coreImg = document.getElementById("rulesCoreChart");
+    if (coreImg) {
+      const isEn = (globalThis.GameI18n?.lang || document.documentElement.lang || "").startsWith("en");
+      coreImg.src = isEn ? "./assets/ui/howto-core-en.webp" : "./assets/ui/howto-core-zh.webp";
+    }
+    modal.classList.add("open");
+  }
+  document.getElementById("btnRules").addEventListener("click", openRulesModal);
+  document.getElementById("btnHudHelp")?.addEventListener("click", openRulesModal);
   document.getElementById("btnCloseRules").addEventListener("click", () => modal.classList.remove("open"));
   modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
 
   window.addEventListener("keydown", (e) => {
     const tag = (e.target && e.target.tagName) || "";
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
+    // If the speed dropdown still has focus after a cancelled or unchanged selection,
+    // camera and pause keys belong to gameplay, not the native select.
+    if(e.target?.id==="btnSpeed"&&(/^Arrow(Up|Down|Left|Right)$/.test(e.code)||e.code==="Space")){
+      e.target.blur();e.preventDefault();
+    }else if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
     if(workerLab?.active){
       if(/^Arrow(Up|Down|Left|Right)$/.test(e.code)){keysDown.add(e.code);e.preventDefault();}
       else if(e.code==='Space'){e.preventDefault();if(!e.repeat)workerLab.togglePause();}
@@ -11955,7 +13348,6 @@
       if(e.code==="Escape"&&titleEl("titleMain").hidden){e.preventDefault();showTitlePage("Main");}
       return;
     }
-    keysDown.add(e.code);
     if(document.getElementById('saveMenu').classList.contains('open')){if(e.code==='Escape'&&!document.getElementById('btnSaveMenuCancel').hidden)document.getElementById('btnSaveMenuCancel').click();return;}
     if (introOverlay.classList.contains("open")) {
       if (e.code === "Space" || e.code === "Escape") {
@@ -11990,6 +13382,9 @@
       return;
     }
     const modalOpen = modal.classList.contains("open") || intermModal.classList.contains("open") || confrontationModal.classList.contains("open") || endingModal.classList.contains("open");
+    if(!modalOpen&&["prep","battle"].includes(state.phase)&&/^Arrow(Up|Down|Left|Right)$/.test(e.code)){
+      keysDown.add(e.code);e.preventDefault();return;
+    }
     if(Board&&state.homeLevel&&!modalOpen&&["prep","battle"].includes(state.phase)&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey&&/^(Digit|Numpad)[1-9]$/.test(e.code)&&/^[1-9]$/.test(e.key)){
       e.preventDefault();
       if(e.repeat)return;
@@ -12003,18 +13398,24 @@
       if(mode==="aim_direction"||mode==="command_attack"){directedAim=null;mode="normal";syncUI();return;}
       if (modal.classList.contains("open")) modal.classList.remove("open");
       else if (openDrawerSlot) { openDrawerSlot = null; syncSlotReels(); }
-      else { wallDraft=null;if(selectedUnit?.kind==="mechanism_group"){Board.clearSelection();boardMouseMode=null;} selectedUnit = null; selectedFurnitureId = null; warehouseDraft=null; mode = "normal"; aimingBoulder = false; boulderAnchor = null; pendingLootUid = null; selectedChestId = null; syncUI(); }
+      else { wallDraft=null;if(selectedUnit?.kind==="mechanism_group"){Board.clearSelection();boardMouseMode=null;} inspectorPinned = false; selectedUnit = null; selectedFurnitureId = null; warehouseDraft=null; mode = "normal"; aimingBoulder = false; boulderAnchor = null; pendingLootUid = null; selectedChestId = null; syncUI(); }
     } else if (e.code === "Space" && !modalOpen) {
       e.preventDefault();
       if(!e.repeat)toggleTacticalPause();
     }
   });
   window.addEventListener("keyup", (e) => keysDown.delete(e.code));
+  function cancelCameraDrag(){dragging=false;dragMoved=false;canvas.classList.remove("dragging");}
+  function releaseCameraInput(){keysDown.clear();cancelCameraDrag();}
+  // Browser/iframe focus loss can suppress keyup and mouseup events.
+  window.addEventListener("blur",releaseCameraInput);
+  window.addEventListener("pointercancel",releaseCameraInput);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseCameraInput();});
 
   setupDPR(benchCanvas, 64, 76);
   setupDPR(leverCanvas, 260, 152);
   setupDPR(introCanvas, 732, 330);
-  setupDPR(spinCloseupCanvas, 648, 270);
+  setupDPR(spinCloseupCanvas, 600, 192);
   setupDPR(document.getElementById("iconHead"), 32, 32);
   setupDPR(document.getElementById("iconBody"), 32, 32);
   setupDPR(document.getElementById("iconLeg"), 32, 32);
@@ -12094,8 +13495,26 @@
     refreshTitleAudio();
   }
   const titleGate=titleEl("titleGate");
-  let titleGateReady=false,titleGateDismissed=false;
-  let lastHeroWarmKey="",lastHeroWarmAt=-Infinity;
+  let titleGateReady=false,titleGateDismissed=false,titleGateRetry=false;
+  let lastHeroWarmKey="",lastHeroWarmAt=-Infinity,lastRecruitWarmKey="";
+  // Predict only the next stage using the same progression fields as victory.
+  // Current guild reports can change the cast; refresh the prediction during
+  // the battle, without spawning units or modifying campaign state.
+  function nextRecruitDraft(s){
+    if(!s||!["prep","battle","intermission"].includes(s.phase))return null;
+    if(s.phase==="intermission")return {...s};
+    if(s.homeLevel){
+      const level=Sim.homeCampaignLevel(s);if(level>=7)return null;
+      const next=level+1;
+      return {...s,wave:next<=3?1:next<=5?2:3,homeEncounter:next<=3?next:3,stageEncounter:next<=3?undefined:next<=5?next-3:next-5};
+    }
+    if(s.wave>=s.maxWaves)return null;
+    return {...s,wave:s.wave+1};
+  }
+  function warmNextRecruitment(s,priority=false){
+    const draft=nextRecruitDraft(s);if(!draft)return Promise.resolve([]);
+    return window.IntermissionCinema?.warmRecruitment?.(Sim.previewGuildRecruitment(draft),{priority})||Promise.resolve([]);
+  }
   function hideTitleGateNow(){
     if(!titleGate||titleGateDismissed)return;
     titleGateDismissed=true;
@@ -12104,7 +13523,7 @@
   }
   function dismissTitleGate(){
     if(!titleGate||titleGateDismissed)return;
-    if(!titleGateReady)return;
+    if(!titleGateReady){if(titleGateRetry)location.reload();return;}
     titleGateDismissed=true;
     window.getSelection?.()?.removeAllRanges?.();
     Sfx.syncMusic?.("title",false);
@@ -12119,20 +13538,53 @@
     const gateSub=titleEl("titleGateSub");
     const gateProgress=titleEl("titleGateProgress");
     const gateFill=titleEl("titleGateFill");
-    let doneCount=0;
+    const gateStatus=titleEl("titleGateStatus");
+    let doneCount=0,ownerReady=false,gateTimedOut=false,assetsReady=false,assetResult=null;
+    const setGatePct=pct=>{
+      const v=Math.max(0,Math.min(100,pct))+"%";
+      if(gateFill)gateFill.style.width=v;
+      titleGate.style.setProperty("--gate-pct",v);
+    };
     const markGateReady=()=>{
-      if(titleGateReady)return;
+      if(titleGateReady||!ownerReady||!assetsReady||(!gateTimedOut&&doneCount<3))return;
+      if(titleGateRetry){
+        titleGateRetry=false;
+        if(gatePrompt)gatePrompt.textContent=gameLocale==='zh'?'点击任意位置或按任意键进入':'Click anywhere or press any key to enter';
+        if(gateSub)gateSub.textContent=gameLocale==='zh'?'人物资源已就绪':'Character assets ready';
+      }
       titleGateReady=true;
-      if(gateFill)gateFill.style.width="100%";
+      titleGate.classList.remove("is-error");
+      titleGate.classList.add("is-ready");
+      if(gateSub)gateSub.textContent=assetResult?.skipped?tr('人物资源已就绪','Character assets ready'):assetResult?.persistent?tr('游戏素材已缓存','Game assets cached'):tr('游戏素材已下载','Game assets downloaded');
+      setGatePct(100);
       if(gateProgress)gateProgress.hidden=true;
       if(gatePrompt)gatePrompt.hidden=false;
       if(gateSub)gateSub.hidden=false;
     };
     const advanceGate=()=>{
       doneCount++;
-      if(gateFill)gateFill.style.width=Math.min(100,Math.round(doneCount/3*100))+"%";
-      if(doneCount>=3)markGateReady();
+      markGateReady();
     };
+    const showDownloadProgress=p=>{
+      const pct=p.total?Math.floor(p.bytes/p.total*100):0;
+      setGatePct(pct);
+      const mb=n=>(n/1048576).toFixed(1);
+      if(gateStatus)gateStatus.textContent=tr('加载中','Loading')+' · '+pct+'% · '+mb(p.bytes)+' / '+mb(p.total)+' MB';
+    };
+    if(gateStatus&&!window.AbyssAssetBootResult)gateStatus.textContent=tr('正在准备下载…','Preparing download…');
+    Promise.resolve().then(()=>window.AbyssAssetBootResult||window.AbyssAssetPreload?.download({onProgress:showDownloadProgress})||Promise.reject(Error('Asset loader missing'))).then(result=>{
+      assetResult=result;assetsReady=true;
+      setGatePct(100);
+      if(gateStatus)gateStatus.textContent=tr('正在准备游戏…','Preparing game…');
+      markGateReady();
+      if(gateTimedOut&&!ownerReady)showAssetRetry();
+    }).catch(error=>{
+      console.warn('Startup asset download failed',error);titleGateRetry=true;
+      titleGate.classList.add("is-error");
+      if(gateStatus)gateStatus.textContent=tr('部分素材下载失败','Some assets failed to download');
+      if(gatePrompt){gatePrompt.hidden=false;gatePrompt.textContent=tr('点击重试下载','Click to retry download');}
+      if(gateSub){gateSub.hidden=false;gateSub.textContent=tr('已缓存的素材无需重新下载','Cached assets will be reused');}
+    });
     const coverImg=document.querySelector("#startupLanguage .title-art-img");
     if(!coverImg||(coverImg.complete&&coverImg.naturalWidth>0)){
       advanceGate();
@@ -12146,9 +13598,25 @@
     const cr=window.CharacterRuntime;
     const saved=readProgress();
     const cast=[...(state.heroes||[]),...(saved.ok?saved.record.state.heroes||[]:[])];
-    Promise.all([cr?.ready?.(),cr?.warmHeroes?.(cast)]).then(advanceGate,advanceGate);
-    // A missing asset or slow connection cannot permanently lock the title.
-    setTimeout(markGateReady,15000);
+    // Download/decode the current cast and the next recruitment film before
+    // leaving the startup gate; continue queued warming after the time limit.
+    const recruitSource=saved.ok?saved.record.state:state;
+    Promise.all([cr?.ready?.(),cr?.warmHeroes?.(cast),warmNextRecruitment(recruitSource,true),window.IntermissionCinema?.ready]).then(advanceGate,advanceGate);
+    if(saved.ok)warmNextRecruitment(state);
+    // Optional decoding may time out; the complete asset download may not.
+    const showAssetRetry=()=>{
+      if(titleGateReady||titleGateRetry||!assetsReady)return;
+      titleGateRetry=true;
+      titleGate.classList.add("is-error");
+      if(gatePrompt){gatePrompt.hidden=false;gatePrompt.textContent=gameLocale==='zh'?'人物资源尚未就绪，点击重试加载':'Character assets not ready. Click to retry loading.';}
+      if(gateSub){gateSub.hidden=false;gateSub.textContent=gameLocale==='zh'?'也可继续等待资源下载':'Or continue waiting for the download.';}
+    };
+    Promise.resolve(cr?.ownerReady?.()).then(ok=>{
+      ownerReady=Boolean(ok);
+      if(ownerReady&&(gateTimedOut||doneCount>=3))markGateReady();
+      else if(!ownerReady)showAssetRetry();
+    },showAssetRetry);
+    setTimeout(()=>{gateTimedOut=true;if(ownerReady)markGateReady();else showAssetRetry();},15000);
     titleGate.addEventListener("pointerdown",e=>{e.preventDefault();dismissTitleGate();});
     titleGate.addEventListener("click",()=>dismissTitleGate());
   }
@@ -12192,6 +13660,37 @@
   }
   titleEl("btnTitleMute").onclick=()=>{titleEl("btnSound").click();refreshTitleAudio();};
   titleEl("btnTitleQuickMute").onclick=()=>{titleEl("btnSound").click();refreshTitleAudio();};
+  {
+    const confirmIds=new Set(["btnTitleStart","btnTitleContinue","btnTitleConfirm"]);
+    const isGateVisible=()=>{const g=titleEl("titleGate");return !!(g&&!g.hidden);};
+    let lastHoverBtn=null,lastClickAt=-1000;
+    const playTitleHover=btn=>{
+      if(!btn||btn.disabled||isGateVisible()||!startupLanguage.classList.contains("open"))return;
+      if(btn===lastHoverBtn)return;
+      lastHoverBtn=btn;
+      if(performance.now()-lastClickAt<180)return;
+      Sfx.menuHover?.();
+    };
+    startupLanguage.addEventListener("pointerover",event=>{
+      const btn=event.target?.closest?.("button");
+      if(btn&&startupLanguage.contains(btn))playTitleHover(btn);
+    });
+    startupLanguage.addEventListener("pointerout",event=>{
+      if(lastHoverBtn&&!lastHoverBtn.contains(event.relatedTarget))lastHoverBtn=null;
+    });
+    startupLanguage.addEventListener("focusin",event=>{
+      const btn=event.target?.closest?.("button");
+      if(btn&&btn.matches(":focus-visible")&&startupLanguage.contains(btn))playTitleHover(btn);
+    });
+    startupLanguage.addEventListener("click",event=>{
+      const btn=event.target?.closest?.("button");
+      if(!btn||btn.disabled||isGateVisible()||!startupLanguage.contains(btn))return;
+      lastClickAt=performance.now();
+      lastHoverBtn=null;
+      if(confirmIds.has(btn.id))Sfx.menuConfirm?.();
+      else Sfx.menuClick?.();
+    },true);
+  }
 
   let uiTimer = 0;
   let lastFrameFault="";
@@ -12236,6 +13735,11 @@
       const cr=window.CharacterRuntime,cast=state.heroes||[];
       const key=cast.map(h=>cr?.actor(h)?.id||"").sort().join("|");
       if(key!==lastHeroWarmKey){lastHeroWarmKey=key;cr?.warmHeroes?.(cast);}
+      const draft=nextRecruitDraft(state);
+      if(draft){
+        const recruitKey=JSON.stringify([state.phase==="intermission",Sim.homeCampaignLevel(draft),draft.infamy,draft.guildIntel?.reports,draft.raidSalvage]);
+        if(recruitKey!==lastRecruitWarmKey){lastRecruitWarmKey=recruitKey;warmNextRecruitment(state);}
+      }else lastRecruitWarmKey="";
     }
     const runningVisual=!state.paused||!["prep","battle"].includes(state.phase);
     if(runningVisual)animTime += dt;
@@ -12310,8 +13814,8 @@
       const priorSalvage=state.homeSalvageLessonPending;
       if(!workerLab?.active)Sim.step(state, dt);
       if(state.phase==="battle"&&state.homeSalvageLessonPending&&!priorSalvage){
-        const cp=state.corpses.find(c=>state.homeSalvageLessonPending.ids.includes(c.id))||state.homeSalvageLessonPending;
-        cam.x=cp.x;cam.y=cp.y;cam.zoom=Math.max(cam.zoom,.75);userZoomed=true;clampCamera();syncUI();
+        // Optional lesson: no forced pause or camera jump.
+        syncUI();
       }
       if(trapTestMode)window.TrapTestSession?.autosave();
       frameStage="mechanism-control";
@@ -12322,7 +13826,7 @@
     if (Sfx.syncMusic) {
       const endingKind = state.phase === "victory" && endingModal.classList.contains("open")
         ? (isEvilCampaignVictory(state) ? "evil_campaign_victory" : Sim.getEndingSummary(state).kind) : null;
-      Sfx.syncMusic(startupLanguage.classList.contains("open")?"title":state.phase, state.paused, endingKind);
+      Sfx.syncMusic(startupLanguage.classList.contains("open")?(titleGateDismissed?"title":"loading"):state.phase, state.paused, endingKind);
     }
     if(state.homeSpinResult){const result=state.homeSpinResult;state.homeSpinResult=null;if(result.approachOnly){if(result.ok&&["prep","battle"].includes(state.phase))openHomeSpinModal();else if(!result.ok)showToast(result.reason,true);}else presentSpinResult(result);}
     if(Sfx.setSlotRolling)Sfx.setSlotRolling(Boolean(state.homeLevel && (
@@ -12352,9 +13856,14 @@
       state.sfxEvents.length = 0;
     }
 
+    // The HUD cadence uses capped simulation time. Keep this financial control
+    // current on each visible frame without rebuilding the rest of the dispatch UI.
+    if(state.phase==="intermission"&&intermView==="dispatch")syncIntermissionRepairAll();
+
     uiTimer += dt;
     const raidChanged = (state.raid ? state.raid.status : null) !== prevRaidStatus;
-    if (uiTimer >= 0.14 || prevPhase !== state.phase || prevPaused !== state.paused || raidChanged) {
+    const activeDrag = dragging && dragMoved;
+    if ((!activeDrag && uiTimer >= 0.14) || prevPhase !== state.phase || prevPaused !== state.paused || raidChanged) {
       uiTimer = 0;
       // Automatic safety pauses (treasury theft, boss danger, story choices)
       // must refresh the HUD once, even though the battle phase has not changed.
@@ -12366,7 +13875,7 @@
     // DOM measurements and static readouts do not need display-frame cadence.
     // A selection, mode or phase change still refreshes immediately.
     const inspectorKey=[selectedUnit?.kind,selectedUnit?.id,botTab,mode,state.phase,state.paused,window.GameI18n?.locale].join('|');
-    if(lastInspectorState!==state||lastInspectorKey!==inspectorKey||now-lastInspectorUpdate>=100){
+    if(!activeDrag&&(lastInspectorState!==state||lastInspectorKey!==inspectorKey||now-lastInspectorUpdate>=100)){
     lastInspectorState=state;lastInspectorKey=inspectorKey;lastInspectorUpdate=now;
     const actionUnit=state.homeLevel && selectedUnit && selectedUnit.kind==="monster" && state.monsters.find(m=>m.id===selectedUnit.id && m.bodyHp>0);
     unitActions.classList.toggle("show",Boolean(actionUnit) && botTab==="inspect");
@@ -12384,7 +13893,7 @@
       localRepair.textContent=monsterRepairLabel(repair);localRepair.disabled=!repair.ok;localRepair.title=repair.reason||"修满各部件耐久";
       const all=Sim.getHomeAllMonsterRepairQuote(state);
       localRepairAll.style.display=state.phase==="prep"&&!actionUnit.nativeKind&&all.count?"":"none";
-      localRepairAll.textContent=monsterRepairLabel(all,true);localRepairAll.disabled=!all.ok;localRepairAll.title=all.reason||`修复全部${all.count}只魔偶`;
+      syncRepairAllButton(localRepairAll,all);
 
       // The command panel has a fixed place in the right inspector.
       unitActions.style.left="";

@@ -586,9 +586,9 @@ body.intermission-open { overflow:hidden; }
   min-height:0;min-width:0;overflow:hidden;gap:3px;padding:clamp(3px,.65vh,8px);
   grid-template-rows:minmax(0,1fr) auto;align-items:stretch;
 }
-#intermissionModal .merchant-product{min-width:0;min-height:0;grid-template-columns:var(--shop-icon) minmax(0,1fr);gap:clamp(4px,.65vw,10px);overflow:hidden;}
-#intermissionModal .merchant-icon{width:var(--shop-icon);height:var(--shop-icon);border-radius:6px;}
-#intermissionModal .merchant-icon img,#intermissionModal .merchant-icon canvas{width:calc(var(--shop-icon) - 6px);height:calc(var(--shop-icon) - 6px);}
+#intermissionModal .merchant-product{min-width:0;min-height:0;grid-template-columns:var(--shop-icon) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:clamp(4px,.65vw,10px);overflow:hidden;}
+#intermissionModal .merchant-icon{width:var(--shop-icon);height:var(--shop-icon);max-width:100%;max-height:100%;min-width:0;min-height:0;overflow:hidden;border-radius:6px;}
+#intermissionModal .merchant-icon img,#intermissionModal .merchant-icon canvas{width:calc(var(--shop-icon) - 6px);height:calc(var(--shop-icon) - 6px);max-width:100%;max-height:100%;object-fit:contain;}
 #intermissionModal .merchant-copy{min-width:0;min-height:0;max-height:100%;gap:3px;overflow:hidden;justify-content:center;}
 #intermissionModal .interm-view-shop .merchant-copy strong{
   font-size:clamp(11px,1.8vh,16px);line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;flex:none;
@@ -601,13 +601,23 @@ body.intermission-open { overflow:hidden; }
 #intermissionModal .interm-view-shop .merchant-item>button{
   min-height:0;height:clamp(21px,3.5vh,34px);padding:2px 4px;line-height:1.1;font-size:clamp(11px,1.65vh,14px);white-space:nowrap;
 }
-#intermissionModal .merchant-material-sale{flex:none;gap:4px 10px;padding-top:4px;}
-#intermissionModal .merchant-material-row{gap:4px;}
+/* Material exchange is a compact game command strip, not a stretched form. */
+#intermissionModal .merchant-material-sale{flex:none;display:flex;align-items:center;justify-content:center;flex-wrap:nowrap;gap:6px 16px;padding-top:5px;}
+#intermissionModal .merchant-material-sale>strong{flex:0 0 auto;}
+#intermissionModal .merchant-material-row{flex:0 0 auto;display:grid;grid-template-columns:auto 62px 44px 116px;align-items:center;gap:5px;min-width:0;}
+#intermissionModal .merchant-material-row+[data-material-sale]{border-left:1px solid #594f69;padding-left:16px;}
+#intermissionModal .merchant-material-row input{width:100%;box-sizing:border-box;}
+#intermissionModal .merchant-material-row button{width:100%;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;}
+#intermissionModal .merchant-material-row button[data-material-max]{padding-inline:2px;font-size:13px;}
+
+#intermissionModal [data-material-purchase]{border-color:#a68542;color:#f3d58d;}
+@media(max-width:940px){#intermissionModal .merchant-material-sale{gap:4px 10px;}#intermissionModal .merchant-material-sale>strong{display:none;}#intermissionModal .merchant-material-row{grid-template-columns:auto 52px 40px 106px;gap:4px;}#intermissionModal .merchant-material-row+[data-material-sale]{padding-left:10px;}}
+@media(max-width:620px){#intermissionModal .merchant-material-sale{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:3px;}#intermissionModal .merchant-material-row{width:min(100%,310px);grid-template-columns:minmax(0,1fr) 44px 36px 100px;gap:3px;}#intermissionModal .merchant-material-row+[data-material-sale]{border-left:none;padding-left:0;}}
 #intermissionModal .merchant-shop-bar{padding-bottom:5px;gap:5px;}
 @container (max-height:440px){
   #intermissionModal .interm-view-shop .merchant-copy small{-webkit-line-clamp:1;}
 }
-@media (min-width:760px) and (max-height:540px){
+@media (min-width:760px) and (max-height:680px){
   #intermissionModal .merchant-shop-body{grid-template-columns:minmax(0,.36fr) minmax(0,2fr);}
   #intermissionModal .interm-view-shop .merchant-grid{--shop-rows:2;grid-template-columns:repeat(5,minmax(0,1fr));}
   #intermissionModal .interm-view-shop .merchant-item{--shop-icon:clamp(22px,calc(50cqh - 68px),52px);}
@@ -683,5 +693,32 @@ body.intermission-open { overflow:hidden; }
 @media(max-width:760px){#intermissionModal .interm-command-dock{grid-template-columns:1fr;}#intermissionModal .interm-gather-grid{grid-template-columns:minmax(0,1fr) minmax(104px,.45fr);}#intermissionModal .interm-target-card{padding:6px;}}
 @media(max-width:420px){#intermissionModal .interm-gather-grid{grid-template-columns:1fr;}#intermissionModal .interm-target-card b{font-size:11.5px;}.gather-metrics b{font-size:16px;}}
 @media(min-width:761px) and (max-height:680px){#intermissionModal .interm-view-dispatch{overflow-y:auto;}#intermissionModal .intermission-cinema{min-height:150px;}#intermissionModal .interm-mon-card{padding:4px 7px;}#intermissionModal .interm-gather-section,#intermissionModal .interm-raid-section{padding:6px 8px;}}
+
+/* Keep the expedition film at a viewport-dependent, content-independent size.
+   Risk warnings, next-stage rosters and combat reports can wrap or expand
+   without stealing height from the canvas. Scroll the dispatch view on
+   smaller windows instead of clipping controls or rescaling the film. */
+#intermissionModal .interm-view-dispatch {
+  overflow-x:hidden; overflow-y:auto; scrollbar-gutter:stable;
+  overflow-anchor:none;
+}
+.home-mode #intermissionModal:not(.raid-expanded) .intermission-cinema,
+#intermissionModal .intermission-cinema {
+  flex:none; min-height:0;
+}
+#intermissionModal .intermission-cinema > * { flex-shrink:0; }
+#intermissionModal .cinema-heading { min-height:44px; box-sizing:border-box; }
+#intermissionModal .cinema-stage-wrap {
+  flex:none; width:100%; height:auto; aspect-ratio:7 / 2;
+  /* Reserve a fixed viewport budget for the roster, dispatch actions and
+     first-visit tutorial; the film never reacts to changing text content. */
+  min-height:0; max-height:min(46dvh, max(140px, calc(100dvh - 560px)));
+}
+#intermissionModal .intermission-cinema #raidCanvas {
+  width:min(100%, calc(100cqh * 1120 / 320)); height:auto;
+  max-height:100%; object-fit:contain;
+}
+#intermissionModal .interm-command-dock { flex:none; }
+
 
 

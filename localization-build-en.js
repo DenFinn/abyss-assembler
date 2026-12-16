@@ -1,6 +1,7 @@
 (function(){
  'use strict';
  const pairs=`
+请点击要拆除的建筑或机关|Select a structure or device to demolish
 该格已存在机械闸门|A gate already occupies this tile
 该格已有魔导镜或滑轨|A mirror or mirror rail occupies this tile
 此格已有活塞墙|A piston occupies this tile
@@ -249,6 +250,10 @@ A 组闸门开启 / B 组闸门关闭|Gates A Open / B Closed
 解锁翻板陷坑。可在普通、熔岩地面建造，亦可与尖刺组合。|Unlocks trapdoors. Build on ordinary or lava floor; can add bottom spikes.
 主动释放：4格内魔偶攻击间隔缩短32%，持续4秒。|Active: golem attack intervals -32% within 4 tiles for 4s.
 主动释放：2.5格内25点钝击魔法伤害并击退。|Active: 25 blunt spell damage and knockback within 2.5 tiles.
+只能在关间商店购买建材|Buy materials at the between-stage shop
+请选择有效购买数量|Choose a valid purchase quantity
+购买数量超出范围|Purchase quantity out of range
+购买{{0}}份建材，花费{{1}}金。|Bought {{0}} materials for {{1}}g.
 只能在关间商店出售建材|Sell materials at the between-stage shop
 请选择有效出售数量|Choose a valid sale quantity
 建材库存不足|Not enough materials

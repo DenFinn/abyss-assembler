@@ -42,7 +42,7 @@
     { id: "janus",   name: "双面魔眼", atk: 3, hp: 48, int: 4, mechanical: false, tag: "智4·护头", flammable: false, desc: "对前后方释放重力魔法，使敌人失重浮空。" },
     { id: "bat",     name: "吸血蝙蝠", atk: 2, hp: 44, int: 3, mechanical: false, tag: "智3·吸血", flammable: true,  desc: "近战命中恢复躯干生命；装翼可掠袭。" },
     { id: "orc",         name: "狂暴兽人",   atk: 4, hp: 48,  int: 2, mechanical: false, flammable: false, tag: "智2·狂暴",     desc: "总生命低于60%时，近战伤害和攻速+10%。" },
-    { id: "bomb",        name: "炼金炸弹",   atk: 3, hp: 42,  int: 1, mechanical: true,  flammable: true,  tag: "智1·机械",     desc: "分离滚动爆炸，仅消耗头部；头部被毁或引燃可自爆。" },
+    { id: "bomb",        name: "炼金炸弹",   atk: 3, hp: 42,  int: 1, mechanical: true,  flammable: true,  tag: "智1·机械",     desc: "分离滚动爆炸，仅消耗头部；头部被毁或引燃时原地自爆。可误伤友军。" },
     { id: "dragon_head", name: "🦅 狮鹫鹰首",  atk: 3, hp: 54,  int: 4, mechanical: false, flammable: false, tag: "尖啸", desc: "尖啸击退前方敌人，震开举盾并打断施法与救援。" },
     { id: "medusa_head", name: "🐍 蛇妖石瞳", atk: 1, hp: 50, int: 3, mechanical: false, flammable: false, tag: "支援·石化", desc: "对视使目标石化，期间受到的伤害减半。可误伤友军。" },
     { id: "gold_head",   name: "⚙ 黄金机首",   atk: 3, hp: 70,  int: 4, mechanical: true,  flammable: false, jackpot: true, tag: "黄金·智4", desc: "躯干与腿部攻速+15%。" },
@@ -70,7 +70,7 @@
     { id: "twig",       name: "哥布林细腿", support: 1, hp: 36,  spd: 98,  mana: 0, mechanical: false, flammable: true,  fragile: true,  tag: "脆1·易倒",      desc: "超载时容易断腿。" },
     { id: "brute_leg",  name: "🐴 人马战蹄", support: 3, hp: 54, spd: 78, mana: 0, mechanical: false, flammable: false, fragile: false, tag: "稳3·战马", desc: "可重装冲锋践踏，自动反踢身后敌人；驻守时抗击退50%。" },
     { id: "dragon_leg", name: "❄️ 雪怪冰足",  support: 3, hp: 62,  spd: 74,  mana: 0, mechanical: false, flammable: false, fragile: false, tag: "稳3·冰足", desc: "腿部免疫冻结，移动和近战留下冰面，使被击退的敌人滑得更远。" },
-    { id: "gold_leg",   name: "⚙ 黄金精密履", support: 3, hp: 60, spd: 68,  mana: 0, mechanical: true,  flammable: false, fragile: false, jackpot: true, tag: "黄金·稳3·附电", desc: "周期性放电以及为攻击附电。腿部免疫电伤，但会向躯干传导电流，可能伤及自身。" },
+    { id: "gold_leg",   name: "⚙ 黄金精密履", support: 3, hp: 60, spd: 68,  mana: 0, mechanical: true,  flammable: false, fragile: false, jackpot: true, tag: "黄金·稳3·附电", desc: "周期放电并为攻击附电；无黄金躯体供电时，放电强度、频率及麻痹时长降低。腿部免疫电伤。" },
     { id:"gold_dragon_leg",name:"👑🐉 日冕龙爪",support:3,hp:90,spd:91,mana:0,mechanical:false,flammable:false,fragile:false,rareGoldenDragon:true,tag:"传说·稳3·冲锋",desc:"飞行俯冲爪击；无翼也可跃击推敌。"},
   ];
 
@@ -122,14 +122,16 @@
     amp_sky_lens:"amp_crown_core"
   });
   const AMP_MAX_SLOTS=3;
+  const ampDefById=new Map(AMP_DEFS.map(def=>[def.id,def]));
+  const ampBonusKeys=["ampAtk","ampSpd","ampArmor","ampMagicArmor","ampKnock","ampCd"];
   // Equipment may repeat; physical and elemental defense each cap at 30%.
   function getAmpBonuses(unit){
     const mods={ampAtk:0,ampSpd:0,ampArmor:0,ampMagicArmor:0,
       ampKnock:0,ampCd:0};
     for(const slot of (unit?.ampSlots||[])){
-      const def=AMP_DEFS.find(v=>v.id===(LEGACY_AMP_MIGRATION[slot?.id||slot]||slot?.id||slot));
+      const id=slot?.id||slot,def=ampDefById.get(LEGACY_AMP_MIGRATION[id]||id);
       if(!def)continue;
-      for(const key of Object.keys(mods))mods[key]+=(def[key]||0);
+      for(const key of ampBonusKeys)mods[key]+=(def[key]||0);
     }
     const defenseCap=40*30/70;
     mods.ampArmor=Math.min(mods.ampArmor,defenseCap);
@@ -217,7 +219,7 @@
     { id: "t_boulder", name: "🪨 定向滚石炮",   cost: 26, power: 2, unlockStage: 1, directional: true,  radius: 74, cd: 8.5, desc: "发射可回收的石球。冷却8.5秒。" },
     { id: "t_mimic", name: "🎁 宝箱怪陷阱", cost: 100, power: 0, unlockStage: 1, directional: false, radius: 48, cd: 0, maxHp:60, desc: "开箱触发，每1.2秒咬击12点钝伤。宝箱形态免疫电击；两种形态均受火焰和物理伤害。" },
     { id: "t_shock",   name: "⚡ 电陷阱", cost: 100, power: 4, unlockStage: 3, directional: false, radius: 92, cd: 0, desc: "每秒8点电伤并麻痹；积水导电随距离衰减，冻结积水仅弱导电。手动接通时短暂强电失能；同一目标4秒内不可重复电控。" },
-    { id: "t_trapdoor",name: "🚪 翻板陷坑",cost: 38, power: 1, unlockStage: 2, directional: false, radius: 46, cd: 10, desc: "坠落：15%最大生命钝伤；尖刺：额外25%穿刺；熔岩：每0.65秒9点火伤。" },
+    { id: "t_trapdoor",name: "🚪 翻板陷坑",cost: 38, power: 1, unlockStage: 2, directional: false, radius: 46, cd: 0, desc: "坠落：15%最大生命钝伤；尖刺：额外25%穿刺；熔岩：每0.65秒9点火伤。" },
     { id: "t_frost_bomb",name: "❄️ 寒霜炸弹",cost: 30, power: 1, unlockStage: 2, directional: false, radius: 144, cd: 9.0, maxHp: 55, desc: "冻结1.5格内单位与积水；可被高阶近战击回。冷却9秒。" },
     { id: "t_faucet", name: "🚰 水龙头", cost: 22, power: 0, unlockStage: 1, directional: false, radius: 56, cd: 0, maxHp: 45, desc: "持续放水。" }  ];
 
@@ -788,14 +790,25 @@
     return roster.map(h=>h===commander?{...h,cls:'knight',squadRole:'vanguard',tier:'platinum',appearanceVariant:'A',royalCommander:true}:h);
   }
 
+  const brazierCacheByMap = new WeakMap();
   function isNearBrazier(map, x, y) {
     if (!map || !map.tiles) return false;
-    for (let r = 0; r < map.rows; r++) {
-      for (let c = 0; c < map.cols; c++) {
-        if (!map.tiles[r][c].brazier) continue;
-        const pos = DMap.cellToWorld(c, r);
-        if (Math.hypot(pos.x - x, pos.y - y) <= 165) return true;
+    const ver = map.wallsVersion || 0;
+    let cached = brazierCacheByMap.get(map);
+    if (!cached || cached.ver !== ver) {
+      const list = [];
+      for (let r = 0; r < map.rows; r++) {
+        for (let c = 0; c < map.cols; c++) {
+          if (map.tiles[r][c].brazier) list.push(DMap.cellToWorld(c, r));
+        }
       }
+      cached = { ver, list };
+      brazierCacheByMap.set(map, cached);
+    }
+    const list = cached.list;
+    for (let i = 0; i < list.length; i++) {
+      const dx = list[i].x - x, dy = list[i].y - y;
+      if (dx * dx + dy * dy <= 27225) return true;
     }
     return false;
   }
@@ -874,10 +887,16 @@
     if (brazierBoost) cd *= 0.88;
 
     let rawSpd = l ? (l.spd + wSpd + ampMods.ampSpd) : 0;
-    if(monster&&getFlightWing(monster)&&loadedFlightMass(monster)<=getFlightWing(monster).weightLimit&&(flightOverride||monster.flightState==="air"))
-      rawSpd+=Math.round(26-loadedFlightMass(monster)*4.5);
-    else if(monster&&getFlightWing(monster)&&monster.flightState==="glide")rawSpd+=6;
-    const airborne=monster&&(flightOverride||["air","dive","glide"].includes(monster.flightState))&&getFlightWing(monster)&&loadedFlightMass(monster)<=getFlightWing(monster).weightLimit;
+    const wing = monster ? getFlightWing(monster) : null;
+    const flightMass = monster ? loadedFlightMass(monster) : 0;
+    const canFly = Boolean(wing && flightMass <= wing.weightLimit);
+    if (canFly && (flightOverride || monster.flightState === "air" || monster.flightState === "dive")) {
+      // Airborne speed is driven by wing thrust minus total carried mass, not ground leg walking speed.
+      rawSpd = Math.max(76, Math.round(144 - flightMass * 11)) + wSpd + ampMods.ampSpd;
+    } else if (canFly && monster.flightState === "glide") {
+      rawSpd = Math.max(rawSpd + 6, Math.max(66, Math.round(114 - flightMass * 9)) + wSpd + ampMods.ampSpd);
+    }
+    const airborne = Boolean(canFly && (flightOverride || ["air", "dive", "glide"].includes(monster.flightState)));
     if (!airborne && springCrushed) rawSpd = Math.round(rawSpd * 0.55);
     else if (!airborne && spiderWeighted) rawSpd = Math.round(rawSpd * 0.70);
     else if (!airborne && stability === "overload") rawSpd = Math.round(rawSpd * 0.82);
@@ -958,7 +977,7 @@
       twig:"超载时容易断腿。",
       brute_leg:"自动反踢身后敌人；重装冲锋践踏；驻守抗击退50%。",
       dragon_leg:"腿部免冻；移动和近战留冰，增加敌人滑行与击退距离。",
-      gold_leg:"周期性放电以及为攻击附电。腿部免疫电伤，但会向躯干传导电流，可能伤及自身。",
+      gold_leg:"周期放电并为攻击附电；无黄金躯体供电时，放电强度、频率及麻痹时长降低。腿部免疫电伤。",
       gold_dragon_leg:"飞行俯冲爪击；无翼也可跃击推敌。"
     }),
     wing:Object.freeze({
@@ -1147,7 +1166,7 @@
     if(h?.id==="medusa_head")add(attack,"gaze","蛇妖石瞳","直视20格／镜射28格，对视0.6秒后群体石化10秒；直视或反射对视到友军同样石化。");
     if(h?.id==="dragon_head")add(attack,"screech","猛禽尖啸","正面4格扇形声波，打断施法与救援、震开举盾并击退。");
     if(h?.id==="gold_dragon_head")add(attack,"breath","龙首吐息","头部蓄力喷火，断头失效。");
-    if(h?.id==="bomb")add(attack,"bomb","炼金自爆","分离后滚动爆炸，仅消耗头部；头部被毁或引燃可炸毁整机。");
+    if(h?.id==="bomb")add(attack,"bomb","炼金自爆","分离后滚动爆炸，仅消耗头部；头部被毁或引燃时自爆并炸毁整机。可误伤友军。");
     if(h?.id==="janus"){
       add(attack,"janusBack","背后反击","转向后用现有躯干武器出手。");
       add(defense,"janusDread","双面魔眼失重","主动向双侧释放重力魔法射线，无需对视、不误伤友军，浮空5秒（冷却8秒）。");
@@ -1279,7 +1298,7 @@
         janus:"双面魔眼：主动双向重力射线，浮空5秒（无友伤）",
         bat:"蝙蝠头：近战命中恢复躯干生命",
         orc:"兽人头：生命较低时提高近战伤害与攻速",
-        bomb:"炼金炸弹：分离后滚动爆炸",
+        bomb:"炼金炸弹：分离滚动爆炸；被毁或引燃会自爆，误伤友军",
         medusa_head:"蛇妖石瞳：正面群体石化10秒，可举盾遮挡",
         dragon_head:"狮鹫鹰首：正面4格猛禽尖啸，打断施法与救援并破盾",
         gold_head:"黄金头：躯干与腿部攻击频率提高15%，黄金三件套可激活共鸣",
@@ -1395,8 +1414,8 @@
       homeY: y,
       order: { type: "hold", x, y },
       orderPath: [],
-      strategy:"guard",localCombat:true,
-      orderStatus: "驻守 · 自动攻击射程内敌人",
+      strategy:"engage",localCombat:true,
+      orderStatus: "主动迎敌 · 警戒",
       vx: 0,
       vy: 0,
       radius: 19,
@@ -1605,6 +1624,29 @@
     const e=h?.raidFamiliarity?.[kind+":"+id],n=e?.points||0;
     return n>=4&&(e.practical||0)>=2?3:n>=2?2:n>=1?1:0;
   }
+  function heroTrapNoticeSeconds(h,trapType){
+    const rank=HERO_TIER_INDEX[h?.tier]||0;
+    const fam=raidFamiliarityLevel(h,"trap",trapType);
+    return Math.max(.18,+(0.62-0.07*rank-0.06*fam).toFixed(3));
+  }
+  function heroTrapReactionSeconds(h,trapType){
+    const rank=HERO_TIER_INDEX[h?.tier]||0;
+    const fam=raidFamiliarityLevel(h,"trap",trapType);
+    return Math.max(.08,+(0.26-0.035*rank-0.035*fam).toFixed(3));
+  }
+  function heroHasNoticedTrap(state,h,tr){
+    if(!tr||!h)return false;
+    const p=DMap.worldToCell(tr.x,tr.y),key=`${p.c},${p.r}`;
+    if(h.knownHazards?.[key]===`trap:${tr.type}`||h.pitState?.id===tr.id)return true;
+    const book=h.trapNoticeSight||(h.trapNoticeSight={});
+    let sight=book[tr.id];
+    if(!sight||state.time-sight.lastAt>0.9){
+      book[tr.id]={firstAt:state.time,lastAt:state.time};
+      return false;
+    }
+    sight.lastAt=state.time;
+    return state.time-sight.firstAt>=heroTrapNoticeSeconds(h,tr.type);
+  }
   // Seeing a large patch or several identical devices in one glance is
   // not practical experience. Require learned reports, hits, or inspection.
   function waterCounterKnowledge(h,kind,id){
@@ -1728,6 +1770,7 @@
       if(!h.fieldIntel.trapCells.some(x=>x.id===tr.id)&&h.fieldIntel.trapCells.length<28)
         h.fieldIntel.trapCells.push({id:tr.id,type:tr.type,c:pos.c,r:pos.r,
           mode:tr.mode||null,dirX:tr.dirX||0,dirY:tr.dirY||0});
+      if(!heroHasNoticedTrap(state,h,tr))continue;
       h.knownHazards=h.knownHazards||{};
       if(!["spikes","ember"].includes(h.knownHazards[key])&&
          !(tr.type==="t_spikes"&&h.knownHazards[key]==="trap:extended_spikes")&&
@@ -2020,6 +2063,7 @@
       guildSquads: [],
       projectiles: [],
       fireZones: [],
+      battleScars: [],
       wetZones: [],
       gasClouds: [],
       glueZones: [],
@@ -2070,8 +2114,8 @@
       const firstStand=state.map.machineSpawns[0];
       const firstGolem=createMonster(HOME_PROLOGUE_GOLEM.headId,HOME_PROLOGUE_GOLEM.bodyId,HOME_PROLOGUE_GOLEM.legId,
         firstStand.x,firstStand.y,nextId(state,"m"),state.map);
-      Object.assign(firstGolem,{localCombat:true,strategy:"guard",ambushReady:false,
-        orderStatus:"序章初代守卫 · 摇奖机旁待命"});
+      Object.assign(firstGolem,{localCombat:true,strategy:"engage",ambushReady:false,
+        orderStatus:"主动迎敌 · 警戒"});
       state.monsters.push(firstGolem);
       syncDiscoveredParts(state);
       for(const wing of ["east","south"])excavateWing(state,wing,{free:true});
@@ -2096,12 +2140,54 @@
     return state;
   }
 
+  function addBattleScar(state,kind,x,y,angle=0,radius=52,extra=null){
+    if(!Number.isFinite(x)||!Number.isFinite(y))return;
+    const list=state.battleScars||(state.battleScars=[]);
+    const scar={kind,x,y,angle:Number.isFinite(angle)?angle:0,radius:Math.max(18,radius||52),seed:((Math.abs(Math.round(x*13+y*29))%997)+1)};
+    if(extra?.prologue)scar.prologue=true;
+    if(extra?.roomId)scar.roomId=extra.roomId;
+    list.push(scar);
+    if(list.length>56){
+      const idx=list.findIndex(s=>!s.prologue);
+      list.splice(idx>=0?idx:0,1);
+    }
+  }
+
   function ensureHomeSurvivor(state){
-    if(!state.homeLevel||state.homeSurvivorsAdded)return;
-    state.homeSurvivorsAdded=true;
-    const p=DMap.cellToWorld(14,4),m=createMonster('bat','slime','slimeleg',p.x,p.y,nextId(state,'native'),state.map);
-    Object.assign(m,{nativeKind:'slime',displayName:'幸存的史莱姆',localCombat:true,strategy:'guard',ambushReady:false,orderStatus:'原地驻守'});
-    state.monsters.push(m);
+    if(!state.homeLevel)return;
+    if(!state.homeSurvivorsAdded){
+      state.homeSurvivorsAdded=true;
+      const p=DMap.cellToWorld(14,4),m=createMonster('bat','slime','slimeleg',p.x,p.y,nextId(state,'native'),state.map);
+      Object.assign(m,{nativeKind:'slime',displayName:'幸存的史莱姆',localCombat:true,strategy:'guard',ambushReady:false,orderStatus:'原地驻守'});
+      state.monsters.push(m);
+    }
+    // Remove any legacy seeded prologue remains from older Stage 1 saves.
+    if(Array.isArray(state.corpses)&&state.corpses.some(cp=>cp.prologueRemains)){
+      state.corpses=state.corpses.filter(cp=>!cp.prologueRemains);
+    }
+    // Seed Stage 1 prologue raid scars (works for both new and existing Stage 1 saves).
+    if((state.wave||1)<=1&&!state.prologueAftermathSeeded){
+      state.prologueAftermathSeeded=true;
+      const T=DMap.TILE;
+      // Clear any legacy foyer prologue scar if re-seeding
+      state.battleScars=(state.battleScars||[]).filter(s=>!s.prologue);
+      addBattleScar(state,'fire',11.3*T,4.3*T,0.28,68,{prologue:true,roomId:'kitchen'});
+      addBattleScar(state,'fire',5.1*T,14.4*T,0.42,96,{prologue:true,roomId:'lounge'});
+      addBattleScar(state,'fire',11.4*T,11.3*T,-0.25,78,{prologue:true,roomId:'lounge'});
+      addBattleScar(state,'arrow',7.6*T,11.2*T,0.48,30,{prologue:true,roomId:'lounge'});
+      addBattleScar(state,'arrow',9.8*T,14.8*T,0.22,30,{prologue:true,roomId:'lounge'});
+      addBattleScar(state,'arrow',4.6*T,16.4*T,0.62,30,{prologue:true,roomId:'lounge'});
+      addBattleScar(state,'fire',22.2*T,13.5*T,0.18,88,{prologue:true,roomId:'dining'});
+      addBattleScar(state,'arrow',18.6*T,11.0*T,0.36,30,{prologue:true,roomId:'dining'});
+      addBattleScar(state,'arrow',23.4*T,16.2*T,-0.18,30,{prologue:true,roomId:'dining'});
+      addBattleScar(state,'fire',32.3*T,4.6*T,-0.22,64,{prologue:true,roomId:'vault'});
+    }
+    // One-time sync for existing Stage 1 saves: the chair sitting directly in the dining blast center should be broken & charred.
+    if((state.wave||1)<=1&&!state.blastChairSyncV1){
+      state.blastChairSyncV1=true;
+      const blastChair=(state.map?.homeFurniture||[]).find(f=>f.id==='chair_22_13'&&!f.removed);
+      if(blastChair&&blastChair.hp>=blastChair.maxHp){blastChair.hp=16;blastChair.charred=true;}
+    }
   }
 
 
@@ -2130,16 +2216,15 @@
     state.treasuryLossGold=goldLost;
     state.gold=0;
     state.treasureChoicePending=true;
-    // Gold theft is a player decision, never a mandatory bad ending.
-    state.paused=true;
+    // An optional loss notice must not interrupt an active battle.
     emitSfx(state,"alarm");
-    addLog(state,`🚨 冒险者${viaScroll?"用卷轴带走":"搬出"}金币箱，剩余 ${goldLost} 金已失去。摇奖机及 Aldren 仍在；可选择继续、重试本批或重新开始。`);
+    addLog(state,`🚨 冒险者${viaScroll?"用卷轴带走":"搬出"}金币箱，剩余 ${goldLost} 金已失去。摇奖机及 Aldren 仍在；战斗继续，也可重试本批或重新开始。`);
   }
   function continueAfterTreasuryLoss(state){
     if(!state.homeLevel||state.phase!=="battle"||!state.treasureChoicePending)
       return {ok:false,reason:"当前没有等待处理的金币箱失窃"};
     state.treasureChoicePending=false;
-    state.paused=false;
+    // Dismissing the notice must preserve a player-selected tactical pause.
     addLog(state,"Aldren 接受了这次失窃，继续守卫摇奖机和住所。");
     return {ok:true};
   }
@@ -2494,8 +2579,9 @@
           if(state.controlQueue)state.controlQueue=state.controlQueue.filter(n=>state.controlGroups?.[n]);
           refreshTrapPowerStatus(state);
         }
-        for(const k of ["wallHp","maxWallHp","playerBuilt","buildMaterial","frostUntil","heatUntil","sooted","homePerimeterInitialized","naturalBreachWall"])delete cell[k];
+        for(const k of ["wallHp","maxWallHp","playerBuilt","buildMaterial","frostUntil","heatUntil","sooted","naturalBreachWall"])delete cell[k];
         if(cell.restoreFixed){cell.fixed=true;delete cell.restoreFixed;}
+        normalizeOpenedHomeFloor(state,cell);
         state.map.wallsVersion++;
         spawnParticles(state,c*DMap.TILE+48,r*DMap.TILE+48,wood?"#ae8059":"#b2b4b7",11,100);
         addLog(state,wood?"🪵木障崩塌，通路已经打开。":"🧱砖墙受物理破坏，露出新的通路。");
@@ -2647,6 +2733,32 @@
     h.retreatExitChoice={point:best,until:state.time+1,version:state.map.wallsVersion};
     return best;
   }
+  // Cache only an exact snapshot of the hero's non-electric intel. The
+  // object can be modified by many simulation branches without a version bump.
+  const solidHazardIntelMemo=new WeakMap();
+  function solidHazardIntel(h){
+    const hazards=h.knownHazards||{},keys=Object.keys(hazards);
+    let memo=solidHazardIntelMemo.get(h);
+    let hasWet=false;
+    if(memo){
+      let i=0,same=true;
+      for(const k of keys){
+        const v=hazards[k];
+        if(v==="wet_arc"){hasWet=true;continue;}
+        if(memo.values[i++]!==k||memo.values[i++]!==v){same=false;break;}
+      }
+      if(same&&i===memo.values.length){memo.hasWet=hasWet;return memo.signature;}
+    }
+    const entries=[],values=[];
+    for(const k of keys){
+      const v=hazards[k];
+      if(v==="wet_arc"){hasWet=true;continue;}
+      entries.push([k,v]);values.push(k,v);
+    }
+    const signature=entries.sort().map(([k,v])=>k+":"+v).join("|");
+    solidHazardIntelMemo.set(h,{values,signature,hasWet});
+    return signature;
+  }
   function homeHeroBreachRoutes(state,h,goal){
     // Reprice when a newly observed live arc intersects the remaining route.
     // Ignore expiry-only changes until the short plan expires to avoid oscillation.
@@ -2660,15 +2772,27 @@
          !DMap.hasLineOfSight(h.x,h.y,t.x,t.y,state.gates,state.map))continue;
       openPits.add(k);
     }
-    const solidIntel=Object.entries(h.knownHazards||{}).filter(([,kind])=>kind!=="wet_arc").sort().map(([k,v])=>k+":"+v).join("|")+";open:"+[...openPits].sort().join("|");
+    // During withdrawal, remember the last observed open lid even after
+    // turning a corner. Only current sight can establish it has closed,
+    // been bridged or removed; losing sight alone must not reverse the route.
+    if(h.retreating){
+      for(const k of h.retreatObservedOpenPits||[]){
+        const [c,r]=k.split(",").map(Number),p=DMap.cellToWorld(c,r);
+        if(Math.hypot(h.x-p.x,h.y-p.y)>3.5*DMap.TILE||
+           !DMap.hasLineOfSight(h.x,h.y,p.x,p.y,state.gates,state.map))openPits.add(k);
+      }
+      h.retreatObservedOpenPits=[...openPits];
+    }else h.retreatObservedOpenPits=null;
+    const solidIntel=solidHazardIntel(h)+";open:"+(openPits.size?[...openPits].sort().join("|"):"");
     const plan=h.homeBreachPlan;
     if(plan&&plan.goalKey===goalKey&&plan.version===state.map.wallsVersion&&plan.solidIntel===solidIntel&&plan.until>state.time){
       const index=plan.path.findIndex(p=>p.c===cell.c&&p.r===cell.r);
       if(index>=0){
         const normalIndex=plan.normal.findIndex(p=>p.c===cell.c&&p.r===cell.r);
         const remaining=plan.path.slice(index);
-        const newRisk=remaining.some(p=>{const k=`${p.c},${p.r}`;return h.knownHazards?.[k]==="wet_arc"&&!plan.wetIntel?.includes(k);});
-        if(!newRisk||state.time<(plan.repriceAt||0))return {path:remaining,normal:normalIndex>=0?plan.normal.slice(normalIndex):[]};
+        const defer=state.time<(plan.repriceAt||0);
+        const newRisk=!defer&&solidHazardIntelMemo.get(h)?.hasWet&&remaining.some(p=>{const k=`${p.c},${p.r}`;return h.knownHazards?.[k]==="wet_arc"&&!plan.wetIntel?.includes(k);});
+        if(!newRisk||defer)return {path:remaining,normal:normalIndex>=0?plan.normal.slice(normalIndex):[]};
       }
     }
     const masonry=!!h.reclaimedGolem||h.cls==="breaker"&&h.equippedGear?.includes("hammer");
@@ -2682,7 +2806,7 @@
     // second route may be worth taking, but do not split a party if it is sealed.
     const breachCrowd={};
     for(const a of state.heroes||[]){
-      if(a===h||a.id===h.id||!a.active||a.ko||a.escaped||a.retreating||a.hp<=0||Math.hypot(a.x-h.x,a.y-h.y)>6*DMap.TILE||
+      if(a===h||a.id===h.id||!a.active||a.ko||a.escaped||a.retreating||a.hp<=0||Math.hypot(a.x-h.x,a.y-h.y)>10*DMap.TILE||
          !DMap.hasLineOfSight(h.x,h.y,a.x,a.y,state.gates,state.map))continue;
       const route=a.homeRoute||[];
       for(let i=1;i<route.length;i++){
@@ -3279,6 +3403,7 @@
     m.prepDismantled=(m.headHp<=0||m.legHp<=0);
     if(m.headHp<=0)m.headlessTimeLeft=null;
     if(kind==="body"||!getFlightWing(m)){m.flightState="ground";m.flightLift=0;m.flightClock=0;m.fallTimeLeft=0;}
+    if(state.wave===1&&!state.homeWorkshopLessonDone&&incoming)state.homeWorkshopLessonDone=true;
     addLog(state,"🔧 "+(m.displayName||getBody(m.bodyId).name)+" 战前"+
       (incoming?"换装":"拆下")+cfg.stock+"；所有零件原有损伤保留。");
     return {ok:true,monster:m,removed:existing[kind]===null};
@@ -3738,6 +3863,12 @@
     state.boulders = (state.boulders||[]).filter(b=>b.toy&&b.life>0);
     if(state.flatMechanics)resetFreeStones(state);
     state.boulderDefenses = [];
+    // Clear dynamic combat battle scars between waves; Stage 1 prologue scars clear on Stage 2+ while remains stay for manual clearing.
+    if (waveNum >= 2) {
+      state.battleScars = [];
+    } else {
+      state.battleScars = (state.battleScars || []).filter(s => s.prologue);
+    }
     // The estate is the same physical battlefield between waves.
     // Legacy non-estate scenarios still reset their terrain.
     if(!state.homeLevel){
@@ -3951,6 +4082,17 @@
       f.burning=false;f.charred=false;f.burnWarmup=0;f.burnDmgAcc=0;f.extinguished=false;
       for(let r=f.r;r<f.r+f.h;r++)for(let c=f.c;c<f.c+f.w;c++)Object.assign(state.map.tiles[r][c],{wall:true,fixed:false,furnitureId:f.id});
     }
+    if(state.battleScars?.length){
+      const repairedIds=new Set(items.map(f=>f.id));
+      const allRepaired=furnitureRepairTargets(state).length===0;
+      state.battleScars=state.battleScars.filter(s=>{
+        if(!s.prologue)return true;
+        if(allRepaired)return false;
+        if(s.roomId==='lounge'&&repairedIds.has('sofa'))return false;
+        if(s.roomId==='dining'&&repairedIds.has('table'))return false;
+        return true;
+      });
+    }
     state.map.wallsVersion++;
     addLog(state,items.length===1?`花费${cost}建材，${items[0].name}已恢复完好。`:`花费${cost}建材，修复全部${items.length}件家具。`);
     return {ok:true,cost,count:items.length};
@@ -4059,9 +4201,18 @@
       state.gold<cost?`需要 ${cost} 金`:"";
     return {ok:!reason,reason,cost,count,items};
   }
-  function repairAllHomeMonsters(state){
+  function sameHomeAllMonsterRepairQuote(a,b){
+    return Boolean(a&&b&&a.ok===b.ok&&a.reason===b.reason&&a.cost===b.cost&&a.count===b.count&&
+      Array.isArray(a.items)&&Array.isArray(b.items)&&a.items.length===b.items.length&&
+      a.items.every((item,i)=>item.id===b.items[i].id&&item.cost===b.items[i].cost&&item.key===b.items[i].key));
+  }
+  function repairAllHomeMonsters(state,expectedQuote){
     const q=getHomeAllMonsterRepairQuote(state);
     if(!q.ok)return q;
+    // UI transactions must match the quote actually presented to the player.
+    // Calls without an expected quote remain available for simulation/tests.
+    if(expectedQuote!==undefined&&!sameHomeAllMonsterRepairQuote(expectedQuote,q))
+      return {...q,ok:false,reason:"修复报价已更新，请确认后再次点击。"};
     for(const item of q.items){
       const m=state.monsters.find(x=>x.id===item.id);
       applyHomeMonsterRepair(state,m,item);
@@ -4214,8 +4365,8 @@
     }
     const recoverable=state.corpses.slice(firstNewPart).filter(cp=>cp.partId&&cp.hp>0&&!cp.ashed&&["head","legs","wing"].includes(cp.kind));
     if(state._cachedSalvageLessonEnabled&&state.homeLevel&&state.phase==="battle"&&!state.homeSalvageLessonDone&&!state.homeSalvageLessonPending&&recoverable.length){
-      state.homeSalvageLessonPending={ids:recoverable.map(cp=>cp.id),x:m.x,y:m.y};
-      state.paused=true;
+      state.homeSalvageLessonPending={ids:recoverable.map(cp=>cp.id),x:m.x,y:m.y,nonBlocking:true};
+      state.homeSalvageLessonDone=true; // Show once; acknowledgement is optional.
     }
   }
 
@@ -4584,6 +4735,7 @@
       m.stunned = Math.max(m.stunned, 1.0);
     }
 
+    if(actual>0&&["charged_water","electrolysis_blast","steam_scald"].includes(impact?.auditSource))recordReactionHint(state,impact.auditSource);
     if(bombWasIntact&&m.headHp<=0){blastBombHead(state,m,"头部损毁");return;}
     if(bombWasIntact&&channel==="fire"&&part==="head"&&actual>0&&!m.bombFuse){m.bombFuse={remaining:.65,reason:"火焰引燃"};addFloatText(state,m.x,m.y-56,"🔥炸弹头引燃！","#ffba7d",.9);}
     if (m.bodyHp <= 0) {
@@ -4594,6 +4746,8 @@
       finishDestroyedMonster(state,m,burnedKill,shatteredLegs);
       const hazardCause={charged_water:"带电积水",shock_plate:"电陷阱",pit_current:"坑底电流",electrolysis_blast:"电解气体爆炸",steam_scald:"高温蒸汽"}[impact?.auditSource];
       if(hazardCause)addLog(state,"损毁原因："+hazardCause);
+      const lossCause=hazardCause||({fire:"火焰伤害",cold:"寒冰伤害",pierce:"穿刺/箭矢",slash:"斩击"}[profile]||"钝击/近战");
+      recordWaveLossCause(state,lossCause);
     }
   }
   function finishDestroyedMonster(state,m,burnedKill=false,shatteredLegs=false){
@@ -4786,8 +4940,8 @@
       if(attacker&&attacker.legId==="gold_leg"&&attacker.legHp>0&&((attacker.shockImbueUntil||0)>state.time||(attacker.shockImbueCharges||0)>0)){
         const timed=(attacker.shockImbueUntil||0)>state.time;
         if(!timed)attacker.shockImbueCharges=Math.max(0,(attacker.shockImbueCharges||0)-1);
-        const bonusShock=Math.max(4,Math.round(dmg*0.45));
-        damageHeroCore(state,h,bonusShock,sx,sy,20,true,"shock","shock",false,{shockFollowup:true});
+        const scale=goldLegPowerScale(attacker),bonusShock=Math.max(4,Math.round(dmg*0.45))*scale;
+        damageHeroCore(state,h,bonusShock,sx,sy,20,true,"shock","shock",false,{shockFollowup:true,shockParalysisScale:scale});
       }
     }
     if(state.homeLevel&&h.active&&!h.ko&&h.hp>0&&(source?.startsWith("owner:")||attackerId==="boss")&&(h.hp<hp||(h.shield||0)<shield||(h.shieldDurability||0)<brace)){
@@ -4930,7 +5084,7 @@
       }
       hero.lastDamageAt=state.time;damageHeroCargo(state,hero,finalDmg,knockSpeed);
     }
-    if(!fatal&&channel==="shock"&&finalDmg>0&&!contact?.groundShock)applyHeroShockParalysis(hero,.8);
+    if(!fatal&&channel==="shock"&&finalDmg>0&&!contact?.groundShock)applyHeroShockParalysis(hero,.8*(contact?.shockParalysisScale??1));
     if(!fatal&&channel==="shock"&&hero.reclaimedGolem&&finalDmg>0){
       const coreResistance=royalShockParts(hero).body;
       const coreExposure=dmg*(contact?.groundShock?royalGroundConductance(hero)/100:1)*(1-coreResistance/100);
@@ -5104,9 +5258,23 @@
   const BOMB_BLAST=Object.freeze({radius:3*DMap.TILE,enemy:50,ally:25});
   const DETACHED_BOMB_FUSE=3,DETACHED_BOMB_SPEED=3*DMap.TILE;
   function bombBlastFactor(m,target){return Math.max(0,1-Math.hypot(target.x-m.x,target.y-m.y)/BOMB_BLAST.radius);}
+  function recordWaveLossCause(state,cause){
+    if(!state||!cause)return;
+    state.waveLossCauses=state.waveLossCauses||{};
+    state.waveLossCauses[cause]=(state.waveLossCauses[cause]||0)+1;
+  }
+  function recordReactionHint(state,key){
+    if(!state?.homeLevel||state.labId||!key)return;
+    state.seenReactionHints=state.seenReactionHints||{};
+    if(state.seenReactionHints[key])return;
+    state.seenReactionHints[key]=true;
+    (state.pendingReactionHints||(state.pendingReactionHints=[])).push(key);
+  }
   function blastBombHead(state,m,reason){
     if(m.bombDetonated||m.headId!=="bomb"||(m.headHp<=0&&reason!=="头部损毁"))return false;
     m.bombDetonated=true;m.bombFuse=null;m.headHp=0;m.bodyHp=0;m.shield=0;
+    recordReactionHint(state,"bomb_head_blast");
+    recordWaveLossCause(state,"炸弹头殉爆");
     explodeBombAt(state,m,reason,m);
     finishDestroyedMonster(state,m);
     return true;
@@ -5122,6 +5290,7 @@
     }
     (state.airflowFx||(state.airflowFx=[])).push({kind:"bombBlast",x:m.x,y:m.y,radius:BOMB_BLAST.radius,
       lift:m.y-blastY+(m.z||0),rays,life:1.05,maxLife:1.05,seed:m.x*.11+m.y*.07+state.time});
+    addBattleScar(state,'fire',m.x,m.y,(m.x*0.03+m.y*0.05)%(Math.PI*2),Math.min(104,BOMB_BLAST.radius*0.88));
     recordCombatSound(state,m.x,m.y,true);emitSfx(state,"explosion");spawnParticles(state,m.x,blastY,"#ffaf61",15,185);
     spawnCombatFx(state,m.x,blastY,"fire");
     addFloatText(state,m.x,m.y-60,"💥炼金炸弹爆破！","#ffb485",1.1);
@@ -5716,17 +5885,25 @@
   }
   function resetSurfaceRecession(z){
     delete z.surfaceRecedeAt;
-    if(z.surfaceBaseRadius!=null){z.radius=z.surfaceBaseRadius;delete z.surfaceBaseRadius;}
+    if(z.surfaceBaseRadius!=null){if(z.radius!==z.surfaceBaseRadius)surfaceGeometrySerial++;z.radius=z.surfaceBaseRadius;delete z.surfaceBaseRadius;}
   }
   // Each ice source owns its lifetime; merely placing a frost launcher never preserves ice.
   function stepIceLifetimes(state,dt){
     const zones=state.iceZones||[];
     // Schedule the bands before their deadline so every edge has time to
     // visibly melt; the actual expiry thresholds and water rules are unchanged.
+    const heat=zones.length?lavaHeatDistances(state):null;
+    const thermalAge=z=>{
+      const p=DMap.worldToCell(z.x,z.y),seconds=heat?.get(p.c+","+p.r);
+      return seconds==null?dt:dt*(1+(z.maxLife||z.life)/(seconds*1.5));
+    };
     prepareSurfaceRecession(zones,dt+2.4);
+    // Heated patches enter the same recession bands earlier, rather than
+    // disappearing instantly. Cold patches retain their original lifetime.
+    prepareSurfaceRecession(zones.filter(z=>thermalAge(z)>dt),dt+2.4+Math.max(0,...zones.map(thermalAge)));
     for(const z of zones){
       if(z.freezeAnim>0)z.freezeAnim=Math.max(0,z.freezeAnim-dt);
-      ageSurfaceZone(z,dt,!z.frozenFromWater,true);
+      ageSurfaceZone(z,thermalAge(z),!z.frozenFromWater,true);
       if(z.electricTime>0)ageWaterCharge(z,dt);
     }
     for(const z of zones){
@@ -5930,18 +6107,28 @@
     const key=map.wallsVersion+":"+gates.map(g=>[g.x,g.y,g.w,g.h].join(",")).join(";");
     const cached=lavaHeatCache.get(map);
     if(cached?.key===key&&cached.tiles===map.tiles)return cached.dist;
-    const dist=new Map(),queue=[];
-    for(const row of map.tiles)for(const t of row)if(isHotMagma(t)){
-      const p=DMap.cellToWorld(t.c,t.r);
-      if(gates.some(g=>p.x>=g.x&&p.x<=g.x+g.w&&p.y>=g.y&&p.y<=g.y+g.h))continue;
-      dist.set(t.c+","+t.r,0);queue.push({c:t.c,r:t.r,d:0});
-    }
-    for(let i=0;i<queue.length;i++){
-      const {c,r,d}=queue[i];if(d>=4)continue;
-      for(const [dc,dr] of magmaHeatSteps){
-        const nc=c+dc,nr=r+dr,k=nc+","+nr;
-        if(dist.has(k)||!isWaterPassableCell(state,nc,nr))continue;
-        dist.set(k,d+1);queue.push({c:nc,r:nr,d:d+1});
+    // Cooling the exposed magma creates a usable rock crust, not a cold
+    // underground heat source. A generator (even shorted) does not remove it.
+    const dist=new Map(),bath=map.homeBathLava?getHomeBathGeometry(state):null;
+    for(const [source,seconds] of [
+      [(t,p)=>isHotMagma(t)||!!(bath&&insideBathLava(bath,p)),[1.2,1.2,4,8,16]],
+      [(t)=>t.geothermalSite&&!t.wall,[4,6,12,24,48]]
+    ]){
+      const seen=new Set(),queue=[];
+      for(const row of map.tiles)for(const t of row){
+        const p=DMap.cellToWorld(t.c,t.r);
+        if(!source(t,p)||gates.some(g=>p.x>=g.x&&p.x<=g.x+g.w&&p.y>=g.y&&p.y<=g.y+g.h))continue;
+        const k=t.c+","+t.r;seen.add(k);queue.push({c:t.c,r:t.r,d:0});
+      }
+      for(let i=0;i<queue.length;i++){
+        const {c,r,d}=queue[i],k=c+","+r;
+        dist.set(k,Math.min(dist.get(k)??Infinity,seconds[d]));
+        if(d>=4)continue;
+        for(const [dc,dr] of magmaHeatSteps){
+          const nc=c+dc,nr=r+dr,nk=nc+","+nr;
+          if(seen.has(nk)||!isWaterPassableCell(state,nc,nr))continue;
+          seen.add(nk);queue.push({c:nc,r:nr,d:d+1});
+        }
       }
     }
     lavaHeatCache.set(map,{key,tiles:map.tiles,dist});return dist;
@@ -6102,8 +6289,7 @@
     const heat=state.wetZones?.length?lavaHeatDistances(state):null;
     for(const w of state.wetZones||[]){
       if(!(w.life>0))continue;
-      const cc=DMap.worldToCell(w.x,w.y),d=heat?.get(cc.c+","+cc.r);
-      const seconds=[1.2,1.2,4,8,16][d];
+      const cc=DMap.worldToCell(w.x,w.y),seconds=heat?.get(cc.c+","+cc.r);
       if(w.lavaEvapLeft!=null)w.lavaEvapLeft-=dt;
       if(seconds!=null){
         w.lavaHeatDry=(w.lavaHeatDry||0)+dt/seconds;
@@ -6116,13 +6302,8 @@
     }
     if((state.wetZones||[]).some(w=>w.life<=0))invalidateSliceWaterContext(state);
     state.wetZones=(state.wetZones||[]).filter(w=>w.life>0);
-    // Ice on active magma first melts. The resulting liquid cools the
-    // tile on the next chemistry tick, rather than disappearing forever.
-    for(const z of state.iceZones||[]){
-      if(!(z.life>0))continue;
-      const cc=DMap.worldToCell(z.x,z.y);
-      if(hotLava(DMap.getCell(state.map,cc.c,cc.r)))applyFireToIceAndWater(state,z.x,z.y,24);
-    }
+    // Heat-driven ice melting is handled by stepIceLifetimes so that
+    // recession, meltwater restoration and electric charge aging stay unified.
     // Hearth fireplaces extinguish and release steam when water reaches their front mouth.
     for (const f of state.map?.homeFurniture || []) {
       if (f.type !== "hearth" || f.removed || !(f.hp > 0) || f.extinguished) continue;
@@ -7400,19 +7581,28 @@
     return true;
   }
 
+  function leadAimPoint(ox,oy,target,projSpeed,factor=0.55){
+    if(!target)return {x:ox,y:oy};
+    const vx=target.vx||0,vy=target.vy||0;
+    if(!projSpeed||Math.hypot(vx,vy)<8)return {x:target.x,y:target.y};
+    const dist=Math.hypot(target.x-ox,target.y-oy);
+    const t=Math.min(0.65,(dist/projSpeed)*factor);
+    return {x:target.x+vx*t,y:target.y+vy*t};
+  }
   function throwGoblinGlue(state,m,target,meta){
     // Reuse the real twin-projectile attack when a two-faced golem reverses.
     if((m.goblinGlueCd||0)>0)return false;
     let fired=false;
+    const aim=leadAimPoint(m.x,m.y,target,315,0.5);
     for(const spread of [-.13,.13]){
-      const angle=Math.atan2(target.y-m.y,target.x-m.x)+spread;
+      const angle=Math.atan2(aim.y-m.y,aim.x-m.x)+spread;
       const shot=launchProjectile(state,{
         id:nextId(state,"p"),from:"monster",
         kind:state.tacticsLab===true&&state.labNoGlue?"lab_plain_bolt":"goblin_glue",profile:"blunt",
         x:m.x+spread*45,y:m.y,renderLift:25,vx:Math.cos(angle)*315,vy:Math.sin(angle)*315,
         dmg:5+Math.round(ampAttackBonus(m,"ranged")*.2),color:"#79e5ad",aoeRadius:0,
-        aimDistance:Math.min(meta.effectiveRange||GOBLIN_THROW_RANGE,Math.hypot(target.x-m.x,target.y-m.y)),
-        stopAtAim:true,life:Math.min(meta.effectiveRange||GOBLIN_THROW_RANGE,Math.hypot(target.x-m.x,target.y-m.y))/315,slow:false,vamp:0,ownerId:m.id
+        aimDistance:Math.min(meta.effectiveRange||GOBLIN_THROW_RANGE,Math.hypot(aim.x-m.x,aim.y-m.y)),
+        stopAtAim:true,life:Math.min(meta.effectiveRange||GOBLIN_THROW_RANGE,Math.hypot(aim.x-m.x,aim.y-m.y))/315,slow:false,vamp:0,ownerId:m.id
       });
       fired=!!shot||fired;
     }
@@ -7424,7 +7614,8 @@
   function throwGoblinDaggers(state,m,target,meta){
     if((m.atkCd||0)>0)return false;
     let fired=false;
-    const dir=Math.atan2(target.y-m.y,target.x-m.x);
+    const aim=leadAimPoint(m.x,m.y,target,480,0.55);
+    const dir=Math.atan2(aim.y-m.y,aim.x-m.x);
     m.lastAttackAxis={dx:Math.cos(dir),dy:Math.sin(dir)};
     for(const side of [-1,1]){
       const angle=dir+side*.025;
@@ -7519,13 +7710,15 @@
     if(!Object.keys(carry).length)delete m.slimeRegenCarry;
   }
 
+  // Gilded treads can run independently, but only a gilded body supplies full power.
+  function goldLegPowerScale(m){return m?.bodyId==="gold_body"&&m.bodyHp>0?1:.5;}
   function activateShockImbue(state, m, duration = 6.0) {
     if (!state || !m || m.bodyHp <= 0) return { ok: false, reason: "魔偶无法附电" };
     const hasGoldLeg = m.legId === "gold_leg" && m.legHp > 0;
     if (!hasGoldLeg) return { ok: false, reason: "需要黄金精密履" };
     if ((m.shockImbueCd || 0) > 0) return { ok: false, reason: "雷电附魔冷却中" };
     m.shockImbueUntil = Math.max(m.shockImbueUntil || 0, state.time + duration);
-    m.shockImbueCd = 8.0;
+    m.shockImbueCd = 8.0/goldLegPowerScale(m);
     spawnCombatFx(state, m.x, m.y - 18, "shock", m.x, m.y);
     emitSfx(state, "lightning");
     return { ok: true, reason: `⚡ 攻击已附上雷电（${duration}秒）` };
@@ -7536,9 +7729,9 @@
     // Battle time is frozen in preparation; elapsed buff duration still runs.
     if(state.phase==="prep"&&m.shockImbueUntil>state.time)m.shockImbueUntil=Math.max(state.time,m.shockImbueUntil-dt);
     m.shockImbueCd=Math.max(0,(m.shockImbueCd||0)-dt*goldPartAttackRate(m));
-    if(!isPartFrozen(m,"leg")&&m.goldShockCd<=0){m.shockImbueUntil=Math.max(m.shockImbueUntil||0,state.time+3);m.goldShockCd=6;}
+    if(!isPartFrozen(m,"leg")&&m.goldShockCd<=0){m.shockImbueUntil=Math.max(m.shockImbueUntil||0,state.time+3);m.goldShockCd=6/goldLegPowerScale(m);}
     if(!isPartFrozen(m,"leg")&&m.shockImbueUntil>state.time&&!m.airborne&&!m.pitState&&!m.ceilingRailId&&getMonsterFlightLift(m)<=6&&!["air","dive","glide"].includes(m.flightState))
-      electrifyConnectedWater(state,m.x,m.y,GOLD_LEG_WATER_DAMAGE,"monster:"+m.id);
+      electrifyGoldLegWater(state,m,goldLegPowerScale(m));
   }
   // Game abstraction: conductivity follows connected liquid, not air distance.
   // A source covers its contact cell plus four further tiles.
@@ -7548,6 +7741,82 @@
   const sliceWaterCtxByState=new WeakMap();
   const powerRefreshSeqByState=new WeakMap();
   const shockCacheByTrap=new WeakMap();
+  const goldWaterCacheByMonster=new WeakMap(),goldWaterGeometryByState=new WeakMap();
+  let surfaceGeometrySerial=0;
+  // Exact geometry checks are shared by all stationary emitters in a slice.
+  // Do not use the rounded topology hash alone for a moving liquid boundary.
+  function goldWaterGeometryToken(state,ctx){
+    let memo=goldWaterGeometryByState.get(state);
+    if(!memo){memo={zones:[],gates:[],token:{}};goldWaterGeometryByState.set(state,memo);}
+    let changed=memo.map!==state.map||memo.wallsVersion!==state.map?.wallsVersion;
+    memo.map=state.map;memo.wallsVersion=state.map?.wallsVersion;
+    if(memo.ctx!==ctx||memo.surfaceGeometrySerial!==surfaceGeometrySerial){
+      let n=0;
+      const check=z=>{
+        const old=memo.zones[n];
+        if(!old||old.z!==z||old.x!==z.x||old.y!==z.y||old.radius!==z.radius){
+          memo.zones[n]={z,x:z.x,y:z.y,radius:z.radius};changed=true;
+        }
+        n++;
+      };
+      for(const bucket of ctx.conductiveBuckets.values())for(const z of bucket)check(z);
+      for(const z of ctx.largeConductive)check(z);
+      if(memo.zones.length!==n){memo.zones.length=n;changed=true;}
+      memo.ctx=ctx;memo.surfaceGeometrySerial=surfaceGeometrySerial;
+    }
+    // Gates may change between two emitters in the same slice; their exact
+    // closed collision geometry is cheap to check independently.
+    let g=0;
+    for(const gate of state.gates||[]){
+      if(!gate.closed)continue;
+      const old=memo.gates[g];
+      if(!old||old.x!==gate.x||old.y!==gate.y||old.w!==gate.w||old.h!==gate.h){
+        memo.gates[g]={x:gate.x,y:gate.y,w:gate.w,h:gate.h};changed=true;
+      }
+      g++;
+    }
+    if(memo.gates.length!==g){memo.gates.length=g;changed=true;}
+    if(changed)memo.token={};
+    return memo.token;
+  }
+  function electrifyGoldLegWater(state,m,powerScale){
+    const ctx=getSliceWaterContext(state),source="monster:"+m.id,duration=1.8;
+    const opts={ctx,powerScale};
+    // Ice, shafts and moving machinery have extra geometry or side effects.
+    // Always use the original propagation path for those cases.
+    if(ctx.hasOpenPit||state.iceZones?.length||state.toyPistons?.length||
+       (!ctx.conductiveBuckets.size&&!ctx.largeConductive.length)){
+      goldWaterCacheByMonster.delete(m);
+      return electrifyConnectedWater(state,m.x,m.y,GOLD_LEG_WATER_DAMAGE,source,duration,opts);
+    }
+    const old=goldWaterCacheByMonster.get(m);
+    // Moving emitters do not pay the topology snapshot or entries cost.
+    if(!old||old.x!==m.x||old.y!==m.y||old.powerScale!==powerScale){
+      goldWaterCacheByMonster.set(m,{x:m.x,y:m.y,powerScale});
+      return electrifyConnectedWater(state,m.x,m.y,GOLD_LEG_WATER_DAMAGE,source,duration,opts);
+    }
+    const token=goldWaterGeometryToken(state,ctx);
+    if(old.token!==token||!old.entries){
+      const entries=[];
+      const n=electrifyConnectedWater(state,m.x,m.y,GOLD_LEG_WATER_DAMAGE,source,duration,{ctx,powerScale,outEntries:entries});
+      goldWaterCacheByMonster.set(m,{x:m.x,y:m.y,powerScale,token,entries});
+      return n;
+    }
+    for(const e of old.entries){
+      const wet=e.wet,was=wet.electricTime>0,s=wet.electricSources?.[source];
+      if(s&&s.left<=duration&&s.power===e.amount&&s.strength===e.strength&&s.paralysis===e.paralysis&&s.powerScale===powerScale){
+        // The same emitter's strength and paralysis did not change, so only
+        // its expiry and the aggregate expiry can increase.
+        s.left=duration;wet.electricTime=Math.max(wet.electricTime||0,duration);
+      }else{
+        wet.electricSources=wet.electricSources||{};
+        wet.electricSources[source]={left:duration,power:e.amount,strength:e.strength,paralysis:e.paralysis,powerScale};
+        recomputeWaterChargeStats(wet);
+      }
+      if(!was)wet.arcFlash=Math.max(wet.arcFlash||0,.25);
+    }
+    return old.entries.length;
+  }
   function waterCellKey(c,r){return ((r+512)<<12)|(c+512);}
   function invalidateSliceWaterContext(state){
     if(state){sliceWaterCtxByState.delete(state);powerRefreshSeqByState.delete(state);}
@@ -7648,8 +7917,8 @@
     });
   }
   function electrifyConnectedWater(state,x,y,power=2,source="pulse",duration=1.8,opts=null){
-    const ctx=opts?.ctx||getSliceWaterContext(state);
-    if(ctx.hasOpenPit)pitElementContact(state,x,y,52,"shock");
+    const ctx=opts?.ctx||getSliceWaterContext(state),powerScale=opts?.powerScale??1;
+    if(ctx.hasOpenPit)pitElementContact(state,x,y,52,"shock",source,powerScale);
     if(!ctx.conductiveBuckets.size&&!ctx.largeConductive.length)return 0;
     const T=DMap.TILE,dist=new Map(),weak=new Map();
     const trapSource=source.startsWith("trap:");
@@ -7740,19 +8009,19 @@
       const tiles=distance/T,idx=Math.min(4,Math.floor(tiles)),fraction=tiles-idx;
       const isWeak=weak.get(wet);
       const factor=isWeak?ICE_SHOCK_FACTOR:1;
-      const amount=Math.max(1,Math.round((curve?curve[idx]*(1-fraction)+curve[idx+1]*fraction:power*strength)*factor));
+      const amount=Math.max(1,Math.round((curve?curve[idx]*(1-fraction)+curve[idx+1]*fraction:power*strength)*factor))*powerScale;
       // Damage is buffed, but the old paralysis profile is unchanged.
-      const paralysis=1.1*Math.min(1,Math.max(1,Math.round((trapSource?5:goldSource?2:power)*strength))/5)*factor;
+      const paralysis=1.1*Math.min(1,Math.max(1,Math.round((trapSource?5:goldSource?2:power)*strength))/5)*factor*powerScale;
       const was=wet.electricTime>0;
       wet.electricSources=wet.electricSources||{};
-      wet.electricSources[source]={left:duration,power:amount,strength:strength*factor,paralysis};
+      wet.electricSources[source]={left:duration,power:amount,strength:strength*factor,paralysis,powerScale};
       recomputeWaterChargeStats(wet);
       if(!was){
         wet.arcFlash=Math.max(wet.arcFlash||0,.25);
         if(opts?.newlyCharged)opts.newlyCharged.push(wet);
       }
       if(opts?.outEntries)opts.outEntries.push({wet,amount,strength:strength*factor,paralysis,weak:isWeak});
-      if(ctx.hasOpenPit&&strength>=.4&&!isWeak)pitElementContact(state,wet.x,wet.y,wet.radius,"shock");
+      if(ctx.hasOpenPit&&strength>=.4&&!isWeak)pitElementContact(state,wet.x,wet.y,wet.radius,"shock",source,powerScale);
     }
     return dist.size;
   }
@@ -7801,6 +8070,7 @@
         continue;
       }
       tickQueuedMonsterCommands(state,m,actionDt);
+      finishInvalidMonsterAttack(state,m);
       if (m.tetherSlow > 0) m.tetherSlow = Math.max(0, m.tetherSlow - dt);
       if (m.frenzyTimer > 0) m.frenzyTimer = Math.max(0, m.frenzyTimer - dt);
       if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt);
@@ -8105,7 +8375,9 @@
               throwGoblinVolley(state,m,target,meta);
             } else if(meta.b.id==="crossbow"){
               // A damaged stationary torso retains its fallback single bolt.
-              const dx=(target.x-m.x)/(targetD||1),dy=(target.y-m.y)/(targetD||1);
+              const aim=leadAimPoint(m.x,m.y,target,400,0.55);
+              const ad=Math.hypot(aim.x-m.x,aim.y-m.y)||1;
+              const dx=(aim.x-m.x)/ad,dy=(aim.y-m.y)/ad;
               const ox=m.x,oy=m.y;
               launchProjectile(state,{id:nextId(state,"p"),from:"monster",kind:"anchor_volley_bolt",
                 x:ox,y:oy,startX:ox,startY:oy,renderLift:oy-crossbowRailY(m),vx:dx*400,vy:dy*400,
@@ -8191,6 +8463,7 @@
       damageConstructedWall(state,c.c,c.r,damage,"cold");
     }else{
       environmentAreaImpact(state,x,y,radius,damage,'cold');
+      addBattleScar(state,'frost',x,y,Math.atan2(y-h.y,x-h.x),Math.min(62,radius*0.72));
       // Offensive frost also leaves a single local ice tile, not a whole room.
       makeMageIceCell(state,{...DMap.cellToWorld(c.c,c.r),c:c.c,r:c.r});
       const within=a=>Math.hypot(a.x-x,a.y-y)<=radius+(a.radius||17)*.45&&
@@ -9154,17 +9427,82 @@
     if(d.remaining<=.01)h.smokeDash=null;
     return true;
   }
+  const MOBILE_LEG_IDS=new Set(["wheel","spring","spider","brute_leg"]);
+  const FRONTAL_HEAD_IDS=new Set(["medusa_head","janus","cyclops","gold_dragon_head"]);
+  function heroFamiliarMobileLeg(h,m){
+    return Boolean(m&&m.legHp>0&&MOBILE_LEG_IDS.has(m.legId)&&raidFamiliarityLevel(h,"leg",m.legId)>=2);
+  }
+  function heroFamiliarAirThreat(h,m){
+    if(!m||m.flightState!=="air")return false;
+    return Boolean((m.wingId&&raidFamiliarityLevel(h,"wing",m.wingId)>=2)||
+      (["dragon_body","gold_dragon_body"].includes(m.bodyId)&&raidFamiliarityLevel(h,"body",m.bodyId)>=2));
+  }
+  function heroFamiliarFrontalHead(h,m){
+    return Boolean(m&&m.headHp>0&&FRONTAL_HEAD_IDS.has(m.headId)&&raidFamiliarityLevel(h,"head",m.headId)>=2);
+  }
+  function stepHeroBombHeadAvoid(state,h,dt){
+    if(!state.homeLevel||state.labId||h.ko||h.hp<=0||h.stunned>0||h.retreating||["ranger","mage","cleric"].includes(h.cls))return false;
+    if(raidFamiliarityLevel(h,"head","bomb")<1)return false;
+    const threat=(state.monsters||[]).find(m=>m.bodyHp>0&&!m.awayOnRaid&&m.headId==="bomb"&&!m.bombDetonated&&m.headHp>0&&
+      (m.bombFuse||m.headHp<=Math.max(1,(m.maxHeadHp||1)*0.45)||m.bodyHp<=Math.max(1,(m.maxBodyHp||1)*0.35))&&
+      Math.hypot(m.x-h.x,m.y-h.y)<BOMB_BLAST.radius*0.92&&
+      DMap.hasLineOfSight(h.x,h.y,m.x,m.y,state.gates,state.map));
+    if(!threat){h.bombReact=null;return false;}
+    if(!h.bombReact||h.bombReact.id!==threat.id){
+      h.bombReact={id:threat.id,readyAt:state.time+heroTrapReactionSeconds(h,"bomb")};
+    }
+    if(state.time<h.bombReact.readyAt)return false;
+    const dx=h.x-threat.x,dy=h.y-threat.y,d=Math.hypot(dx,dy)||1;
+    const spd=h.spd*heroMoveRate(h)*(h.slowed>0?0.55:1);
+    const nx=h.x+(dx/d)*spd*dt,ny=h.y+(dy/d)*spd*dt;
+    if(!canMoveAlong(state,h.x,h.y,nx,ny,h.radius))return false;
+    h.x=nx;h.y=ny;h.facing=dx>=0?1:-1;h.actionLabel="⚠避开炸弹头";
+    if((h.lastBombAvoidTextAt||-99)<state.time-6){
+      h.lastBombAvoidTextAt=state.time;
+      addFloatText(state,h.x,h.y-46,"⚠避开炸弹!","#ffd09b",1.0);
+    }
+    return true;
+  }
+  function heroFlankApproachTarget(state,h,m){
+    if(!state.homeLevel||!["assassin","knight"].includes(h.cls)||!heroFamiliarFrontalHead(h,m))return m;
+    const fx=m.facing||1;
+    // Only flank when approaching from the front hemisphere
+    if((h.x-m.x)*fx<10)return m;
+    const dy=h.y>=m.y?1:-1;
+    const candidates=[
+      {x:m.x-fx*36,y:m.y+dy*42},
+      {x:m.x-fx*36,y:m.y-dy*42},
+      {x:m.x,y:m.y+dy*48}
+    ];
+    const pick=candidates.find(p=>DMap.isPointWalkable(p.x,p.y,h.radius+2,state.gates,state.map)&&perceivedRaidRisk(state,h,p.x,p.y)<40);
+    if(!pick)return m;
+    if((h.lastFlankTextAt||-99)<state.time-7){
+      h.lastFlankTextAt=state.time;
+      addFloatText(state,h.x,h.y-46,"↗绕开正面!","#bfe6ff",0.95);
+    }
+    return pick;
+  }
+
   function runHeroBuildSkill(state, h, targetMon) {
     if (h.buildCd > 0 || h.stunned > 0) return false;
 
     if(h.cls==="knight"&&targetMon&&h.atkCd<=0&&hasHeroSkill(h,"shield_bash")&&
        Math.hypot(targetMon.x-h.x,targetMon.y-h.y)<=(HERO_CLASSES.knight.range+10)&&
        DMap.hasLineOfSight(h.x,h.y,targetMon.x,targetMon.y,state.gates,state.map)){
-      if(heroSpendSkill(h,"shield_bash")){
+      const targetMobile=heroFamiliarMobileLeg(h,targetMon);
+      const holdForRusher=state.homeLevel&&!state.labId&&!targetMobile&&(state.monsters||[]).some(m=>
+        m!==targetMon&&m.bodyHp>0&&!m.awayOnRaid&&heroFamiliarMobileLeg(h,m)&&
+        Math.hypot(m.x-h.x,m.y-h.y)<=135&&DMap.hasLineOfSight(h.x,h.y,m.x,m.y,state.gates,state.map));
+      if(!holdForRusher&&heroSpendSkill(h,"shield_bash")){
         beginHeroMeleeSwing(h,targetMon,Math.max(2,Math.round(h.atk*.8)),"body",50);
         h.meleeSwing.shieldBash=true;h.meleeSwing.remaining=.55;
         h.characterAction={motion:"shield_bash",at:h.characterTime||0,contact:.55};
-        h.buildCd=2.3;h.actionLabel="🛡定向盾击蓄力";return true;
+        h.buildCd=2.3;h.actionLabel=targetMobile?"🛡盾击截停":"🛡定向盾击蓄力";
+        if(targetMobile&&(h.lastCounterBashAt||-99)<state.time-6){
+          h.lastCounterBashAt=state.time;
+          addFloatText(state,h.x,h.y-46,"🛡盾击截停!","#ffe29b",1.0);
+        }
+        return true;
       }
     }
     if(h.cls==="assassin"&&targetMon&&h.hp<h.maxHp*.65&&
@@ -9481,7 +9819,15 @@
     // Exact passability fields below already invalidate topology. Ordinary
     // HP damage bumps wallsVersion but does not open a water passage.
     check(map.home);check(map.rows);check(map.cols);
-    for(const row of map.tiles)for(const t of row){check(t.homeRoom);check(t.wall?1:0);check(t.wall&&t.fixed?1:0);check(t.wall?t.furnitureId:null);}
+    for(const row of map.tiles)for(const t of row){
+      const wall=t.wall?1:0,fixed=wall&&t.fixed?1:0,furniture=wall?t.furnitureId:null;
+      if(values[index]!==t.homeRoom||values[index+1]!==wall||
+         values[index+2]!==fixed||values[index+3]!==furniture){
+        changed=true;values[index]=t.homeRoom;values[index+1]=wall;
+        values[index+2]=fixed;values[index+3]=furniture;
+      }
+      index+=4;
+    }
     check(state.gates?.length||0);
     for(const g of state.gates||[]){check(g.x);check(g.y);check(g.w);check(g.h);check(g.closed&&g.hp>0);}
     check(map.homeFurniture?.length||0);
@@ -9492,10 +9838,14 @@
   }
   function gasRoom(state,x,y,cache){
     const {c,r}=DMap.worldToCell(x,y),key=c+","+r;
-    if(cache?.has(key))return cache.get(key);
+    // Earlier searches share their reachable cells with later sources.
+    // Check newest first to match the former last-write-wins cell Map,
+    // without copying up to 260 keys for each compartment every slice.
+    const rooms=cache?.rooms;
+    if(rooms)for(let i=rooms.length-1;i>=0;i--)if(rooms[i].reachable.has(key))return rooms[i];
     let room=cache?.exact?.get(key);
     if(!room){room=analyzeFaucetEnclosure(state,c,r);cache?.exact?.set(key,room);}
-    if(cache)for(const k of room.reachable)cache.set(k,room);
+    if(cache)(cache.rooms||(cache.rooms=[])).push(room);
     return room;
   }
   // Surface water and open pit reservoirs share one compartment budget.
@@ -9505,10 +9855,15 @@
     for(const w of state.wetZones||[])if(inside(w)){w.electrolysis=0;w.gasProduced=false;delete w.gasRoomCells;}
     for(const tr of state.traps||[])if(tr.bottomFluid&&inside(tr)){tr.bottomFluid.electrolysis=0;tr.bottomFluid.gasProduced=false;delete tr.bottomFluid.gasRoomCells;}
   }
+  function gasRoomExpanded(room,oldCells){
+    // No intermediate array; preserve the exact membership comparison.
+    for(const k of room.reachable)if(!oldCells.includes(k))return true;
+    return false;
+  }
   function accumulateElectrolysis(state,source,reservoir,dt,cache,radius){
     const room=gasRoom(state,source.x,source.y,cache);
     if(!room.enclosed){reservoir.electrolysis=0;reservoir.gasProduced=false;delete reservoir.gasRoomCells;return;}
-    if(reservoir.gasRoomCells&&[...room.reachable].some(k=>!reservoir.gasRoomCells.includes(k))){
+    if(reservoir.gasRoomCells&&gasRoomExpanded(room,reservoir.gasRoomCells)){
       reservoir.electrolysis=0;reservoir.gasProduced=false;delete reservoir.gasRoomCells;
     }
     if(!reservoir.gasRoomCells)reservoir.gasRoomCells=[...room.reachable];
@@ -9524,7 +9879,7 @@
     if(!cloud||cloud.life<=0||cloud.ignited)return false;
     const room=gasRoom(state,cloud.x,cloud.y,cache);
     const old=cloud.sealedCells;
-    if(!room.enclosed||(old&&[...room.reachable].some(k=>!old.includes(k)))){
+    if(!room.enclosed||(old&&gasRoomExpanded(room,old))){
       cloud.life=0;cloud.vented=true;
       (state.airflowFx||(state.airflowFx=[])).push({kind:"disperse",cloudKind:"gas",x:cloud.x,y:cloud.y,radius:cloud.radius,dx:0,dy:0,life:.8,maxLife:.8,seed:cloud.x*.13+cloud.y*.17});
       resetGasAccumulation(state,old||room.reachable);
@@ -9541,7 +9896,7 @@
     const check=(source,b)=>{
       if(!b?.gasRoomCells)return;
       const room=gasRoom(state,source.x,source.y,cache);
-      if(!room.enclosed||[...room.reachable].some(k=>!b.gasRoomCells.includes(k))){
+      if(!room.enclosed||gasRoomExpanded(room,b.gasRoomCells)){
         b.electrolysis=0;b.gasProduced=false;delete b.gasRoomCells;
       }
     };
@@ -9616,7 +9971,7 @@
     recordRaidFamiliarity(state,hero,"hazard","wet_arc",reported?"squad":"seen",wet.id||DMap.worldToCell(wet.x,wet.y).c+","+DMap.worldToCell(wet.x,wet.y).r);
     hero.knownHazards=hero.knownHazards||{};
     hero.wetIntelExpiry=hero.wetIntelExpiry||{};
-    const until=state.time+Math.max(.7,wet.electricTime||1.8);
+    const until=state.time+Math.max(2.2,Math.min(3.4,(wet.electricTime||1.8)+1.2));
     const center=DMap.worldToCell(wet.x,wet.y),reach=Math.ceil(wet.radius/DMap.TILE)+1;
     let changes=0;
     for(let dr=-reach;dr<=reach;dr++)for(let dc=-reach;dc<=reach;dc++){
@@ -9723,7 +10078,15 @@
     }
     const waiting=state.paused||state.toyPreview;
     if(tr.faucetOpen){tr.flowAcc=0.45;if(!waiting){stepFaucetFlow(state,tr,0);spawnWaterSplash(state,tr.x,tr.y,1.0);}}
+    for(const group of Object.values(state.controlGroups||{}))for(const m of group.members||[])
+      if(m.key==="trap:"+trapId)m.baseline=group.phase?!tr.faucetOpen:!!tr.faucetOpen;
     return {ok:true,faucetOpen:tr.faucetOpen,reason:tr.faucetOpen?(waiting?"🚰 水龙头已打开，恢复游戏后放水":"🚰 水龙头已打开，开始放水"):"🚰 水龙头已关闭"};
+  }
+  function setFaucetSwitch(state,trapId,on){
+    const tr=(state.traps||[]).find(t=>t.id===trapId&&t.type==="t_faucet");
+    if(!tr)return {ok:false,reason:"未找到该水龙头"};
+    if(Boolean(tr.faucetOpen)===Boolean(on))return {ok:true,faucetOpen:tr.faucetOpen};
+    return toggleFaucet(state,trapId);
   }
   function wetHasFaucet(z,id){
     return !!(z&&(z.faucetId===id||(Array.isArray(z.faucetIds)&&z.faucetIds.includes(id))));
@@ -10109,7 +10472,7 @@
     for(const w of state.wetZones){
       if(!(w.life>0)||iceExcludedFloor(state,w.x,w.y)||Math.hypot(w.x-x,w.y-y)>radius||!DMap.hasLineOfSight(x,y,w.x,w.y,state.gates,state.map))continue;
       const waterSource={...w,electricTime:0,electricPower:0,electricStrength:0,electricParalysis:0,electricSources:undefined,arcFlash:0,electrolysis:0,gasProduced:false};w.life=0;
-      const sources=w.electricSources&&Object.fromEntries(Object.entries(w.electricSources).map(([id,s])=>[id,{...s,power:Math.max(1,Math.round(s.power*ICE_SHOCK_FACTOR)),strength:s.strength*ICE_SHOCK_FACTOR,paralysis:(s.paralysis??.45)*ICE_SHOCK_FACTOR}]));
+      const sources=w.electricSources&&Object.fromEntries(Object.entries(w.electricSources).map(([id,s])=>[id,{...s,power:Math.max(1,Math.round((s.power/(s.powerScale??1))*ICE_SHOCK_FACTOR))*(s.powerScale??1),strength:s.strength*ICE_SHOCK_FACTOR,paralysis:(s.paralysis??.45)*ICE_SHOCK_FACTOR}]));
       state.iceZones.push({x:w.x,y:w.y,id:w.id,radius:w.radius,life:20,maxLife:20,frozenFromWater:true,waterSource,freezeAnim:0.45,
         electricSources:sources,electricTime:w.electricTime||0,electricPower:w.electricTime>0?Math.max(1,Math.round((w.electricPower??2)*ICE_SHOCK_FACTOR)):0,electricStrength:(w.electricStrength||0)*ICE_SHOCK_FACTOR,electricParalysis:(w.electricParalysis??.45)*ICE_SHOCK_FACTOR});
       const pit=pitAt(state,w.x,w.y);if(pit){pit.iceBroken=false;pit.iceStress=0;}
@@ -10402,18 +10765,20 @@
     // Commit only when the current mission route itself still crosses known
     // live electricity. If a dry detour or breakable wall is available, do not
     // force the hero to "accept" the same dangerous shortcut again.
+    const shockFamiliar=raidFamiliarityLevel(h,"hazard","wet_arc")>=2||raidFamiliarityLevel(h,"trap","t_shock")>=2;
     if(!h.retreating&&previous?.reachedSafety&&previous.goalKey===goalKey&&
        state.time-previous.at<20&&Math.hypot(h.x-previous.x,h.y-previous.y)<T*3){
       const route=goal?homeHeroBreachRoutes(state,h,goal).path:[];
       const stillWet=route.slice(1,12).some(p=>h.knownHazards?.[`${p.c},${p.r}`]==="wet_arc"&&
         (h.wetIntelExpiry?.[`${p.c},${p.r}`]||0)>state.time);
-      if(stillWet&&(!h.lastWetCommitAt||state.time-h.lastWetCommitAt>=20)){
-        h.floorRiskCommit={goalKey,x:previous.x,y:previous.y,until:state.time+8,hp:h.hp};h.lastWetCommitAt=state.time;
+      const hasDryDetour=shockFamiliar&&route.length>0&&!stillWet;
+      if(stillWet&&!hasDryDetour&&(!h.lastWetCommitAt||state.time-h.lastWetCommitAt>=20)){
+        h.floorRiskCommit={goalKey,x:previous.x,y:previous.y,until:state.time+3.5,hp:h.hp};h.lastWetCommitAt=state.time;
       }
       previous.reachedSafety=false;
     }
     const risk=h.floorRiskCommit;
-    if(risk&&Number.isFinite(risk.hp)&&risk.hp-h.hp>=h.maxHp*.16){h.floorRiskCommit=null;h.lastWetCommitAt=state.time;}
+    if(risk&&Number.isFinite(risk.hp)&&risk.hp-h.hp>=h.maxHp*.10){h.floorRiskCommit=null;h.lastWetCommitAt=state.time;}
     if(!h.retreating&&h.hp>h.maxHp*.35&&h.floorRiskCommit&&risk?.goalKey===goalKey&&risk.until>state.time&&
        Math.hypot(h.x-risk.x,h.y-risk.y)<T*3){
       // No dry route exists. Follow the actual mission/breach route instead
@@ -10508,9 +10873,9 @@
     }
     if(!route?.length){
       const mission=goal?homeHeroBreachRoutes(state,h,goal).path:[];
-      if(mission.slice(1,15).some(p=>h.knownHazards?.[`${p.c},${p.r}`]==="wet_arc"&&
+      if(!shockFamiliar&&mission.slice(1,15).some(p=>h.knownHazards?.[`${p.c},${p.r}`]==="wet_arc"&&
          (h.wetIntelExpiry?.[`${p.c},${p.r}`]||0)>state.time))
-        h.floorRiskCommit={goalKey,x:h.x,y:h.y,until:state.time+8};
+        h.floorRiskCommit={goalKey,x:h.x,y:h.y,until:state.time+3.5,hp:h.hp};
       const index=mission.findIndex(p=>p.c===here.c&&p.r===here.r),next=index>=0?mission[index+1]:null;
       const tile=next&&DMap.getCell(state.map,next.c,next.r);
       if(next&&!tile?.wall){
@@ -10541,19 +10906,54 @@
       ...(state.iceZones||[]).filter(z=>z.life>0&&z.frozenFromWater&&z.electricTime>0&&!iceExcludedFloor(state,z.x,z.y))];
     if(!zones.length)return;
     const liveTraps=(state.traps||[]).filter(t=>isShockTrapLive(t)||t.shockEnergized&&t.powered!==false&&t.integrity!==0);
-    const strongest=a=>{
+    // Only overlapping own-current zones need an exclusion calculation.
+    // Cache the top two distinct emitters per stat for this hazard pass.
+    // Both leg and projectile current from a golem share one emitter.
+    let exclusionRanks=null;
+    const rankOtherSources=w=>{
+      if(!exclusionRanks)exclusionRanks=new Map();
+      let ranked=exclusionRanks.get(w);
+      if(ranked)return ranked;
+      let powerOwner=null,paralysisOwner=null,p1=-1,p2=-1,d1=-1,d2=-1;
+      const sources=w.electricSources;
+      for(const id in sources){
+        const s=sources[id];if(!(s.left>0))continue;
+        const owner=id.startsWith("monster:")?id.slice(8):id.startsWith("projectile:")?id.slice(11):null;
+        const power=s.power,paralysis=s.paralysis??1.1*Math.min(1,power/5);
+        if(owner===powerOwner&&p1>=0)p1=Math.max(p1,power);
+        else if(power>p1){p2=p1;p1=power;powerOwner=owner;}
+        else if(power>p2)p2=power;
+        if(owner===paralysisOwner&&d1>=0)d1=Math.max(d1,paralysis);
+        else if(paralysis>d1){d2=d1;d1=paralysis;paralysisOwner=owner;}
+        else if(paralysis>d2)d2=paralysis;
+      }
+      ranked={powerOwner,paralysisOwner,p1,p2,d1,d2};
+      exclusionRanks.set(w,ranked);
+      return ranked;
+    };
+    const strongest=(a,excludeOwn=false)=>{
       const p=DMap.worldToCell(a.x,a.y);
       if(DMap.isRaisedBatRoost(state.map,p.c,p.r)||onRaisedWaterPath(state,a))return null;
       const onIce=isPointOnIce(state,a.x,a.y,0);
       if(liveTraps.some(t=>trapContact(state,t,a,getTrapDef("t_shock").radius)))return null;
-      let best=null;
+      const owner=excludeOwn?String(a.id):null,own=excludeOwn?"monster:"+owner:null,ownProjectile=excludeOwn?"projectile:"+owner:null;
+      let best=null,bestPower=-1,bestParalysis=0;
       for(const w of zones){
         if(onIce!==!!w.frozenFromWater||w.frozenFromWater&&!onPitTile(a,w))continue;
         const dx=a.x-w.x,dy=a.y-w.y;
-        if(Math.abs(dx)>w.radius||Math.abs(dy)>w.radius||Math.hypot(dx,dy)>w.radius||!DMap.hasLineOfSight(w.x,w.y,a.x,a.y,state.gates,state.map))continue;
-        if(!best||(w.electricPower??2)>(best.electricPower??2))best=w;
+        if(Math.abs(dx)>w.radius||Math.abs(dy)>w.radius||dx*dx+dy*dy>w.radius*w.radius)continue;
+        let power=w.electricPower??2,paralysis=w.electricParalysis??1.1*Math.min(1,power/5);
+        const sources=w.electricSources;
+        if(excludeOwn&&sources&&(sources[own]||sources[ownProjectile])){
+          const r=rankOtherSources(w);
+          power=r.powerOwner===owner?r.p2:r.p1;
+          if(power<0)continue; // own current only: do not run line-of-sight or allocate a hit
+          paralysis=r.paralysisOwner===owner?r.d2:r.d1;
+        }
+        if(power<=bestPower||!DMap.hasLineOfSight(w.x,w.y,a.x,a.y,state.gates,state.map))continue;
+        best=w;bestPower=power;bestParalysis=paralysis;
       }
-      return best;
+      return excludeOwn&&best?{wet:best,power:bestPower,paralysis:bestParalysis}:best;
     };
     const scout=prepScoutHazardTarget(state);
     if(scout&&!scout.pitState&&(scout[cooldown]||0)<=clock){
@@ -10592,10 +10992,10 @@
     }
     for(const m of state.monsters){
       if(m.bodyHp<=0||m.awayOnRaid||m.pitState||m.ceilingRailId||m.airborne||getMonsterFlightLift(m)>6||["air","dive","glide"].includes(m.flightState)||(m[cooldown]||0)>clock)continue;
-      const w=strongest(m);if(!w)continue;
+      const hit=strongest(m,true);if(!hit)continue;
+      const {wet:w,power,paralysis}=hit;
       m[cooldown]=clock+1;
-      const power=w.electricPower??2;
-      applyElectricShockToMonster(state,m,power,(w.electricParalysis??1.1*Math.min(1,power/5)),w.x,w.y,"charged_water");
+      applyElectricShockToMonster(state,m,power,paralysis,w.x,w.y,"charged_water");
       spawnCombatFx(state,m.x,m.y-28,"shock",w.x,w.y);
     }
   }
@@ -10682,40 +11082,58 @@
   // remains physical; after this windup no 0.9s mage spell can be conjured
   // to rescue someone already falling.
   const IS_PIT_TRAP=id=>id==="t_trapdoor"||id==="t_lava_pit";
-  function pitAt(state,x,y){const c=DMap.worldToCell(x,y);return (state.traps||[]).find(t=>IS_PIT_TRAP(t.type)&&DMap.worldToCell(t.x,t.y).c===c.c&&DMap.worldToCell(t.x,t.y).r===c.r);}
-  function pitSpikes(state,tr){const c=DMap.worldToCell(tr.x,tr.y);return (state.traps||[]).find(t=>t.type==="t_spikes"&&DMap.worldToCell(t.x,t.y).c===c.c&&DMap.worldToCell(t.x,t.y).r===c.r);}
+  function pitAt(state,x,y){const c=DMap.worldToCell(x,y);return (state.traps||[]).find(t=>{if(!IS_PIT_TRAP(t.type))return false;const p=DMap.worldToCell(t.x,t.y);return p.c===c.c&&p.r===c.r;});}
+  function pitSpikes(state,tr){const c=DMap.worldToCell(tr.x,tr.y);return (state.traps||[]).find(t=>{if(t.type!=="t_spikes")return false;const p=DMap.worldToCell(t.x,t.y);return p.c===c.c&&p.r===c.r;});}
   function isPitBottomSpike(state,tr){return tr.type==="t_spikes"&&!!pitAt(state,tr.x,tr.y);}
   // The lid surface and the recessed reservoir are distinct layers.
   // Only an open shaft admits surface water, ice, or a new elemental hit.
+  function setPitCharge(b,source,left,scale=1){
+    if(!(left>0))return;
+    if(!b.chargeSources)b.chargeSources=b.charge>0?{"legacy":{left:b.charge,scale:1}}:{};
+    const prev=b.chargeSources[source];
+    if(prev){if(left>prev.left)prev.left=left;prev.scale=scale;}
+    else b.chargeSources[source]={left,scale};
+    b.charge=Math.max(b.charge||0,left);
+  }
+  function moveChargeIntoPit(b,z){
+    if(!(z.electricTime>0))return;
+    if(z.electricSources){
+      for(const id in z.electricSources){const s=z.electricSources[id];setPitCharge(b,id,s.left,s.powerScale??1);}
+    }else setPitCharge(b,"legacy",z.electricTime);
+  }
   function pitChemistry(state,tr,dt){
     const b=tr.bottomFluid||(tr.bottomFluid={water:0,ice:0,charge:0,cooled:0,meltLock:0});
     for(const k of ["water","charge","cooled","meltLock"])b[k]=Math.max(0,(b[k]||0)-dt);
+    if(b.chargeSources){
+      if(!b.charge)delete b.chargeSources;
+      else if(dt>0)for(const id in b.chargeSources){const s=b.chargeSources[id];s.left-=dt;if(s.left<=0)delete b.chargeSources[id];}
+    }
     if(b.ice>0){b.ice=Math.max(0,b.ice-dt);if(!b.ice)b.water=14;}
     if(tr.pitStage==="open"){
       const cell=DMap.worldToCell(tr.x,tr.y);
       const same=z=>{const p=DMap.worldToCell(z.x,z.y);return p.c===cell.c&&p.r===cell.r;};
       for(const w of state.wetZones||[]){
         if(w.life<=0||!same(w))continue;
-        b.water=Math.max(b.water,Math.min(20,w.life));b.charge=Math.max(b.charge,w.electricTime||0);
+        b.water=Math.max(b.water,Math.min(20,w.life));moveChargeIntoPit(b,w);
         if((w.electrolysis||0)>(b.electrolysis||0)){b.electrolysis=w.electrolysis;b.gasRoomCells=w.gasRoomCells;}
         b.gasProduced=!!(b.gasProduced||w.gasProduced);
         w.life=0;
       }
       for(const z of state.iceZones||[]){
         if(z.life<=0||!same(z)||!z.frozenFromWater||iceSupportsPit(state,tr))continue;
-        b.ice=Math.max(b.ice,z.life);b.charge=Math.max(b.charge,z.electricTime||0);b.water=0;z.life=0;
+        b.ice=Math.max(b.ice,z.life);moveChargeIntoPit(b,z);b.water=0;z.life=0;
       }
       state.wetZones=(state.wetZones||[]).filter(w=>w.life>0);
       state.iceZones=(state.iceZones||[]).filter(z=>z.life>0);
       if(pitBaseFloor(state,tr)==="lava"&&(b.water>0||b.ice>0)){
-        b.water=0;b.ice=0;b.charge=0;b.cooled=8;
+        b.water=0;b.ice=0;b.charge=0;delete b.chargeSources;b.cooled=8;
         (state.steamClouds||(state.steamClouds=[])).push({id:nextId(state,"steam"),x:tr.x,y:tr.y,radius:76,life:5.5,maxLife:5.5});
         spawnParticles(state,tr.x,tr.y-8,"#e4edf4",12,80);
       }
     }
     tr.waterFilled=b.water>0&&b.ice<=0&&pitFloor(state,tr)!=="lava";
   }
-  function pitElementContact(state,x,y,radius,kind){
+  function pitElementContact(state,x,y,radius,kind,source="legacy",scale=1){
     for(const tr of state.traps||[]){
       if(!IS_PIT_TRAP(tr.type)||tr.pitStage!=="open"||Math.hypot(tr.x-x,tr.y-y)>radius+12||
          !DMap.hasLineOfSight(x,y,tr.x,tr.y,state.gates,state.map))continue;
@@ -10724,20 +11142,32 @@
       if(kind==="fire"){
         if(b.ice>0){b.ice=0;b.water=14;b.meltLock=.35;}
         else if(b.water>0&&b.meltLock<=0){
-          b.water=0;b.charge=0;b.electrolysis=0;b.gasProduced=false;delete b.gasRoomCells;
+          b.water=0;b.charge=0;delete b.chargeSources;b.electrolysis=0;b.gasProduced=false;delete b.gasRoomCells;
           (state.steamClouds||(state.steamClouds=[])).push({id:nextId(state,"steam"),x:tr.x,y:tr.y,radius:65,life:5,maxLife:5});
         }
       }
-      if(kind==="shock"&&(b.water>0||b.ice>0)&&!iceSupportsPit(state,tr))b.charge=Math.max(b.charge,1.8);
+      if(kind==="shock"&&(b.water>0||b.ice>0)&&!iceSupportsPit(state,tr))setPitCharge(b,source,1.8,scale);
       tr.waterFilled=b.water>0&&b.ice<=0&&pitFloor(state,tr)!=="lava";
     }
   }
   function tickPitElementExposure(state,actor,pit,dt,isMonster){
     const tr=state.traps.find(t=>t.id===pit.id),b=tr?.bottomFluid;
     if(!b||pit.phase==="fall"||pit.phase==="climb"||pit.phase==="rescue"||(b.water<=0&&b.ice<=0)||b.charge<=0){pit.shockAcc=0;return false;}
+    let powerScale=1;
+    if(b.chargeSources){
+      powerScale=0;
+      const own=isMonster?"monster:"+actor.id:null,ownProjectile=isMonster?"projectile:"+actor.id:null;
+      for(const id in b.chargeSources){
+        const s=b.chargeSources[id];
+        if(s.left<=0||id===own||id===ownProjectile)continue;
+        powerScale=Math.max(powerScale,s.scale??1);
+        if(powerScale===1)break; // full power is the maximum supported supply
+      }
+    }
+    if(!powerScale){pit.shockAcc=0;return false;}
     pit.shockAcc=(pit.shockAcc||0)+dt;
     if(pit.shockAcc<.8)return false;pit.shockAcc-=.8;
-    const factor=b.ice>0?ICE_SHOCK_FACTOR:1;
+    const factor=(b.ice>0?ICE_SHOCK_FACTOR:1)*powerScale;
     if(isMonster)applyElectricShockToMonster(state,actor,4*factor,.45*factor,tr.x,tr.y,"pit_current");
     else {damageHero(state,actor,4*factor,tr.x,tr.y,0,true,"shock",null,{groundShock:true});applyHeroShockParalysis(actor,.45*factor,true);}
     spawnCombatFx(state,actor.x,actor.y-12,"shock",tr.x,tr.y);
@@ -10770,6 +11200,7 @@
       if(!IS_PIT_TRAP(t.type)||t.integrity===0||
          !(t.pitStage==="open"||t.pitStage==="windup"&&rank>=1))continue;
       if(Math.hypot(t.x-h.x,t.y-h.y)>reach||!DMap.hasLineOfSight(h.x,h.y,t.x,t.y,state.gates,state.map))continue;
+      if(!heroHasNoticedTrap(state,h,t))continue;
       recordGuildPitIntel(state,h,t);
     }
   }
@@ -11219,12 +11650,19 @@
     return true;
   }
   function stepHeroPitWindupEvade(state,h,dt){
-    if(h.ko||h.hp<=0||h.stunned>0||h.slowed>0||h.retreating)return false;
+    if(h.ko||h.hp<=0||h.stunned>0||h.slowed>0||h.retreating){h.pitReact=null;return false;}
     const t=state.traps.find(tr=>IS_PIT_TRAP(tr.type)&&tr.pitStage==="windup"&&
       Math.hypot(h.x-tr.x,h.y-tr.y)<getTrapDef(tr.type).radius+15);
-    if(!t)return false;
+    if(!t){h.pitReact=null;return false;}
     if(!h.pitDodge){
       if(!hasHeroSkill(h,"danger_step")||h.stamina<=0)return false;
+      if(!h.pitReact||h.pitReact.id!==t.id){
+        h.pitReact={id:t.id,readyAt:state.time+heroTrapReactionSeconds(h,t.type)};
+      }
+      if(state.time<h.pitReact.readyAt){
+        h.actionLabel="⚠察觉翻板异响";
+        return false;
+      }
       const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
       const target=dirs.map(([dx,dy])=>({x:h.x+dx*64,y:h.y+dy*64,dx,dy}))
         .filter(p=>DMap.isPointWalkable(p.x,p.y,h.radius+3,state.gates,state.map)&&
@@ -11233,7 +11671,7 @@
         .sort((a,b)=>perceivedRaidRisk(state,h,a.x,a.y)-perceivedRaidRisk(state,h,b.x,b.y)||Math.hypot(b.x-t.x,b.y-t.y)-Math.hypot(a.x-t.x,a.y-t.y))[0];
       if(!target)return false;
       if(!heroSpendSkill(h,"danger_step"))return false;
-      h.stamina--;h.pitDodge={id:t.id,target};
+      h.stamina--;h.pitDodge={id:t.id,target};h.pitReact=null;
       addFloatText(state,h.x,h.y-43,"⚠听到翻板卡榫·险步!","#c2e8ff",.9);
     }
     const goal=h.pitDodge.target,dist=Math.hypot(goal.x-h.x,goal.y-h.y);
@@ -11333,10 +11771,27 @@
   // cannot pass stone or a CLOSED mechanical door. A room with fewer reachable
   // tiles holds a higher concentration; open floor dilutes it. The cloud only
   // reaches roughly a 1.7-tile neighborhood and vanishes after the release.
+  function setTrapdoorSwitch(state,id,on){
+    const tr=(state.traps||[]).find(t=>t.id===id&&IS_PIT_TRAP(t.type));
+    if(!tr||tr.integrity===0||!["prep","battle"].includes(state.phase))return {ok:false,reason:"当前无法操作翻板陷坑"};
+    if(on&&tr.powered===false)return {ok:false,reason:"供电不足，无法打开翻板"};
+    tr.controlMode="manual";tr.manualLatched=!!on;tr.manualPulse=false;tr.cd=0;
+    if(!on){
+      tr.manualActive=false;
+      if(tr.pitStage==="open"){tr.pitStage=null;tr.pitTimer=0;spawnWaterSplash(state,tr.x,tr.y,0.95);}
+    }else if(!tr.pitStage){
+      tr.manualActive=true;tr.triggerCount=(tr.triggerCount||0)+1;
+      tr.pitStage="windup";tr.pitTimer=.45;tr.flash=.48;emitSfx(state,"gateShift");
+    }
+    for(const group of Object.values(state.controlGroups||{}))for(const m of group.members||[])
+      if(m.key==="trap:"+id)m.baseline=group.phase?!tr.manualLatched:tr.manualLatched;
+    return {ok:true,on:tr.manualLatched};
+  }
   function endManualTrap(tr){
     shockCacheByTrap.delete(tr);
     tr.manualActive=false;tr.spikeExtended=0;tr.spikeContacts={};
     tr.shockEnergized=false;tr.shockBurstPending=false;tr.pitStage=null;tr.pitTimer=0;
+    if(IS_PIT_TRAP(tr.type))tr.cd=0;
   }
   function shockConnectedWater(state,tr){
     return (state.wetZones||[]).filter(z=>z.life>0&&Math.hypot(z.x-tr.x,z.y-tr.y)<=z.radius+18&&
@@ -11350,7 +11805,7 @@
     const source="trap:"+tr.id;
     const cache=shockCacheByTrap.get(tr);
     if(cache&&cache.sig===ctx.wetSig&&cache.x===tr.x&&cache.y===tr.y&&!strongPulse){
-      if(ctx.hasOpenPit)pitElementContact(state,tr.x,tr.y,radius,"shock");
+      if(ctx.hasOpenPit)pitElementContact(state,tr.x,tr.y,radius,"shock",source);
       for(const e of cache.entries){
         const wet=e.wet;
         wet.electricSources=wet.electricSources||{};
@@ -11359,13 +11814,13 @@
         if(e.amount>(wet.electricPower||0))wet.electricPower=e.amount;
         if(e.strength>(wet.electricStrength||0))wet.electricStrength=e.strength;
         if(e.paralysis>(wet.electricParalysis||0))wet.electricParalysis=e.paralysis;
-        if(ctx.hasOpenPit&&e.strength>=.4&&!e.weak)pitElementContact(state,wet.x,wet.y,wet.radius,"shock");
+        if(ctx.hasOpenPit&&e.strength>=.4&&!e.weak)pitElementContact(state,wet.x,wet.y,wet.radius,"shock",source);
       }
     }else{
       const outEntries=[],newlyCharged=[];
       electrifyConnectedWater(state,tr.x,tr.y,SHOCK_TRAP_DAMAGE,source,2.1,{ctx,outEntries,newlyCharged});
       shockCacheByTrap.set(tr,{sig:ctx.wetSig,x:tr.x,y:tr.y,entries:outEntries});
-      if(ctx.hasOpenPit)pitElementContact(state,tr.x,tr.y,radius,"shock");
+      if(ctx.hasOpenPit)pitElementContact(state,tr.x,tr.y,radius,"shock",source);
       // An energized puddle remains connected while the switch is on.
       for(const wet of newlyCharged){
         wet.arcFlash=.72;
@@ -11629,7 +12084,7 @@
         // Same trigger policy as battle: friendly golems do not arm a closed automatic lid.
         // An enemy scout or a manual switch may still open it; open pits catch everyone.
         if(!latched&&(tr.controlMode==="manual"||!(scout&&scout.hp>0&&!scout.pitState&&onPitTile(scout,tr))))continue;
-        tr.manualActive=latched;tr.cd=getTrapDef(tr.type)?.cd||10;tr.triggerCount=(tr.triggerCount||0)+1;
+        tr.manualActive=latched;tr.cd=0;tr.triggerCount=(tr.triggerCount||0)+1;
         tr.pitStage="windup";tr.pitTimer=.45;tr.flash=.48;emitSfx(state,"gateShift");
       }else if(tr.type==="t_frost_bomb"){
         stepFrostBomb(state,tr,dt,true);
@@ -11702,7 +12157,7 @@
       if(latched)shouldTrigger=true;
       if (!shouldTrigger) continue;
 
-      tr.cd = tDef.cd;
+      tr.cd = IS_PIT_TRAP(tr.type)?0:tDef.cd;
       tr.flash = 0.5;
       tr.triggerCount=(tr.triggerCount||0)+1;
       tr.manualActive=latched;
@@ -12220,7 +12675,7 @@
     const grounded=new Set(actors.map(q=>q.a));
     for(const a of [...state.heroes,...state.monsters])if(!grounded.has(a)){delete a.mechanismImpulse;delete a.conveyorMomentum;}
     if(!actors.some(q=>q.kind==="boss")){state.bossConveyorMomentum=null;state.bossMechanismImpulse=null;}
-    const solids=[...actors.map(q=>q.a),...anchoredObjects(state)];
+    let solids;
     for(const {a,kind} of bodies){
       if(preview&&kind==="hero"||kind==="monster"&&(a.ceilingRailId||a.stoneRide||a.janusMirrorUntil>state.time)||kind==="hero"&&janusFloating(a))continue;
       const oldX=a.x,oldY=a.y;
@@ -12228,7 +12683,7 @@
         if(kind==="hero"&&field==="conveyorMomentum")continue;
         const m=a[field];if(!m||field==="conveyorMomentum"&&beltVector(state,a))continue;
         if(kind==="hero")conveyorBodyContact(state,a,m.vx,m.vy,dt,m);
-        const r=a.radius||(kind==="pickup"?10:18),others=kind==="pickup"?anchoredObjects(state):solids;
+        const r=a.radius||(kind==="pickup"?10:18),others=kind==="pickup"?anchoredObjects(state):(solids||(solids=[...actors.map(q=>q.a),...anchoredObjects(state)]));
         const moved=moveMechanicalBody(state,a,m.vx*dt,m.vy*dt,others);
         const drag=stickyIceAt(state,a.x,a.y,r)?12:slipperyIceAt(state,a.x,a.y,r)?(kind==="pickup"?ICE_LOOSE_DRAG:ICE_ACTOR_DRAG):8,damp=Math.exp(-drag*dt);
         m.vx*=damp;m.vy*=damp;if(moved<.001){m.vx*=.4;m.vy*=.4;}
@@ -13615,7 +14070,7 @@
     const key = `${goal.c},${goal.r},${state.map.wallsVersion},${h.hazardIntelVersion||0}`;
     if (h.homeChaseKey !== key || !h.homeChasePath || !h.homeChasePath.length) {
       h.homeChaseKey=key;
-      h.homeChasePath=DMap.findCellPath(h.x,h.y,target.x,target.y,state.gates,state.map,false,h.knownHazards).map(p=>({x:p.x,y:p.y}));
+      h.homeChasePath=DMap.findCellPath(h.x,h.y,target.x,target.y,state.gates,state.map,false,h.knownHazards,null,h.raidFamiliarity).map(p=>({x:p.x,y:p.y}));
       const next=h.homeChasePath[1];
       if(next && DMap.hasLineOfSight(h.x,h.y,next.x,next.y,state.gates,state.map,h.radius+2)) h.homeChasePath.shift();
     }
@@ -14279,7 +14734,7 @@
         return true;
       }
       if(heroFrozen(h,"feet")||heroFloorDangerAt(state,h,job.x,job.y))return abort();
-      const path=DMap.findCellPath(h.x,h.y,job.x,job.y,state.gates,state.map,false,h.knownHazards);
+      const path=DMap.findCellPath(h.x,h.y,job.x,job.y,state.gates,state.map,false,h.knownHazards,null,h.raidFamiliarity);
       if(!path.length||path.slice(1).some(p=>heroFloorDangerAt(state,h,p.x,p.y)))return abort();
       if(job.edge){
         const dx=job.x-h.x,dy=job.y-h.y,d=Math.hypot(dx,dy),step=Math.min(d,h.spd*heroMoveRate(h)*dt);
@@ -14413,7 +14868,7 @@
              !DMap.hasLineOfSight(h.x,h.y,p.x,p.y,state.gates,state.map)||
              !DMap.hasLineOfSight(p.x,p.y,o.target.x,o.target.y,state.gates,state.map))continue;
           if(++tried>5)break;
-          const path=DMap.findCellPath(h.x,h.y,p.x,p.y,state.gates,state.map,false,h.knownHazards);
+          const path=DMap.findCellPath(h.x,h.y,p.x,p.y,state.gates,state.map,false,h.knownHazards,null,h.raidFamiliarity);
           if(!path.length||path.length>5||path.slice(1).some(q=>known(q)||perceivedRaidRisk(state,h,q.x,q.y)>=18))continue;
           const value=(o.kind==="generator"?1.4:1);
           const score=(o.hp/Math.max(1,h.atk||1))*Math.max(.6,h.cd||1)/value+Math.hypot(p.x-h.x,p.y-h.y)/Math.max(1,h.spd||1);
@@ -14429,7 +14884,7 @@
     const dist=Math.hypot(h.x-target.x,h.y-target.y);
     if(dist>reach||!DMap.hasLineOfSight(h.x,h.y,target.x,target.y,state.gates,state.map)){
       if(heroFloorDangerAt(state,h,job.x,job.y)){h.electricalWork=null;return false;}
-      const p={x:job.x,y:job.y},route=DMap.findCellPath(h.x,h.y,p.x,p.y,state.gates,state.map,false,h.knownHazards);
+      const p={x:job.x,y:job.y},route=DMap.findCellPath(h.x,h.y,p.x,p.y,state.gates,state.map,false,h.knownHazards,null,h.raidFamiliarity);
       if(!route.length||route.slice(1).some(q=>h.knownHazards?.[q.c+","+q.r]==="wet_arc"||heroFloorDangerAt(state,h,q.x,q.y))){h.electricalWork=null;return false;}
       moveHomeHero(state,h,p,dt);h.actionLabel="绕向机关安全攻击位";return true;
     }
@@ -14587,12 +15042,18 @@
     const options=[];
     const here=DMap.worldToCell(h.x,h.y);
     for(let dr=-2;dr<=2;dr++)for(let dc=-2;dc<=2;dc++){
-      const c=here.c+dc,r=here.r+dr,cell=DMap.getCell(state.map,c,r);
-      const pit=state.traps.find(t=>IS_PIT_TRAP(t.type)&&
-        DMap.worldToCell(t.x,t.y).c===c&&DMap.worldToCell(t.x,t.y).r===r&&t.integrity!==0&&
-        (isFrost||isBreaker&&t.pitStage!=="open"&&t.pitStage!=="windup"));
-      if(!cell||(cell.zone!=="spikes"&&!pit)||cell.bridgeLife>0||pit&&isFrost&&iceSupportsPit(state,pit)||!pit&&!isBreaker&&!isMage||
-         !(["spikes",pit?`trap:${pit.type}`:""].includes(h.knownHazards?.[`${c},${r}`])))continue;
+      const c=here.c+dc,r=here.r+dr,known=h.knownHazards?.[`${c},${r}`];
+      // Unknown cells cannot be selected by this countermeasure. Check memory
+      // before looking up all live pits, rather than scanning traps 25 times.
+      if(known!=="spikes"&&known!=="trap:t_trapdoor"&&known!=="trap:t_lava_pit"&&known!=="")continue;
+      const cell=DMap.getCell(state.map,c,r);
+      if(!cell)continue;
+      const pit=state.traps.find(t=>{
+        if(!IS_PIT_TRAP(t.type)||t.integrity===0||!(isFrost||isBreaker&&t.pitStage!=="open"&&t.pitStage!=="windup"))return false;
+        const p=DMap.worldToCell(t.x,t.y);return p.c===c&&p.r===r;
+      });
+      if((cell.zone!=="spikes"&&!pit)||cell.bridgeLife>0||pit&&isFrost&&iceSupportsPit(state,pit)||!pit&&!isBreaker&&!isMage||
+         !(["spikes",pit?`trap:${pit.type}`:""].includes(known)))continue;
       const p=DMap.cellToWorld(c,r),distance=Math.hypot(p.x-h.x,p.y-h.y);
       if(distance>reach||!context.visible(p)||pit&&squadCounterClaimed(state,h,pit))continue;
       if(pit&&(isBreaker||isFrost)&&!raidTrapCounterKnowledge(state,h,pit))continue;
@@ -14706,6 +15167,17 @@
   // Nonetheless hazards behind walls or beyond actual sight are not known:
   // no global map scan and no rank-based omniscience.
   const floorSightCadence=new WeakMap();
+  // Geometry-only keys: never cache live terrain or hazard visibility.
+  const floorSightKeys=new WeakMap();
+  function floorSightCellKeys(map){
+    let keys=floorSightKeys.get(map);
+    if(!keys||keys.rows!==map.rows||keys.cols!==map.cols){
+      keys={rows:map.rows,cols:map.cols,grid:Array.from({length:map.rows},(_,r)=>
+        Array.from({length:map.cols},(_,c)=>c+","+r))};
+      floorSightKeys.set(map,keys);
+    }
+    return keys.grid;
+  }
   function noticeVisibleFloorHazards(state,h) {
     if(!state.homeLevel)return;
     const tile=DMap.TILE, vision=tile*((HERO_TIER_INDEX[h.tier]||0)>=2?2.4:1.45);
@@ -14713,17 +15185,43 @@
     // Live electricity is visibly obvious on the water surface, unlike a
     // concealed floor switch. Give it a longer LOS-based sight range so
     // ordinary recruits can notice a broad pool before stepping into it.
+    h.knownHazards=h.knownHazards||{};
     if((h.nextWetVisionAt||0)<=state.time){
       h.nextWetVisionAt=state.time+.3;
-      const waterVision=tile*((HERO_TIER_INDEX[h.tier]||0)>=2?3.8:2.0);
+      const shockFamiliar=raidFamiliarityLevel(h,"hazard","wet_arc")>=2||raidFamiliarityLevel(h,"trap","t_shock")>=2;
+      const waterVision=tile*((HERO_TIER_INDEX[h.tier]||0)>=2?(shockFamiliar?4.6:3.8):(shockFamiliar?2.7:2.0));
       for(const wet of state.wetZones||[]){
         if(wet.life>0&&wet.electricTime>0&&Math.hypot(wet.x-h.x,wet.y-h.y)<=waterVision&&
            !waterCellFrozen(state,wet.x,wet.y)&&DMap.hasLineOfSight(h.x,h.y,wet.x,wet.y,state.gates,state.map)){
           teachWetArc(state,h,wet);signalWetArcToSquad(state,h,wet);
         }
       }
+      let shockChanged=false;
+      for(const tr of state.traps||[]){
+        if(tr.type!=="t_shock"||!isShockTrapLive(tr)||!(tr.shockEnergized||tr.flash>0||tr.manualLatched))continue;
+        if(Math.hypot(tr.x-h.x,tr.y-h.y)>waterVision||!DMap.hasLineOfSight(h.x,h.y,tr.x,tr.y,state.gates,state.map))continue;
+        const p=DMap.worldToCell(tr.x,tr.y),k=`${p.c},${p.r}`;
+        if(h.knownHazards[k]!=="trap:t_shock"){h.knownHazards[k]="trap:t_shock";shockChanged=true;}
+      }
+      if(shockChanged){
+        h.hazardIntelVersion=(h.hazardIntelVersion||0)+1;
+        h.homeWaypointGoal=null;h.homeChaseKey=null;h.breachRepath=0;
+      }
     }
-    h.knownHazards=h.knownHazards||{};
+    // Clear stale scout-reported guard positions once the hero has live LOS to that empty tile.
+    let guardCleared=false;
+    for(const [k,kind]of Object.entries(h.knownHazards)){
+      if(kind!=="scout_guard")continue;
+      const [gc,gr]=k.split(",").map(Number),at=DMap.cellToWorld(gc,gr);
+      if(Math.hypot(at.x-h.x,at.y-h.y)<=vision&&DMap.hasLineOfSight(h.x,h.y,at.x,at.y,state.gates,state.map)){
+        const hasGuard=(state.monsters||[]).some(m=>m&&m.bodyHp>0&&!m.awayOnRaid&&Math.hypot(m.x-at.x,m.y-at.y)<=1.5*tile);
+        if(!hasGuard){delete h.knownHazards[k];guardCleared=true;}
+      }
+    }
+    if(guardCleared){
+      h.hazardIntelVersion=(h.hazardIntelVersion||0)+1;
+      h.homeWaypointGoal=null;h.homeChaseKey=null;h.breachRepath=0;
+    }
     // Opt-in lab: only perception of static floor terrain is decimated.
     // Wet vision, contact damage, emergency evasion and physics are unchanged.
     if(state._labFloorSightInterval>0&&state.trapTestMode){
@@ -14731,10 +15229,12 @@
       if(old&&old.map===state.map&&old.c===cell.c&&old.r===cell.r&&old.version===version&&state.time>=old.at&&state.time-old.at<state._labFloorSightInterval)return;
       floorSightCadence.set(h,{map:state.map,c:cell.c,r:cell.r,version,at:state.time});
     }
-    for(let r=cell.r-range;r<=cell.r+range;r++)for(let c=cell.c-range;c<=cell.c+range;c++){
-      const t=DMap.getCell(state.map,c,r);
+    const map=state.map,keys=floorSightCellKeys(map);
+    const left=Math.max(0,cell.c-range),right=Math.min(map.cols-1,cell.c+range);
+    for(let r=Math.max(0,cell.r-range);r<=Math.min(map.rows-1,cell.r+range);r++)for(let c=left;c<=right;c++){
+      const t=map.tiles[r][c];
       if(!t)continue;
-      const key=`${c},${r}`,known=h.knownHazards[key];
+      const key=keys[r][c],known=h.knownHazards[key];
       // Only a new hazard or a remembered hazard that has changed can
       // affect intel. Ordinary floor and unchanged intel need no LOS ray.
       const hazardous=t.zone==="spikes"||t.zone==="ember";
@@ -14775,12 +15275,14 @@
   // branch can return. It uses game-speed-adjusted dt and therefore cannot
   // be skipped by standing still or working on a locked door.
   function tickHeroFloorHazard(state,h) {
+    if(h.pitState||h.conveyorLeap||h.maidenCage||h.railRide||h.hazardCd>0)return;
+    const p=DMap.worldToCell(h.x,h.y),tile=DMap.getCell(state.map,p.c,p.r);
+    if(!tile||tile.wall||tile.bridgeLife>0||(tile.zone!=="spikes"&&tile.zone!=="ember"))return;
+    const pit=pitAt(state,h.x,h.y);
+    if(pit&&pit.integrity!==0)return;
     const rm=DMap.getRoomAt(h.x,h.y,state.map);
-    if(h.pitState||h.conveyorLeap||h.maidenCage||h.railRide||!rm)return;
-    const tile=DMap.getCell(state.map,DMap.worldToCell(h.x,h.y).c,DMap.worldToCell(h.x,h.y).r);
-    if(!tile||tile.wall||tile.bridgeLife>0||!["spikes","ember"].includes(tile.zone)||(pitAt(state,h.x,h.y)&&pitAt(state,h.x,h.y).integrity!==0))return;
+    if(!rm)return;
     const here=`${rm.c},${rm.r},${rm.kind}`;
-    if(h.hazardCd>0)return;
     const spikes=tile.zone==="spikes";
     h.hazardCd=spikes?1.5:1.25;
     recordRaidFamiliarity(state,h,"hazard",tile.zone,"hit",here+":"+Math.floor(state.time/5));
@@ -14886,11 +15388,11 @@
     if(h.projectileDodge){
       if(h.stunned>0||h.slowed>0||h.pendingAction){h.projectileDodge=null;return false;}
       const d=h.projectileDodge,dist=Math.hypot(d.x-h.x,d.y-h.y);
-      if(dist<=2){h.projectileDodge=null;h.projectileEvadeCd=2.3;return false;}
+      if(dist<=2){h.projectileDodge=null;h.projectileEvadeCd=3.4;return false;}
       const step=Math.min(dist,h.spd*heroMoveRate(h)*d.speedFactor*dt);
       const nx=h.x+(d.x-h.x)/dist*step,ny=h.y+(d.y-h.y)/dist*step;
       if(!canMoveAlong(state,h.x,h.y,nx,ny,h.radius)){
-        h.projectileDodge=null;h.projectileEvadeCd=2.3;return false;
+        h.projectileDodge=null;h.projectileEvadeCd=3.4;return false;
       }
       h.x=nx;h.y=ny;h.actionLabel="💨侧步避箭";
       h.guardWindup=0;h.guardReady=false;
@@ -15255,6 +15757,57 @@
     if(h.cls==="ranger"&&(h.slowed>0||!heroSkillEquipped(h,"aim")||!h.equippedGear?.includes("bow")))return 45;
     return base;
   }
+  // Ranged adventurers physically step out, finish their ordinary attack,
+  // then return to the same cover. Normal hazard/retreat decisions take priority.
+  function heroShotClearance(h){return h.cls==="mage"&&hasHeroSkill(h,"fireball")?18:4;}
+  function heroShotLane(state,h,p,x=h.x,y=h.y){
+    return DMap.hasLineOfSight(x,y,p.x,p.y,state.gates,state.map,heroShotClearance(h));
+  }
+  function stepHeroCover(state,h,dt){
+    if(!state.homeLevel||!["ranger","mage","cleric"].includes(h.cls)||h.retreating||h.carryingLoot||h.reclaimedGolem||h.stunned>0||h.paralyzed>0||h.slowed>0||heroFrozen(h,"feet")||heroFrozen(h,"hands")||heroFloorDangerAt(state,h)){
+      h.combatPeek=null;return false;
+    }
+    const move=p=>{
+      const dx=p.x-h.x,dy=p.y-h.y,d=Math.hypot(dx,dy),step=Math.min(d,h.spd*heroMoveRate(h)*dt);
+      if(d<.5)return true;
+      if(!coverStepClear(state,h,p.x,p.y)||heroFloorDangerAt(state,h,p.x,p.y))return false;
+      if(step>0){h.x+=dx/d*step;h.y+=dy/d*step;h.actionLabel="掩体探身";h.vx=0;h.vy=0;}
+      return true;
+    };
+    const targets=state.monsters.filter(m=>m.bodyHp>0&&!m.awayOnRaid);
+    if(state.bossHp>0&&(h.guildMission==="hunt_owner"||h.ownerProvoked))targets.push(ownerCombatBody(state));
+    const old=h.combatPeek;
+    if(old){
+      const t=targets.find(t=>t.id===old.targetId);
+      if(!t||state.time>old.until||h.atkCd>0)old.returning=true;
+      if(old.returning){
+        if(Math.hypot(h.x-old.x,h.y-old.y)<.5||!move(old)){h.combatPeek=null;h.combatPeekNext=state.time+.4;return false;}
+        h.actionLabel="缩回掩体";return true;
+      }
+      if(Math.hypot(h.x-old.p.x,h.y-old.p.y)>.5){
+        if(move(old.p))return true;
+        h.combatPeek=null;return false;
+      }
+      return false; // existing skill pipeline owns cast, ammo and cooldown
+    }
+    if(h.atkCd>0||state.time<(h.combatPeekNext||0)||heroOffenseRange(h,state)<=68)return false;
+    h.combatPeekNext=state.time+.35;
+    const inRange=(p,t)=>Math.hypot(p.x-t.x,p.y-t.y)<=steamVision(state,p.x,p.y,t.x,t.y,heroOffenseRange(h,state,t));
+    if(targets.some(t=>inRange(h,t)&&heroShotLane(state,h,t)))return false;
+    for(const t of targets.sort((a,b)=>Math.hypot(h.x-a.x,h.y-a.y)-Math.hypot(h.x-b.x,h.y-b.y))){
+      const d=Math.hypot(t.x-h.x,t.y-h.y);
+      if(d<1||d>heroOffenseRange(h,state,t)+32||heroShotLane(state,h,t))continue;
+      const dx=(t.x-h.x)/d,dy=(t.y-h.y)/d,probe=Math.min(d,Math.max(42,h.radius+22));
+      if(DMap.hasLineOfSight(h.x,h.y,h.x+dx*probe,h.y+dy*probe,state.gates,state.map,heroShotClearance(h)))continue;
+      for(const len of [8,16,24,32])for(const side of [-1,1]){
+        const p={x:h.x-dy*len*side,y:h.y+dx*len*side};
+        if(!inRange(p,t)||!heroShotLane(state,h,t,p.x,p.y)||!coverStepClear(state,h,p.x,p.y)||heroFloorDangerAt(state,h,p.x,p.y))continue;
+        h.combatPeek={x:h.x,y:h.y,p,targetId:t.id,until:state.time+2.5,returning:false};
+        return move(p);
+      }
+    }
+    return false;
+  }
   function heroMoveRate(h){return (1-.05*Math.min(2,heroGroundParts(h).length))*Math.max(.55,1-(h.vaultGold||0)/(heroCargoCapacity(h)*VAULT_GOLD_PER_WEIGHT)*.35)*heroDreadRate(h)*(janusFloating(h)?h.janusDreadRate:1)*(h.onIce?(h.cls==="ranger"?0.85:0.58):1);}
   function heroDragDamp(h,dt){
     if(h._frozenNow)return Math.exp(-(h.onIce?12:2.8)*dt);
@@ -15563,8 +16116,11 @@
       updatePistonIntel(state,h);
       observeGuildBattle(state,h);
       maybeRetreatFromTrapCarpet(state,h);
-      for(const id of Object.keys(h.skillCds||{}))h.skillCds[id]=Math.max(0,
-        h.skillCds[id]-dt*heroDreadRate(h)/Math.max(.05,1-getAmpBonuses(h).ampCd));
+      const cooldownIds=Object.keys(h.skillCds||{});
+      if(cooldownIds.length){
+        const elapsed=dt*heroDreadRate(h)/Math.max(.05,1-getAmpBonuses(h).ampCd);
+        for(const id of cooldownIds)h.skillCds[id]=Math.max(0,h.skillCds[id]-elapsed);
+      }
 
       const hc = HERO_CLASSES[h.cls];
       h.actionLabel=null;
@@ -15676,7 +16232,10 @@
               h.retreatDirectKey=key;h.retreatDirectUntil=state.time+.8;
               h.retreatDirectPath=DMap.findCellPath(h.x,h.y,exit.x,exit.y,state.gates,state.map,false,h.knownHazards);
             }
-            directRoute=h.retreatDirectPath;
+            // Follow the current mission planner's safe normal route first.
+            // Recomputing a weighted shortcut here used to override the
+            // known-open-pit detour and repeatedly walk into its blocked edge.
+            directRoute=h.homeRouteKey===key&&h.homeNormalRoute?.length?h.homeNormalRoute:h.retreatDirectPath;
           }
           const escapePath = directRoute?.length?directRoute:state.homeLevel&&(state.map.hasPlayerConstruction||state.map.hasBreakableFurniture) ? (h.homeRoute||[]) : DMap.findCellPath(h.x, h.y, exit.x, exit.y, state.gates, state.map);
           if (escapePath.length > 0) {
@@ -15760,6 +16319,7 @@
         }
       }
 
+      if(stepHeroCover(state,h,dt))continue;
       const bossDist = Math.hypot(state.bossX - h.x, state.bossY - h.y);
       if (state.wave === state.maxWaves &&
           (!state.homeLevel||!Number.isInteger(state.stageEncounter)||
@@ -15791,7 +16351,7 @@
       // owner. Incidental fire near the machine is handled separately.
       if ((!state.homeLevel||h.guildMission==="hunt_owner"||h.ownerProvoked) &&
           bossDist <= steamVision(state,h.x,h.y,state.bossX,state.bossY,Math.max(heroOffenseRange(h,state,{x:state.bossX,y:state.bossY}),["mage","ranger"].includes(h.cls)?0:68)) && !protectingBody &&
-          DMap.hasLineOfSight(h.x, h.y, state.bossX, state.bossY, state.gates, state.map)) {
+          (["ranger","mage","cleric"].includes(h.cls)?heroShotLane(state,h,{x:state.bossX,y:state.bossY}):DMap.hasLineOfSight(h.x,h.y,state.bossX,state.bossY,state.gates,state.map))) {
         if (h.atkCd <= 0 && h.stunned <= 0) {
           h.atkCd = hc.cd;
           const target=ownerCombatBody(state);h.facing=target.x>=h.x?1:-1;
@@ -15810,7 +16370,9 @@
         continue;
       }
 
+      if(stepHeroBombHeadAvoid(state,h,dt))continue;
       let targetMon = null;
+      let bestScore = Infinity;
       let bestDist = Infinity;
       const vision = Math.max(hc.range + 45, 225);
       for (const m of state.monsters) {
@@ -15819,8 +16381,14 @@
         const d = Math.hypot(m.x - h.x, m.y - h.y);
         const effVision = m.ambushReady ? 140 : vision;
         if (d <= steamVision(state,h.x,h.y,m.x,m.y,effVision) && DMap.hasLineOfSight(h.x, h.y, m.x, m.y, state.gates, state.map)) {
-          if (d < bestDist) { bestDist = d; targetMon = m; }
+          const airFocus=state.homeLevel&&!state.labId&&["ranger","mage"].includes(h.cls)&&heroFamiliarAirThreat(h,m);
+          const score=d-(airFocus?90:0);
+          if (score < bestScore) { bestScore = score; bestDist = d; targetMon = m; }
         }
+      }
+      if(targetMon&&state.homeLevel&&!state.labId&&["ranger","mage"].includes(h.cls)&&heroFamiliarAirThreat(h,targetMon)&&(h.lastAirFocusAt||-99)<state.time-7){
+        h.lastAirFocusAt=state.time;
+        addFloatText(state,h.x,h.y-46,"🎯压制空中!","#b6e8ff",0.95);
       }
 
       if(tryHeroDestroyGroundPart(state,h,dt,targetMon))continue;
@@ -15847,7 +16415,7 @@
         if(runHeroBuildSkill(state, h, targetMon))continue;
 
         const effectiveRange=steamVision(state,h.x,h.y,targetMon.x,targetMon.y,heroOffenseRange(h,state,targetMon));
-        if (trueD <= effectiveRange && (!state.homeLevel || DMap.hasLineOfSight(h.x,h.y-16,targetMon.x,targetMon.y-16,state.gates,state.map,8))) {
+        if (trueD <= effectiveRange && (!state.homeLevel || (["ranger","mage","cleric"].includes(h.cls)?heroShotLane(state,h,targetMon):DMap.hasLineOfSight(h.x,h.y,targetMon.x,targetMon.y,state.gates,state.map)))) {
           if(h.atkCd<=0) {
             if(h.cls==="mage") {
               // No automatic high-grade fireballs: the build decides.
@@ -15855,10 +16423,11 @@
               // history, not random free ice damage. Either order works.
               const frostSafe=heroFrostAimSafe(state,targetMon);
               const bodyKnown=!state.homeLevel||state.labId||raidFamiliarityLevel(h,"body",targetMon.bodyId)>=2;
-              const frostUseful=(bodyKnown&&targetMon.bodyId==="crossbow"&&(targetMon.stoneCrackUntil||0)<=state.time&&
+              const preferFireForSlime=state.homeLevel&&!state.labId&&targetMon.bodyId==="slime"&&raidFamiliarityLevel(h,"body","slime")>=2&&(hasHeroSkill(h,"fireball")||hasHeroSkill(h,"ember"));
+              const frostUseful=!preferFireForSlime&&((bodyKnown&&targetMon.bodyId==="crossbow"&&(targetMon.stoneCrackUntil||0)<=state.time&&
                 ((targetMon.stoneHeatUntil||0)>state.time||(targetMon.stoneWetUntil||0)<=state.time&&hasHeroSkill(h,"fireball")))||
                 (state.labId||!state.homeLevel?getPartResistance("body",targetMon.bodyId,"cold",targetMon,state)<0:!!h.raidObservedCold?.[targetMon.bodyId])||
-                state.monsters.filter(a=>a.bodyHp>0&&!a.awayOnRaid&&Math.hypot(a.x-targetMon.x,a.y-targetMon.y)<=HERO_SKILLS.frost_bolt.radius).length>=2;
+                state.monsters.filter(a=>a.bodyHp>0&&!a.awayOnRaid&&Math.hypot(a.x-targetMon.x,a.y-targetMon.y)<=HERO_SKILLS.frost_bolt.radius).length>=2);
               if(frostSafe&&frostUseful&&hasHeroSkill(h,"frost_bolt")&&beginHeroAction(state,h,"frost_bolt",targetMon.id))continue;
               if(hasHeroSkill(h,"fireball") && beginHeroAction(state,h,"fireball",targetMon.id))continue;
               if(hasHeroSkill(h,"ember") && beginHeroAction(state,h,"ember",targetMon.id))continue;
@@ -15888,7 +16457,7 @@
           }
 
         } else if (state.homeLevel) {
-          moveHomeHero(state,h,targetMon,dt);
+          moveHomeHero(state,h,heroFlankApproachTarget(state,h,targetMon),dt);
         } else {
           const dx = (targetMon.x - h.x) / (trueD || 1);
           const dy = (targetMon.y - h.y) / (trueD || 1);
@@ -16137,7 +16706,7 @@
       else{
         const mate=state.heroes.find(a=>a.id===recovery.allyId&&a.active&&!a.ko&&!a.retreating&&a.hp>0);
         if(!mate)return clear();
-        recovery.path=DMap.findCellPath(h.x,h.y,recovery.x,recovery.y,state.gates,state.map,false,h.knownHazards);
+        recovery.path=DMap.findCellPath(h.x,h.y,recovery.x,recovery.y,state.gates,state.map,false,h.knownHazards,null,h.raidFamiliarity);
         recovery.rally=true;
       }
     }
@@ -16178,7 +16747,7 @@
     if(!state.homeLevel||state.phase!=="battle")return;
     for(const h of state.heroes){
       if(!h.active||h.ko||h.hp<=0||h.escaped)continue;
-      if(h.retreating){checkRetreatStall(state,h);if(state.phase!=="battle"||state.treasureChoicePending)return;continue;}
+      if(h.retreating){checkRetreatStall(state,h);if(state.phase!=="battle")return;continue;}
       h.retreatProgress=null;
       if(state.guildSquads?.some(s=>s.id===h.squadId&&s.rest)){
         h.trafficCheck=null;continue; // Deliberate rest is not pathfinding deadlock.
@@ -16445,6 +17014,23 @@
     }
     return !state.boulders.some(b=>b.life>0&&Math.hypot(x-b.x,y-b.y)<r+b.radius&&Math.hypot(x-b.x,y-b.y)<Math.hypot(m.x-b.x,m.y-b.y)-.01);
   }
+  // Reveal enemies only from a physically reachable, short corner step.
+  function localCombatCorner(state,a,notice,allowed,live,clearance=0){
+    const sight=(x,y,h)=>DMap.hasLineOfSight(x,y,h.x,h.y,state.gates,state.map,clearance);
+    for(const h of state.heroes){
+      if(!live(h)||!allowed(h))continue;
+      const d=Math.hypot(h.x-a.x,h.y-a.y);
+      if(d<1||d>notice+24||sight(a.x,a.y,h))continue;
+      const dx=(h.x-a.x)/d,dy=(h.y-a.y)/d,probe=Math.min(d,Math.max(42,(a.radius||20)+16));
+      if(DMap.hasLineOfSight(a.x,a.y,a.x+dx*probe,a.y+dy*probe,state.gates,state.map,clearance))continue;
+      for(const len of [8,16,24])for(const side of [-1,1]){
+        const p={x:a.x-dy*len*side,y:a.y+dx*len*side};
+        if(!allowed(p)||Math.hypot(h.x-p.x,h.y-p.y)>steamVision(state,p.x,p.y,h.x,h.y,notice)||!sight(p.x,p.y,h))continue;
+        if(coverStepClear(state,a,p.x,p.y))return p;
+      }
+    }
+    return null;
+  }
   function canCoverPeek(m){
     return m.legHp>0&&m.stunned<=0&&!frozenMovement(m)&&!m.pitState&&!m.ceilingRailId&&!m.machineDuty&&!m.inWarehouse&&!m.seat&&!m.maidenCaptiveId&&
       !m.battleLegSwap&&!m.battlePartCarry&&!m.marchingToPost&&
@@ -16457,7 +17043,7 @@
     return true;
   }
   function tryAutoCoverPeek(state,m,meta){
-    if(isStrictGolemStop(m)||m.strategy==="engage"&&m.order?.type==="hold"||m.coverPeek||m.directionalOrder||m.pendingStrike||m.anchorVolley||m.protectBoss||
+    if(isStrictGolemStop(m)||m.coverPeek||m.directionalOrder||m.pendingStrike||m.anchorVolley||m.protectBoss||
        m.nativeKind||!canCoverPeek(m)||state.time<(m.coverCheckAt||0))return;
     const bodyReady=!isPartFrozen(m,"body")&&
       (hasRangedGolemBody(m)||m.bodyId==="maiden")&&(m.atkCd<=0||m.bodyId==="goblin"&&(m.goblinGlueCd||0)<=0);
@@ -16468,7 +17054,8 @@
     const range=Math.max(bodyReady?meta.effectiveRange:0,headReady?breath.range:0);
     const radius=bodyReady?4:18;
     const candidates=state.heroes.filter(h=>h.active&&!h.ko&&!h.escaped&&h.hp>0&&!h.maidenCage&&
-      (!m.order||m.order.type!=="attack"||h.id===m.order.targetId)&&Math.hypot(h.x-m.x,h.y-m.y)<=range);
+      (!m.order||m.order.type!=="attack"||h.id===m.order.targetId)&&Math.hypot(h.x-m.x,h.y-m.y)<=range&&
+      (!(state.homeLevel&&m.strategy==="engage"&&m.order?.type==="hold")||Math.hypot(h.x-m.homeX,h.y-m.homeY)<=8*DMap.TILE));
     if(candidates.some(h=>DMap.hasLineOfSight(m.x,m.y,h.x,h.y,state.gates,state.map,radius)))return;
     candidates.sort((a,b)=>Math.hypot(a.x-m.x,a.y-m.y)-Math.hypot(b.x-m.x,b.y-m.y));
     for(const h of candidates){
@@ -16478,7 +17065,8 @@
       if(DMap.hasLineOfSight(m.x,m.y,m.x+dx*probe,m.y+dy*probe,state.gates,state.map,radius))continue;
       for(const len of [8,16,24])for(const side of [-1,1]){
         const x=m.x-dy*len*side,y=m.y+dx*len*side;
-        if(Math.hypot(h.x-x,h.y-y)>range||!DMap.hasLineOfSight(x,y,h.x,h.y,state.gates,state.map,radius))continue;
+        if(Math.hypot(h.x-x,h.y-y)>steamVision(state,x,y,h.x,h.y,range)||!DMap.hasLineOfSight(x,y,h.x,h.y,state.gates,state.map,radius))continue;
+        if(state.homeLevel&&m.strategy==="engage"&&m.order?.type==="hold"&&Math.hypot(x-m.homeX,y-m.homeY)>8*DMap.TILE)continue;
         if(startCoverPeek(state,m,x,y)){
           m.coverPeek.awaitShot=true;m.coverPeek.waitUntil=state.time+.35;
           m.autoTargetId=h.id;m.autoSightLost=0;m.orderStatus="掩体探身 · 准备攻击";return;
@@ -16541,6 +17129,7 @@
       const owner=state.monsters.find(m=>m.id===pr.ownerId&&m.bodyHp>0);
       if(owner&&owner.legId==="gold_leg"&&owner.legHp>0&&((owner.shockImbueUntil||0)>state.time||(owner.shockImbueCharges||0)>0)){
         pr.shockImbued=true;
+        pr.shockImbueScale=goldLegPowerScale(owner);
       }
     }
     const bombOrder=pr.from==="monster"&&state.monsters.find(m=>m.id===pr.ownerId)?.directionalOrder;
@@ -16643,9 +17232,15 @@
       state.fireZones.push({x:pr.x,y:pr.y,radius:65,fuse:.9,life:1.45,maxLife:1.45,
         friendly:false,reflected:(pr.reflectionCount||0)>0,dmg:pr.dmg,origin:"spell",
         heroAttackerId:pr.from==='hero'?pr.sourceId:null});
+      addBattleScar(state,'fire',pr.x,pr.y,Math.atan2(pr.vy||0,pr.vx||1),84);
       addFloatText(state,pr.x,pr.y-35,'🔥火球落点!','#ff7043',.9);
     }else if(pr.kind==='arrow_rain'){
       environmentAreaImpact(state,pr.x,pr.y,90,pr.dmg,'pierce',{water:false});
+      const baseAngle=Math.atan2(pr.vy||0,pr.vx||1);
+      for(let k=0;k<3;k++){
+        const a=baseAngle+(k-1)*0.22,dist=34+k*24,spread=(k-1)*1.7+0.4;
+        addBattleScar(state,'arrow',pr.x+Math.cos(spread)*dist,pr.y+Math.sin(spread)*dist,a,30);
+      }
       for(const m of state.monsters)if(m.bodyHp>0&&!m.awayOnRaid&&Math.hypot(m.x-pr.x,m.y-pr.y)<=90&&DMap.hasLineOfSight(pr.x,pr.y,m.x,m.y,state.gates,state.map)&&DMap.hasLineOfSight(pr.castX,pr.castY,m.x,m.y,state.gates,state.map))
         applyDamageToMonster(state,m,pr.dmg,'pierce',{heroAttackerId:pr.sourceId});
       state.shockWaves.push({x:pr.x,y:pr.y,radius:90,life:.28,max:.28,visual:'arrow_rain'});
@@ -16754,7 +17349,12 @@
   }
   function maybeElectrifyWaterFromPr(state,pr){
     if((pr.practice&&!(state.phase==="prep"&&!state.toyPreview))||(pr.profile!=="shock"&&!pr.shockImbued)||pr.profile==="fire")return;
-    if(electrifyConnectedWater(state,pr.x,pr.y,2,"projectile:"+(pr.ownerId||pr.sourceId||"shock"))>0){
+    let powerScale=1;
+    if(pr.profile!=="shock"&&pr.shockImbued){
+      powerScale=pr.shockImbueScale;
+      if(powerScale==null){const owner=state.monsters.find(m=>m.id===pr.ownerId);powerScale=owner?goldLegPowerScale(owner):1;}
+    }
+    if(electrifyConnectedWater(state,pr.x,pr.y,2,"projectile:"+(pr.ownerId||pr.sourceId||"shock"),1.8,{powerScale})>0){
       spawnCombatFx(state,pr.x,pr.y-12,"shock",pr.x,pr.y);
     }
   }
@@ -16785,12 +17385,14 @@
       // Reflected magic changes trajectory, NOT allegiance. A bounce can
       // strike the caster, other adventurers, our golems, or the owner.
       const ricochet=(pr.reflectionCount||0)>0;
-      const candidates=ricochet?
+      const scoutTarget=pr.prepScoutShot?prepScoutHazardTarget(state):null;
+      const candidates=pr.prepScoutShot?(scoutTarget?[scoutTarget]:[]):ricochet?
         [...state.heroes,...state.monsters,...(state.bossHp>0?[ownerCombatBody(state)]:[])]:
         pr.from==="monster"?(pr.friendlyFire?[...state.heroes,...state.monsters.filter(m=>m.id!==pr.ownerId),...(state.bossHp>0?[ownerCombatBody(state)]:[])]:state.heroes):
         state.bossHp>0?[...state.monsters,ownerCombatBody(state)]:state.monsters;
       for(const a of candidates){
-        if(a.isOwner){if(state.bossHp<=0)continue;}
+        if(a===scoutTarget){if(a.pitState)continue;}
+        else if(a.isOwner){if(state.bossHp<=0)continue;}
         else if(a.cls){if(!a.active||a.ko||a.hp<=0||a.maidenCage)continue;}
         else if(a.bodyHp<=0||a.awayOnRaid)continue;
         const t=segmentCircleEntry(x0,y0,x1,y1,a.x,a.y,a.radius+6);
@@ -16928,6 +17530,13 @@
       if(target&&(state.boulders||[]).includes(target)){
         hitBoulder(state,target,{dx:pr.vx,dy:pr.vy,damage:pr.dmg,sourceId:pr.sourceId||pr.ownerId});
         pr.life=0;continue;
+      }
+      // Scout interception shots use the regular swept projectile collision,
+      // but may only damage the live preparation scout, never the wave roster.
+      if(pr.prepScoutShot&&target===scoutTarget&&scoutTarget){
+        damagePrepScout(state,scoutTarget,pr.dmg,pr.scoutDamageSource||"blunt");
+        spawnCombatFx(state,scoutTarget.x,scoutTarget.y-18,"blunt",x0,y0-18);
+        emitSfx(state,"hit");pr.life=0;continue;
       }
       if(pr.practice){
         if(target||allyBlocked||wallT<=1||pr.life<=0||(pr.stopAtAim&&pr.remainingDistance<=.001)){
@@ -17454,7 +18063,7 @@
       if(weak.kind)log("weakness",{guard:g.id,actor:u?.m.id,kind:weak.kind,channel,amount:weak.damage});
       if(u&&channel!=="shock"&&u.shockUntil>t&&g.hp>0){
         log("attack",{actor:u.m.id,x:u.x,air:u.airborne,lift:u.flightAltitude,guard:g.id,to:g.x,channel:"shock",skill:"shock_imbue",targets:[g.id]});
-        hitGuard(g,Math.max(4,Math.round(damage*.45)),"shock");
+        hitGuard(g,Math.max(4,Math.round(damage*.45))*goldLegPowerScale(u.m),"shock");
       }
     };
     const airAim=(speed,spell)=>spell?Math.max(.04,.78*Math.exp(-speed/53)):Math.max(.05,.82*Math.exp(-speed/68));
@@ -17864,7 +18473,7 @@
         if(g){u.kickNext=t+3.5*skillCooldownFactor(m);raidHit(u,g,Math.max(4,Math.round(p.meta.atk*.75)),"blunt","backkick",360);g.control=Math.max(g.control||0,t+.35);}
       }
       if(m.legHp>0&&m.legId==="gold_leg"&&t>=(u.goldShockNext||0)){
-        u.shockUntil=Math.max(u.shockUntil||0,t+3);u.goldShockNext=t+6/goldPartAttackRate(m);
+        u.shockUntil=Math.max(u.shockUntil||0,t+3);u.goldShockNext=t+6/(goldPartAttackRate(m)*goldLegPowerScale(m));
       }
       if(m.headHp>0&&m.headId==="medusa_head"){
         const targets=guards.filter(g=>g.hp>0&&!g.altar&&!g.ballista&&t>=(g.petrifyImmuneUntil||0)&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&rangeDistance(g,u.x,u.airborne,u.flightAltitude)<=MEDUSA_RANGE&&Math.abs(g.x-u.x)>=20);
@@ -18433,7 +19042,9 @@
     const d=getRaidTarget(targetId);
     if(!d||!original.length)return null;
     const team=JSON.parse(JSON.stringify(original));
-    const snapshot={raidWins:{...(state.raidWins||{})}};
+    // Preserve campaign progression as well as repeat-raid reinforcements.
+    // The forecast must field the same garrison as the real sortie.
+    const snapshot={homeLevel:state.homeLevel,wave:state.wave,homeEncounter:state.homeEncounter,stageEncounter:state.stageEncounter,raidWins:{...(state.raidWins||{})}};
     const total=Math.max(1,Math.min(64,Math.floor(samples)||32));
     let done=0,success=0,full=0,loss=0,wipe=0,majorLoss=0,partLoss=0,gold=0,totalLost=0,rareLoss=0,damage=0;
     return {
@@ -18441,7 +19052,7 @@
       step(){
         if(done>=total)return false;
         let seed=(Math.imul(done+1,2654435761)^0x9e3779b9^Math.imul(raidGuardCount(snapshot,targetId),1664525))>>>0;
-        const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+        const rng=makeRaidRng(seed);
         const o=resolveGroupRaid(snapshot,d,team,rng,options);
         success+=o.gold>0;full+=o.gold>=d.baseGold;gold+=o.gold;
         const lost=o.results.filter(r=>r.dead||r.stranded).length;
@@ -18453,7 +19064,11 @@
       },
       result(){
         if(!done)return null;
-        const band=p=>p>=.8?"高":p>=.45?"中等":p>=.15?"低":"很低";
+        // A high rating requires strong evidence, not merely a bare majority
+        // of a small set of simulated sorties. Use a one-sided Wilson bound.
+        const band=p=>{const z=1.645,z2=z*z,n=done;
+          const lower=(p+z2/(2*n)-z*Math.sqrt(p*(1-p)/n+z2/(4*n*n)))/(1+z2/n);
+          return lower>=.8?"高":p>=.45?"中等":p>=.15?"低":"很低";};
         // Report the common severe outcome first; a rare total wipe
         // must not conceal a much more frequent partial loss.
         const common=done*.10;
@@ -18921,12 +19536,18 @@
     if(state.phase!=="battle")return {ok:false,reason:"只能在战斗中指定攻击目标"};
     const h=state.heroes.find(h=>h.id===id&&h.active&&!h.ko&&!h.escaped&&h.hp>0);
     if(!h)return {ok:false,reason:"请选择一名仍在战斗的勇者"};
+    // An explicit attack replaces an ordinary move, but cannot interrupt work,
+    // recovery or rest. Keep the existing stationary projectile mechanics.
+    if(state.homeLevel&&state.bossHp>0&&state.bossOrder?.path?.length&&!state.bossOrder.autoCombat&&
+       !state.bossPartRecovery&&!state.homeBossReturn&&!state.bossRest&&!state.bossSeat&&
+       state.homeSpinJob?.operatorId!=='boss'&&state.doorOperation?.actorId!=='boss')state.bossOrder=null;
     const dx=h.x-state.bossX,dy=h.y-state.bossY,d=Math.hypot(dx,dy);
     const r=setOwnerArcaneOrder(state,d>=4?h.x:state.bossX+4,d>=4?h.y:state.bossY);
     if(r.ok){state.bossArcaneOrder.targetHeroId=h.id;r.reason="已指定攻击目标";}
     return r;
   }
   function cancelOwnerArcaneOrder(state){
+    if(state.bossArcaneOrder?.targetHeroId&&state.bossOrder?.autoCombat)state.bossOrder=null;
     state.bossArcaneOrder=null;
     return {ok:true,reason:"已停止持续射击"};
   }
@@ -18955,7 +19576,7 @@
     const post=state.bossCombatPost||(state.bossCombatPost={x:state.bossX,y:state.bossY});
     const allowed=p=>Math.hypot(p.x-post.x,p.y-post.y)<=8*DMap.TILE;
     const dist=p=>Math.hypot(p.x-state.bossX,p.y-state.bossY);
-    const sight=p=>DMap.hasLineOfSight(state.bossX,state.bossY,p.x,p.y,state.gates,state.map);
+    const sight=p=>DMap.hasLineOfSight(state.bossX,state.bossY,p.x,p.y,state.gates,state.map,4);
     const live=h=>h.active&&!h.ko&&!h.escaped&&!h.retreating&&h.hp>0&&!h.maidenCage;
     const canAttack=h=>engage||h.guildMission==="hunt_owner"||h.ownerProvoked||dist(h)<2.2*DMap.TILE;
     const seen=state.heroes.filter(h=>live(h)&&canAttack(h)&&(!engage||allowed(h))&&dist(h)<=steamVision(state,state.bossX,state.bossY,h.x,h.y,6*DMap.TILE)&&sight(h)).sort((a,b)=>dist(a)-dist(b));
@@ -18984,6 +19605,12 @@
       }
       return;
     }
+    if(state.bossOrder?.cornerProbe&&state.bossOrder.path?.length)return;
+    if(!state.bossCombatMemory&&state.time>=(state.bossCornerCheckAt||0)){
+      state.bossCornerCheckAt=state.time+.35;
+      const p=localCombatCorner(state,{x:state.bossX,y:state.bossY,radius:20},6*DMap.TILE,allowed,live,4);
+      if(p){state.bossOrder={...p,path:[p],autoCombat:true,cornerProbe:true};state.bossCombatStatus="主动迎敌 · 搜索中";return;}
+    }
     const had=state.bossCombatTarget;state.bossCombatTarget=null;
     let memory=state.bossCombatMemory;
     if(memory?.kind==="seen"&&had){
@@ -19000,7 +19627,9 @@
       const d=dist(memory);
       if(d<=DMap.TILE*.32){memory.searchUntil??=state.time+3;if(state.bossOrder?.autoCombat)state.bossOrder=null;}
       else if(memory.searchUntil==null){
-        if(memory.lastDist==null||d<memory.lastDist-5){memory.progressAt=state.time;memory.lastDist=d;}
+        if(memory.lastDist==null||d<memory.lastDist-5||Math.hypot(state.bossX-(memory.lastX??state.bossX),state.bossY-(memory.lastY??state.bossY))>12){
+          memory.progressAt=state.time;memory.lastDist=d;memory.lastX=state.bossX;memory.lastY=state.bossY;
+        }
         if(state.time-memory.progressAt>=3){memory.searchUntil=state.time+3;if(state.bossOrder?.autoCombat)state.bossOrder=null;}
         else ownerAutoWalk(state,memory);
       }
@@ -19016,7 +19645,7 @@
   function stepOwnerArcaneOrder(state){
     const o=state.bossArcaneOrder;
     if(!o){stepOwnerAutoCombat(state);return;}
-    if(ownerArcaneBusy(state)||!["prep","battle"].includes(state.phase)||(state.phase==="prep"&&o.phase==="battle")){
+    if((o.targetHeroId?ownerAutoBusy(state):ownerArcaneBusy(state))||!["prep","battle"].includes(state.phase)||(state.phase==="prep"&&o.phase==="battle")){
       cancelOwnerArcaneOrder(state);return;
     }
     if(state.phase==="battle"&&state.paused)return;
@@ -19032,8 +19661,21 @@
       if(!h||state.phase!=="battle"){cancelOwnerArcaneOrder(state);return;}
       const dx=h.x-state.bossX,dy=h.y-state.bossY,d=Math.hypot(dx,dy);
       if(d>=4){o.dx=dx/d;o.dy=dy/d;}
-      // A locked target is not a homing projectile. Wait for an open shot.
-      if(d<4||d>OWNER_ARCANE_RANGE||!DMap.hasLineOfSight(state.bossX,state.bossY,h.x,h.y,state.gates,state.map))return;
+      // Explicit focus authorizes a physical approach to a blocked target.
+      // Keep the normal stance after the target is gone and never fire through walls.
+      const clear=DMap.hasLineOfSight(state.bossX,state.bossY,h.x,h.y,state.gates,state.map,4);
+      if(d>OWNER_ARCANE_RANGE||!clear){
+        const c=DMap.worldToCell(h.x,h.y);
+        const p=DMap.isPointWalkable(h.x,h.y,20,state.gates,state.map)?h:DMap.cellToWorld(c.c,c.r);
+        const corner=localCombatCorner(state,{x:state.bossX,y:state.bossY,radius:20},OWNER_ARCANE_RANGE,()=>true,q=>q===h,4);
+        if(corner)state.bossOrder={...corner,path:[corner],autoCombat:true,cornerProbe:true};
+        else ownerAutoWalk(state,p,false);
+        state.bossCombatStatus="追击指定目标";
+        return;
+      }
+      if(state.bossOrder?.autoCombat)state.bossOrder=null;
+      state.bossCombatStatus="正在攻击指定目标";
+      if(d<4)return;
     }
     // Repeat orders keep firing during prep; practice projectiles are harmless to units.
     if((state.bossAimCd||0)>0)return;
@@ -20155,9 +20797,7 @@
     catchSweptPitEntries(state,floorCarryStart,state.heroes,false);
     for(const item of state.pickups||[])stepIceImpulse(state,item,dt,item.radius||10,ICE_LOOSE_DRAG);
     stepHomeBathLava(state,dt);
-    // Treasury loss pauses for the player's decision *before* wave
-    // settlement can turn the same frame into a new preparation round.
-    if(state.treasureChoicePending)return;
+    // Treasury loss does not interrupt simulation or wave settlement.
     if(state.homeLevel){
       resolveHomeUnitBodies(state,oldHero,oldMonster);
       checkGuildTrafficProgress(state);
@@ -20222,8 +20862,10 @@
       return;
     }
 
-    if(state.phase==="battle"&&state.homeSalvageLessonPending)return;
+    if(state.homeSalvageLessonPending&&!state.corpses.some(cp=>state.homeSalvageLessonPending.ids.includes(cp.id)&&cp.hp>0&&!cp.ashed))state.homeSalvageLessonPending=null;
     if (state.phase === "battle" && state.heroes.length === 0) {
+      state.homeSalvageLessonPending=null;
+      state.treasureChoicePending=false;
       if(state.tacticsLab===true){state.phase="lab_finished";state.paused=true;return;}
       if(state.flatMechanics)resetFreeStones(state);
       if(state.homeLevel){
@@ -20661,6 +21303,31 @@
       if(near(m.originX+Math.cos(m.railAngle)*d,m.originY+Math.sin(m.railAngle)*d))return true;
     return false;
   }
+  // A cleared masonry tile is ordinary floor, not protected terrain.
+  // Preserve real archways, entrances, fixtures and closed rock/expansion cells.
+  function ordinaryHomeFloor(state,t){
+    return Boolean(state.homeLevel&&t&&!t.wall&&!t.rockWing&&!t.fixtureId&&!t.furnitureId&&
+      !t.geothermalSite&&!t.generatorId&&t.c>0&&t.r>0&&t.c<state.map.cols-1&&t.r<state.map.rows-1&&
+      !['south_entry','east_entry'].includes(t.homeRoom)&&!['entrance','sanctum'].includes(t.zone)&&
+      !(t.homeRoom==='door'&&t.homeName!=='开凿通道')&&
+      !state.gates.some(g=>g.frontDoor&&t.c*DMap.TILE<g.x+g.w&&(t.c+1)*DMap.TILE>g.x&&t.r*DMap.TILE<g.y+g.h&&(t.r+1)*DMap.TILE>g.y));
+  }
+  function normalizeOpenedHomeFloor(state,t){
+    if(!ordinaryHomeFloor(state,t))return false;
+    const changed=Boolean(t.fixed||t.bedrock||t.destroyedWall?.restoreFixed);
+    t.fixed=false;t.bedrock=false;
+    if(t.destroyedWall)t.destroyedWall.restoreFixed=false;
+    return changed;
+  }
+  function normalizeHomeConstructionFloors(state){
+    if(!state.homeLevel)return;
+    let changed=false;
+    for(const row of state.map.tiles)for(const t of row){
+      if(!t.wall&&t.homeRoom==='door'&&t.homeName==='开凿通道'&&state.map.wingTerrainRevision?.southContour>=2&&!t.rockWing)t.homePerimeterInitialized=true;
+      if(normalizeOpenedHomeFloor(state,t))changed=true;
+    }
+    if(changed)state.map.wallsVersion++;
+  }
   function doorwayFloor(state,t){
     if(!t||t.wall||t.fixtureId||t.furnitureId||t.c<=0||t.r<=0||t.c>=state.map.cols-1||t.r>=state.map.rows-1)return false;
     return Boolean(state.homeLevel&&(t.homeRoom==="door"||demolishedFrontDoorCell(state,t.c,t.r))||
@@ -20707,6 +21374,7 @@
     if (!cell) return { ok: false, reason: "超出地图范围" };
     if(cell.geothermalSite)return {ok:false,reason:"天然熔岩裂隙仅用于地热发电"};
     if (cell.furnitureId) {
+      if(material!=="demolish")return {ok:false,reason:"已有墙体或家具"};
       if(!state.homeLevel)return {ok:false,reason:"迎敌时不能施工，先守住这一批"};
       if(!state.map.homeFurniture.find(f=>f.id===cell.furnitureId&&!f.removed))return {ok:false,reason:"这件家具已经拆除了"};
       if(state.bossSeat?.chairId===cell.furnitureId||state.monsters.some(m=>m.bodyHp>0&&m.seat?.chairId===cell.furnitureId))return {ok:false,reason:"座椅上或路上有人，请让他先起身再拆除"};
@@ -20714,7 +21382,15 @@
     }
     if((state.toyPistons||[]).some(p=>p.c===c&&p.r===r))
       return {ok:false,reason:"此格为活塞机械底座，请用【单格活塞】工具拆除"};
-    const interiorDoor=state.homeLevel&&cell.homeRoom==='door'&&!state.gates.some(g=>g.frontDoor&&c>=g.c&&c<g.c+Math.ceil(g.w/DMap.TILE)&&r>=g.r&&r<g.r+Math.ceil(g.h/DMap.TILE));
+    // Old saves can contain cleared masonry with only the legacy fixed flag,
+    // or a stale bedrock flag. A physically open interior floor does not need
+    // a historical perimeter marker to accept construction. Keep actual rock,
+    // unopened wings, fixtures, map edges and designated entrances protected.
+    const interiorDoor=state.homeLevel&&!cell.wall&&
+      (cell.fixed||cell.bedrock||cell.homeRoom==='door'||cell.homePerimeterInitialized||cell.southContourInitialized)&&
+      !cell.rockWing&&!cell.fixtureId&&!['south_entry','east_entry'].includes(cell.homeRoom)&&
+      !['entrance','sanctum'].includes(cell.zone)&&c>0&&r>0&&c<state.map.cols-1&&r<state.map.rows-1&&
+      !state.gates.some(g=>g.frontDoor&&c*DMap.TILE<g.x+g.w&&(c+1)*DMap.TILE>g.x&&r*DMap.TILE<g.y+g.h&&(r+1)*DMap.TILE>g.y);
     if(material==="demolish"&&!cell.wall){
       if(cell.destroyedWall)return {ok:true,action:"forgotten",cell,c,r};
       return {ok:false,reason:"请点击要拆除的墙体或家具"};
@@ -20722,7 +21398,8 @@
     if(cell.wall&&!canDemolishWall(state,cell))return {ok:false,reason:"天然岩层、地图边界与固定设施不可拆除"};
     if (cell.fixed&&!interiorDoor&&!cell.wall) return { ok: false, reason: "固定区域不可施工" };
 
-    if(cell.wall)return {ok:true,action:"removed",cell,c,r};
+    if(cell.wall)return material==="demolish"?{ok:true,action:"removed",cell,c,r}:{ok:false,reason:"已有墙体或家具"};
+    if(cell.bedrock&&!interiorDoor||cell.rockWing||cell.fixtureId||c===0||r===0||c===state.map.cols-1||r===state.map.rows-1)return {ok:false,reason:"固定区域不可施工"};
     if(cell.conveyor)return {ok:false,reason:"请先拆除动力地板"};
     const occ = isCellOccupiedByEntity(state, c, r);
     if (occ) return { ok: false, reason: occ };
@@ -20842,6 +21519,7 @@
       Object.assign(t,{wall:true,fixed:false,playerBuilt:true,buildMaterial:a.buildMaterial||"stone",wallHp:a.wallHp??100,maxWallHp:a.maxWallHp??100});
       for(const k of fields)if(k in a){t[k]=a[k];delete a[k];}
       a.wall=false;a.fixed=!!a.restoreFixed;delete a.restoreFixed;delete a.playerBuilt;delete a.destroyedWall;
+      normalizeOpenedHomeFloor(state,a);
       state.map.hasPlayerConstruction=true;spillWaterFromOpening(state,[{c:a.c,r:a.r}]);
     }else if(source.kind==="furniture"){
       const f=q.f;clearFurnitureTiles(state,f);Object.assign(f,{c,r});
@@ -20876,6 +21554,7 @@
       delete cell.wallHp;delete cell.maxWallHp;delete cell.playerBuilt;delete cell.buildMaterial;
       delete cell.frostUntil;delete cell.heatUntil;delete cell.sooted;
       if(cell.restoreFixed){cell.fixed=true;delete cell.restoreFixed;}
+      normalizeOpenedHomeFloor(state,cell);
       state.map.wallsVersion++;
       spillWaterFromOpening(state,[{c,r}]);
       if(!reusable)state.bricks=(state.bricks||0)+1;
@@ -20908,7 +21587,7 @@
     cell.buildMaterial=wooden?"wood":"stone";
     cell.maxWallHp=wooden?40:100;cell.wallHp=Math.min(cell.maxWallHp,reused?.hp??cell.maxWallHp);
     delete cell.frostUntil;delete cell.sooted;
-    if(interiorDoor){cell.restoreFixed=true;cell.fixed=false;}
+    if(interiorDoor){cell.restoreFixed=!ordinaryHomeFloor(state,{...cell,wall:false});cell.fixed=false;cell.bedrock=false;}
     addLog(state,wooden?`🪵 在 (${c},${r}) 搭建木制路障（-${brickCost}建材，40耐久）。`:
       `🧱 在 (${c},${r}) 砌筑石墙（-${brickCost}建材 / -${goldCost}金，${cell.wallHp}耐久）。`);
     return {ok:true,action:"built",material:cell.buildMaterial,c,r};
@@ -21978,6 +22657,7 @@
     retirePoisonGasTrap(state);
     retireCoronaSetBonuses(state);
     state.flatMechanics=true;
+    normalizeHomeConstructionFloors(state);
     migrateUnifiedPits(state);
     for(const tr of state.traps||[]){tr.mode="instant";if(tr.type==="t_mimic")tr.mimicHp=tr.integrity===0?0:Math.min(MIMIC_HP,tr.mimicHp??MIMIC_HP);}
     for(const item of state.recoveredConstruction?.t_mimic||[])item.mimicHp=Math.min(MIMIC_HP,item.mimicHp??MIMIC_HP);
@@ -23047,9 +23727,11 @@
     // Visit cell centres before turning, including the starting cell. This avoids
     // cutting a blocked corner when a command starts near the edge of a tile.
     const path = cells.map(p => ({ x: p.x, y: p.y }));
-    if (DMap.hasLineOfSight(m.x, m.y, x, y, state.gates, state.map)) {
+    // In flat mechanics the swept body test above is authoritative, even
+    // within a single tile: a diagonal wall corner can obstruct the radius.
+    if (!state.flatMechanics && DMap.hasLineOfSight(m.x, m.y, x, y, state.gates, state.map)) {
       const start = DMap.worldToCell(m.x, m.y), end = DMap.worldToCell(x, y);
-      if (!mechanical&&start.c === end.c && start.r === end.r) return [{ x, y }];
+      if (start.c === end.c && start.r === end.r) return [{ x, y }];
     }
     if(Math.hypot(path.at(-1).x-x,path.at(-1).y-y)>.001)path.push({ x, y });
     if(state.flatMechanics){
@@ -23066,6 +23748,31 @@
       return simplified;
     }
     return path;
+  }
+
+  // A designated target is not a movement destination. A smaller hero may
+  // stand next to masonry or inside a hazard which the golem cannot occupy.
+  function attackCommandPath(state,m,meta,x,y,origin=m){
+    const range=meta.effectiveRange||meta.b.range;
+    const within=p=>state.homeLevel||Math.hypot(p.x-origin.x,p.y-origin.y)<=COMMAND_CHASE_RADIUS;
+    const direct=commandPath(state,m,x,y);
+    if(direct.length&&direct.every(within))return direct;
+    const blocked=commandBlockedFloors(state,m),candidates=[];
+    const toward=Math.atan2(m.y-y,m.x-x);
+    for(const r of [range*.82,range*.48,range*.96])for(let i=0;i<16;i++){
+      const a=toward+i*Math.PI/8,p={x:x+Math.cos(a)*r,y:y+Math.sin(a)*r};
+      const cell=DMap.worldToCell(p.x,p.y);
+      if(!within(p)||blocked?.has(cell.c+','+cell.r)||!DMap.isPointWalkable(p.x,p.y,m.radius+2,state.gates,state.map)||
+         !DMap.hasLineOfSight(p.x,p.y,x,y,state.gates,state.map))continue;
+      candidates.push(p);
+    }
+    candidates.sort((a,b)=>Math.hypot(a.x-m.x,a.y-m.y)-Math.hypot(b.x-m.x,b.y-m.y));
+    for(const p of candidates)if(commandSweepClear(state,m,m.x,m.y,p.x,p.y,blocked,.75))return [p];
+    for(const p of candidates.slice(0,12)){
+      const path=commandPath(state,m,p.x,p.y);
+      if(path.length&&path.every(within))return path;
+    }
+    return [];
   }
 
   function holdMonster(m, x = m.x, y = m.y) {
@@ -23761,7 +24468,7 @@
     if(state.toyPreview){state.toyPreview=false;resetToyPreview(state);}
     if (state.phase !== "prep" && state.phase !== "battle") return { ok: false, reason: "仅在布防或战斗时可下令" };
     const m = state.monsters.find(x => x.id === monsterId && x.bodyHp > 0 && !x.awayOnRaid);
-    if (!m||m.ceilingRailId) return { ok: false, reason: "请先选中一只未挂载的在场魔偶" };
+    if (!m||m.ceilingRailId) return { ok: false, reason: "请选择在场的存活魔偶" };
     if(m.machineDuty)return {ok:false,reason:"正在摇奖，完成后会恢复原任务"};
     if(!m.nativeKind&&m.headHp<=0)return {ok:false,reason:"失去头部 · 失能"};
     m.coverPeek=null;
@@ -23855,12 +24562,13 @@
       const meta = computeMonsterMeta(m.headHp > 0 ? m.headId : null, m.bodyId, m.legHp > 0 ? m.legId : null, m, state.map);
       const canFire = target && Math.hypot(x - m.x, y - m.y) <= (meta.effectiveRange || meta.b.range) && DMap.hasLineOfSight(m.x, m.y, x, y, state.gates, state.map);
       if(target&&m.legHp<=0&&!canFire)return {ok:false,reason:"断腿魔偶不能追击敌人；仍可右键地面尝试爬行"};
-      path = target&&m.legHp<=0?[]:commandPath(state, m, x, y);
+      path = canFire?[]:target?attackCommandPath(state,m,meta,x,y):commandPath(state,m,x,y);
       if (!path.length && !canFire) {
         const door=state.frontDoor;
         if(state.phase==="prep"&&door?.closed&&!door.demolished){
           const gates=state.gates.map(g=>g.id===door.id?{...g,closed:false}:g);
-          if(commandPath({...state,gates},m,x,y).length)return {ok:false,reason:"大门已关闭，请先打开大门"};
+          const openState={...state,gates};
+          if((target?attackCommandPath(openState,m,meta,x,y):commandPath(openState,m,x,y)).length)return {ok:false,reason:"大门已关闭，请先打开大门"};
         }
         return { ok: false, reason: "没有可达路径，墙体、圆石或机关挡住了道路" };
       }
@@ -23871,7 +24579,7 @@
     m.anchorVolley=null;m.pendingStrike=null;m.clawSortie=null;m.batSortie=null;m.wheelRush=null;m.springPounce=null;m.maidenSwoop=null;m.spiderFlankGoal=null;
     const postStance=m.order?.resumeStance||m.strategy;
     const priorPost={x:m.order?.resumePostX??m.homeX,y:m.order?.resumePostY??m.homeY};
-    if (state.homeLevel) {state.homeHasOrdered = true;m.localCombat=true;m.strategy=type==="hold"?"guard":type==="attack"?"free":postStance==="engage"?"engage":"guard";m.patrolPoints=[];m.patrolRoute=[];m.roamPoint=null;}
+    if (state.homeLevel) {state.homeHasOrdered = true;m.localCombat=true;m.strategy=type==="hold"?"guard":type==="attack"?"engage":postStance==="engage"?"engage":"guard";m.patrolPoints=[];m.patrolRoute=[];m.roamPoint=null;}
     m.seat=null;
     releaseWarehouse(m);
     m.marchingToPost = false;
@@ -23886,7 +24594,7 @@
       m.vx=0;m.vy=0;
     }
     if (type !== "hold") {
-      m.order = { type:willCrawl?"crawl":type, x, y, targetId: target ? target.id : null, originX: m.x, originY: m.y, ...(type==="attack"?{resumeStance:postStance==="engage"?"engage":"guard",resumePostX:priorPost.x,resumePostY:priorPost.y}:{}) };
+      m.order = { type:willCrawl?"crawl":type, x, y, targetId: target ? target.id : null, originX: m.x, originY: m.y, ...(type==="attack"?{resumeStance:state.homeLevel||postStance==="engage"?"engage":"guard",resumePostX:priorPost.x,resumePostY:priorPost.y}:{}) };
       m.orderPath = path;
       m.orderStatus = willCrawl?"双臂慢爬 · 只要躯干存活就可持续":type === "move" ? "移动中" : state.homeLevel?"追击指定目标":"优先攻击 · 最多追击 6 格";
     }
@@ -23899,14 +24607,16 @@
     return { ok: true };
   }
 
-  function walkOrderPath(state, m, meta, dt, x, y, allowed=null) {
+  function walkOrderPath(state, m, meta, dt, x, y, allowed=null,attack=false) {
     if(frozenMovement(m))return false;
     m.orderRepath = Math.max(0, (m.orderRepath || 0) - dt);
     const last = m.orderPath && m.orderPath[m.orderPath.length - 1];
-    if (!last || (m.orderRepath === 0 && Math.hypot(last.x - x, last.y - y) > 24) ||
+    const tracked=attack?m.order:last;
+    if (!last || (m.orderRepath === 0 && Math.hypot(tracked.x - x, tracked.y - y) > 24) ||
         !DMap.isPointWalkable(m.orderPath[0].x, m.orderPath[0].y, state.flatMechanics?m.radius:m.radius+2, state.gates, state.map)) {
       if (m.orderRepath > 0 && !last) return false;
-      m.orderPath = commandPath(state, m, x, y);
+      m.orderPath = attack?attackCommandPath(state,m,meta,x,y,{x:m.order.originX,y:m.order.originY}):commandPath(state,m,x,y);
+      if(attack){m.order.x=x;m.order.y=y;}
       // Both explicit and autonomous pursuit must advance from the current
       // position instead of returning to the tile centre on every replan.
       // Sweep the real collision shape before skipping any waypoint, so
@@ -24470,16 +25180,17 @@
     if(!installSlot&&cargoSpeedFactor(m)===0)m.orderStatus+=" · ⚠超重，必须丢弃";
   }
   function stepHeroAmpPickups(state){
-    if(state.phase!=="battle")return;
+    if(state.phase!=="battle"||!state.pickups.some(p=>p.ampDrop))return;
     for(const h of state.heroes){
       if(!h.active||h.ko||h.hp<=0||h.retreating||(h.ampSlots||[]).length>=AMP_MAX_SLOTS)continue;
-      const eligible=AMP_DEFS.filter(d=>
-        !d.ampMagic||["mage","cleric"].includes(h.cls)).filter(d=>
-        !d.ampRanged||h.cls==="ranger").filter(d=>
-        !d.ampPhysical||!["mage","cleric","ranger"].includes(h.cls));
       for(const p of state.pickups){
         if(!p.ampDrop||Math.hypot(h.x-p.x,h.y-p.y)>34)continue;
-        const i=p.items.findIndex(item=>eligible.some(d=>d.id===(item?.id||item)));
+        const i=p.items.findIndex(item=>{
+          const d=ampDefById.get(item?.id||item);
+          return d&&(!d.ampMagic||h.cls==="mage"||h.cls==="cleric")&&
+            (!d.ampRanged||h.cls==="ranger")&&
+            (!d.ampPhysical||!["mage","cleric","ranger"].includes(h.cls));
+        });
         if(i<0)continue;
         const raw=p.items.splice(i,1)[0],id=raw.id||raw;
         const amp={id,uid:raw.uid||nextId(state,"lt")};
@@ -24632,6 +25343,18 @@
     noticeGolemReassembly(state,m);
     return true;
   }
+  // Expire manual focus before cover/animation/skill early returns.
+  function finishInvalidMonsterAttack(state,m){
+    const o=m.order;
+    if(o?.type!=="attack"||state.heroes.some(h=>h.id===o.targetId&&h.active&&!h.ko&&!h.escaped&&h.hp>0))return false;
+    m.anchorVolley=null;m.pendingStrike=null;
+    m.strategy=state.homeLevel?"engage":o.resumeStance||"guard";
+    const returnToPost=state.homeLevel&&m.strategy==="engage";
+    holdMonster(m,returnToPost?(o.resumePostX??o.originX):state.homeLevel?m.x:o.originX,returnToPost?(o.resumePostY??o.originY):state.homeLevel?m.y:o.originY);
+    m.targetRecheckAt=0;m.autoSightLost=0;
+    m.orderStatus=returnToPost?"主动迎敌 · 返回驻点":"目标结束 · 原地驻守";
+    return true;
+  }
   function stepMonsterOrder(state, m, meta, dt) {
     const mFrozenMove=frozenMovement(m)||(m.frozenUntil||0)>state.time;
     if(mFrozenMove){
@@ -24760,13 +25483,7 @@
       holdMonster(m);m.orderStatus="旧友军交战命令已取消 · 原地驻守";
       return true;
     }
-    if(o.type==="attack"&&!state.heroes.some(h=>h.id===o.targetId&&h.active&&!h.ko&&!h.escaped&&h.hp>0)){
-      m.anchorVolley=null;m.pendingStrike=null;
-      m.strategy=o.resumeStance||"guard";
-      const returnToPost=state.homeLevel&&m.strategy==="engage";
-      holdMonster(m,returnToPost?(o.resumePostX??o.originX):state.homeLevel?m.x:o.originX,returnToPost?(o.resumePostY??o.originY):state.homeLevel?m.y:o.originY);
-      m.orderStatus=returnToPost?"主动迎敌 · 返回驻点":"目标结束 · 原地驻守";return true;
-    }
+    if(finishInvalidMonsterAttack(state,m))return false;
     if(m.anchorVolley&&["hold","attack"].includes(o.type)){m.orderPath=[];return true;}
     if (o.type === "attack") {
       const h = state.heroes.find(h => h.id === o.targetId && h.active && !h.ko && h.hp > 0);
@@ -24806,7 +25523,7 @@
             (m.legId==="wheel"&&m.legHp>0?172:range*.72):range*.8;
           if(!hasAirworthyWings(m,meta)&&distance>aim+10&&
              !m.anchorVolley){
-            walkOrderPath(state,m,meta,dt,h.x,h.y);
+            walkOrderPath(state,m,meta,dt,h.x,h.y,null,true);
             if(m.bodyId==="goblin"&&Math.hypot(h.x-m.x,h.y-m.y)<=range)return false;
             m.orderStatus="靠近适合的攻击距离";
             return true;
@@ -24828,7 +25545,7 @@
             m.x+=(h.x-m.x)/distance*step;m.y+=(h.y-m.y)/distance*step;m.orderStatus="追击指定目标";return true;
           }
         }
-        walkOrderPath(state, m, meta, dt, h.x, h.y);
+        walkOrderPath(state, m, meta, dt, h.x, h.y,null,true);
         if (m.orderPath.length) m.orderStatus = state.homeLevel?"追击指定目标":"接近指定目标 · 最多追击 6 格";
         // Only throwable torso attacks can fire during actual approach.
         return !(m.bodyId==="goblin"&&clear&&Math.hypot(h.x-m.x,h.y-m.y)<=range);
@@ -24929,6 +25646,19 @@
       walkOrderPath(state,m,meta,dt,seen.x,seen.y,allowed);
       m.orderStatus="主动迎敌 · 追击";return true;
     }
+    if(m.engageMemory?.kind==="corner"&&m.orderPath?.length){
+      const p=m.engageMemory;walkOrderPath(state,m,meta,dt,p.x,p.y,allowed);return true;
+    }
+    if(!m.engageMemory&&!m.coverPeek&&m.legHp>0&&meta.spd>0&&state.time>=(m.cornerCheckAt||0)){
+      m.cornerCheckAt=state.time+.35;
+      const p=localCombatCorner(state,m,notice,allowed,living);
+      if(p){
+        m.engageMemory={...p,kind:"corner",progressAt:state.time,lastDist:null,searchUntil:null};
+        m.orderPath=[p];m.orderRepath=.4;
+        walkOrderPath(state,m,meta,dt,p.x,p.y,allowed);
+        m.orderStatus="主动迎敌 · 搜索中";return true;
+      }
+    }
     const hadTarget=m.autoTargetId;
     m.autoTargetId=null;
     let memory=m.engageMemory;
@@ -24946,7 +25676,9 @@
       const d=dist(memory);
       if(d<=DMap.TILE*.32){memory.searchUntil??=state.time+3;m.orderPath=[];}
       else if(memory.searchUntil==null&&m.legHp>0&&meta.spd>0){
-        if(memory.lastDist==null||d<memory.lastDist-5){memory.progressAt=state.time;memory.lastDist=d;}
+        if(memory.lastDist==null||d<memory.lastDist-5||Math.hypot(m.x-(memory.lastX??m.x),m.y-(memory.lastY??m.y))>12){
+          memory.progressAt=state.time;memory.lastDist=d;memory.lastX=m.x;memory.lastY=m.y;
+        }
         if(state.time-memory.progressAt>=3)memory.searchUntil=state.time+3;
         else walkOrderPath(state,m,meta,dt,memory.x,memory.y,allowed);
       }else if(memory.searchUntil==null)memory.searchUntil=state.time+3;
@@ -25286,6 +26018,18 @@
     });
   }
   const HOME_MATERIAL_SALE_PRICE=Object.freeze({material:1});
+  const HOME_MATERIAL_BUY_PRICE=Object.freeze({material:3});
+  function buyHomeMaterial(state,kind,count){
+    if(!state.homeLevel||state.phase!=="intermission")return {ok:false,reason:"只能在关间商店购买建材"};
+    if(state.raid?.status==="running")return {ok:false,reason:"请等派遣结束"};
+    if(kind!=="material"||!Number.isSafeInteger(count)||count<=0)return {ok:false,reason:"请选择有效购买数量"};
+    const cost=count*HOME_MATERIAL_BUY_PRICE.material,stock=state.bricks||0;
+    if(!Number.isSafeInteger(cost)||!Number.isSafeInteger(stock+count))return {ok:false,reason:"购买数量超出范围"};
+    if(cost>state.gold)return {ok:false,reason:"金币不足"};
+    state.gold-=cost;state.bricks=stock+count;
+    addLog(state,`购买${count}份建材，花费${cost}金。`);
+    return {ok:true,count,cost};
+  }
   function sellHomeMaterial(state,kind,count){
     if(!state.homeLevel||state.phase!=="intermission")return {ok:false,reason:"只能在关间商店出售建材"};
     if(state.raid?.status==="running")return {ok:false,reason:"请等派遣结束"};
@@ -25757,7 +26501,7 @@
         return {entry,monster:null};
       }
       const p=homeSpawnPoint(state),m=createMonster(h,b,l,p.x,p.y,nextId(state,"m"),state.map);
-      m.localCombat=true;m.strategy="guard";m.orderStatus=reason+" · 驻守";
+      m.localCombat=true;m.strategy="engage";m.orderStatus="主动迎敌 · 警戒";
       state.monsters.push(m);return {entry,monster:m};
     };
     state.gold-=cost;state.freeSpins=Math.max(0,(state.freeSpins||0)-useFree);
@@ -25875,7 +26619,7 @@
       state.homeDraws++;
       const p = state.map.machineSpawns[first ? 0 : 1];
       const monster = createMonster(h, b, l, p.x, p.y, nextId(state, "m"), state.map);
-      monster.ambushReady = false;monster.localCombat=true;monster.strategy="guard";monster.orderStatus="原地驻守";
+      monster.ambushReady = false;monster.localCombat=true;monster.strategy="engage";monster.orderStatus="主动迎敌 · 警戒";
       state.monsters.push(monster);
       state.bench = { headId: h, bodyId: b, legId: l };
       return { ok: true, count: 1, monster, goldSpent: SPIN_COST, jackpotLevel: 0, jackpotPool:getJackpotPool(state), jackpotAwarded:0, entries: [] };
@@ -26126,7 +26870,7 @@
       if(Object.values(parts).some(p=>p.used))m.shield=0;
       state.benchPartUids={};
     }
-    if(state.homeLevel){m.localCombat=true;m.strategy="guard";m.orderStatus="原地驻守";}
+    if(state.homeLevel){m.localCombat=true;m.strategy="engage";m.orderStatus="主动迎敌 · 警戒";}
     state.monsters.push(m);
     syncBenchFromQueueOrInventory(state, headId, bodyId, legId);
 
@@ -26827,7 +27571,7 @@
     // the unscanned interior is safe. Keep deception by later rebuilding viable.
     sc.weakestEntry=score<PREP_SCOUT_WEAK_SCORE&&sc.surveyCoverage>0?side:null;
     sc.strongestEntry=null;sc.status="fleeing";
-    addFloatText(state,sc.x,sc.y-38,`🔮 探测${Math.round((sc.surveyCoverage||0)*100)}%·撤退待回报`,"#d99bff",1.6);
+    addFloatText(state,sc.x,sc.y-38,`🔮 探测${Math.round((sc.surveyCoverage||0)*100)}%·完成撤退`,"#d99bff",1.6);
   }
   const PREP_SCOUT_DELAY=20,PREP_SCOUT_SCAN=15,PREP_SCOUT_SPEED=100,PREP_SCOUT_RETREAT=1.15;
   const PREP_SCOUT_WEAK_SCORE=60;
@@ -26975,9 +27719,32 @@
     addFloatText(state,sc.x,sc.y-28,"-"+Math.round(dmg),"#ff8a7a",.8);
     if(sc.hp<=0)finishDefeatedPrepScout(state,sc);
   }
+  function completePrepScoutReport(state,sc){
+    state.prepScoutReport={
+      level:sc.level,status:"escaped",
+      snapshot:sc.snapshot,observedEntry:sc.observedEntry,observer:sc.observer,
+      weakestEntry:sc.weakestEntry,
+      strongestEntry:sc.strongestEntry,
+      defenseIntel:sc.defenseIntel,
+      coverage:sc.surveyCoverage||0,reportedAt:state.prepHazardTime||0,
+      surveyedCells:Object.keys(sc.surveyCells||{})
+    };
+    rememberRaidObjectives(state);
+    applyPrepScoutEquipment(state);
+    stopPrepScoutInterceptors(state);
+  }
   function finishDefeatedPrepScout(state,sc){
     if(sc.status==="intercepted"||sc.status==="escaped")return;
     state.lastPrepScoutDefeat={level:sc.level,source:sc.lastDamageSource||"unknown",category:sc.lastDamageCategory||null};
+    if(sc.status==="fleeing"){
+      sc.status="escaped";sc.hp=0;sc.active=false;sc.pitState=null;sc.scoutDrink=null;
+      sc.bolt=null;sc.scanAfterglow=0;
+      sc.returnTime=1.4;sc.returnReason="defeated";
+      completePrepScoutReport(state,sc);
+      addLog(state,sc.weakestEntry?`🔮 探子撤退途中被击退，但情报已传回：【${homeEntryLabel(sc.observedEntry)}】防线较弱。`:`🔮 探子撤退途中被击退，但情报已传回：【${homeEntryLabel(sc.observedEntry)}】有防备，敌军维持分路进攻。`);
+      addFloatText(state,sc.x,sc.y-36,"🔮 情报已传回","#ffb36b",1.8);
+      return;
+    }
     sc.status="intercepted";sc.hp=0;sc.active=false;sc.pitState=null;sc.scoutDrink=null;
     delete sc.defenseIntel;sc.bolt=null;sc.scanAfterglow=0;
     sc.returnTime=1.4;sc.returnReason="defeated";
@@ -26985,6 +27752,14 @@
     stopPrepScoutInterceptors(state);
     addLog(state,"⚔ 探子被打回城！获得 +15 金币，敌军失去最新情报，将分散进攻各入口。");
     addFloatText(state,sc.x,sc.y-36,"⚔ 拦截成功 +15金","#8cffb3",1.8);
+  }
+  function launchPrepScoutShot(state,sc,x,y,ownerId,kind,damage,source){
+    const dx=sc.x-x,dy=sc.y-y,dist=Math.hypot(dx,dy);
+    const vx=dist>1e-6?dx/dist:1,vy=dist>1e-6?dy/dist:0;
+    return launchProjectile(state,{id:nextId(state,"p"),from:"monster",kind,profile:"blunt",
+      x,y,vx:vx*480,vy:vy*480,muzzleDistance:0,renderLift:22,life:(dist+30)/480,
+      dmg:damage,ownerId,color:ownerId==="boss"?"#c89bff":"#c4d7ff",
+      practice:true,prepScoutShot:true,scoutDamageSource:source});
   }
   function stepPrepScout(state,dt){
     if(!state.homeLevel||state.labId||dt<=0)return;
@@ -27056,7 +27831,16 @@
       if(m.headHp>0&&dist<=reach&&m.scoutAtkCd<=0&&m.stunned<=0&&!m.pitState&&!m.machineDuty&&!m.seat&&!m.inWarehouse&&!isPartFrozen(m,"body")&&DMap.hasLineOfSight(m.x,m.y,sc.x,sc.y,state.gates,state.map)){
         turnGolemToward(state,m,sc.x,sc.y);
         const dmg=Math.max(8,Math.round(meta.atk*1.1));
-        damagePrepScout(state,sc,dmg,"blunt");
+        if(reach>=110){
+          const kind=meta.b.id==="crossbow"?"anchor_volley_bolt":meta.b.id==="goblin"?"goblin_dagger":"maiden_chain";
+          const shot=launchPrepScoutShot(state,sc,m.x,m.y,m.id,kind,dmg,"blunt");
+          if(shot)markMonsterVisual(state,m,"attack","shot",{dirX:(sc.x-m.x)/(dist||1),dirY:(sc.y-m.y)/(dist||1)});
+        }else{
+          markMonsterVisual(state,m,"attack","melee");
+          spawnCombatFx(state,sc.x,sc.y-18,"swing_blunt",m.x,m.y-18);
+          damagePrepScout(state,sc,dmg,"blunt");
+          emitSfx(state,"hit");
+        }
         m.scoutAtkCd=Math.max(0.45,Math.min(1.1,meta.cd));
       }
     }
@@ -27064,11 +27848,11 @@
       const path=DMap.findCellPath(state.bossX,state.bossY,sc.x,sc.y,state.gates,state.map);
       if(path.length){state.bossOrder.x=sc.x;state.bossOrder.y=sc.y;state.bossOrder.path=path.map(p=>({x:p.x,y:p.y}));}
     }
-    if(state.bossHp>0&&Math.hypot(state.bossX-sc.x,state.bossY-sc.y)<=120&&DMap.hasLineOfSight(state.bossX,state.bossY,sc.x,sc.y,state.gates,state.map)){
-      state.bossScoutCd=Math.max(0,(state.bossScoutCd||0)-dt);
-      if(state.bossScoutCd<=0){
-        damagePrepScout(state,sc,12,"owner:basic");
-        state.bossScoutCd=0.8;
+    state.bossScoutCd=Math.max(0,(state.bossScoutCd||0)-dt);
+    if(!ownerArcaneBusy(state)&&state.bossScoutCd<=0&&Math.hypot(state.bossX-sc.x,state.bossY-sc.y)<=120&&DMap.hasLineOfSight(state.bossX,state.bossY,sc.x,sc.y,state.gates,state.map)){
+      ownerLookToward(state,sc);
+      if(launchPrepScoutShot(state,sc,state.bossX,state.bossY,"boss","arcane_orb",12,"owner:basic")){
+        emitSfx(state,"fireball");state.bossScoutCd=0.8;
       }
     }
     if(sc.hp<=0){finishDefeatedPrepScout(state,sc);return;}
@@ -27149,18 +27933,7 @@
       if(movePrepScout(state,sc,sc.exitX,sc.exitY,sc.spd*PREP_SCOUT_RETREAT*dt)){
         sc.status="escaped";
         sc.returnTime=1.4;sc.returnReason="intel";
-        state.prepScoutReport={
-          level:sc.level,status:"escaped",
-          snapshot:sc.snapshot,observedEntry:sc.observedEntry,observer:sc.observer,
-          weakestEntry:sc.weakestEntry,
-          strongestEntry:sc.strongestEntry,
-          defenseIntel:sc.defenseIntel,
-          coverage:sc.surveyCoverage||0,reportedAt:state.prepHazardTime||0,
-          surveyedCells:Object.keys(sc.surveyCells||{})
-        };
-        rememberRaidObjectives(state);
-        applyPrepScoutEquipment(state);
-        stopPrepScoutInterceptors(state);
+        completePrepScoutReport(state,sc);
         addLog(state,sc.weakestEntry?`🔮 探子报告【${homeEntryLabel(sc.observedEntry)}】防线较弱。`:`🔮 探子报告【${homeEntryLabel(sc.observedEntry)}】有防备，敌军维持分路进攻。`);
         addFloatText(state,sc.x,sc.y-36,"🔮 探子逃脱!","#ffb36b",1.8);
       }else{
@@ -27199,13 +27972,17 @@
       for(const t of report.defenseIntel?.traps||[])recordRaidFamiliarity(state,h,"trap",t.type,"report",token);
       for(const m of report.defenseIntel?.golems||[])for(const kind of ["head","body","leg","wing"])
         if(m[kind])recordRaidFamiliarity(state,h,kind,m[kind],"report",token);
-      if((HERO_TIER_INDEX[h.tier]||0)<2)continue;
       h.knownHazards=h.knownHazards||{};
       let changed=false;
       for(const t of report.defenseIntel?.traps||[]){
-        if(!["t_trapdoor","t_lava_pit","t_spikes","t_shock","t_boulder"].includes(t.type)||!Number.isFinite(t.x)||!Number.isFinite(t.y))continue;
+        if(!["t_trapdoor","t_lava_pit","t_spikes","t_shock","t_boulder","t_faucet"].includes(t.type)||!Number.isFinite(t.x)||!Number.isFinite(t.y))continue;
         const p=DMap.worldToCell(t.x,t.y),key=p.c+","+p.r;
         if(!h.knownHazards[key]){h.knownHazards[key]="trap:"+t.type;changed=true;}
+      }
+      for(const m of report.defenseIntel?.golems||[]){
+        if(!Number.isFinite(m.x)||!Number.isFinite(m.y))continue;
+        const p=DMap.worldToCell(m.x,m.y),key=p.c+","+p.r;
+        if(!h.knownHazards[key]){h.knownHazards[key]="scout_guard";changed=true;}
       }
       if(changed){h.hazardIntelVersion=(h.hazardIntelVersion||0)+1;h.homeBreachPlan=null;h.homeRouteKey=null;}
     }
@@ -27265,7 +28042,7 @@
     janus:   { role: "双侧重力射线让敌人浮空失重", pair: "配活塞/壁炉/雪怪冰足放大撞墙伤" },
     bat:     { role: "近战命中回复躯干生命", pair: "配亡灵骨笼或吸血前排续航" },
     orc:     { role: "残血狂暴，越打伤害与攻速越高", pair: "配食人魔/史莱姆近战硬拼" },
-    bomb:    { role: "分离滚动爆炸（消耗头部）", pair: "配机械弹簧/蜘蛛足快速贴脸" },
+    bomb:    { role: "分离滚动爆炸；被毁或引燃会自爆，误伤友军", pair: "配机械弹簧/蜘蛛足快速贴脸" },
     dragon_head: { role: "正面尖啸：打断施法并震开举盾", pair: "专克骑士与正在蓄力的法师/牧师" },
     medusa_head: { role: "对视石化敌人10秒控场", pair: "配强力输出魔偶趁石化集火" },
     gold_head: { role: "全机攻频+15%，精密稳定输出", pair: "适配任何主力输出躯干" },
@@ -27286,7 +28063,7 @@
     twig:    { role: "极轻高移速（承重1，怕重躯压断）", pair: "只配哥布林/亡灵等轻1躯干" },
     brute_leg:{ role: "稳3战马：背后反踢 + 冲锋践踏", pair: "配食人魔/铁处女/金躯完美承重" },
     dragon_leg:{ role: "稳3免疫冻结，沿途铺冰面打滑", pair: "配史莱姆/狮鹫翼把敌人滑进机关" },
-    gold_leg:{ role: "稳3黄金履带：周期附电，踩水全连通水域导电", pair: "配重3前排或水域阵地战" },
+    gold_leg:{ role: "周期附电，积水导电", pair: "黄金躯体供能，发挥完整放电效果" },
     gold_dragon_leg:{ role: "可飞可跃击，冲开周围敌军", pair: "配龙躯/重型输出打突袭" }
   });
   function getPartQuickTip(partId) {
@@ -27372,6 +28149,7 @@
       // The prior battle was already cleaned at the end/intermission.
       // Never erase the new water/ice/gas or pit fluid the player prepared.
       clearEndedCombat(state,{preserveEnvironment:true});
+      state.waveLossCauses={};
       state.bossAimCd=0;
       for(const m of state.monsters){
         if(m.bodyHp>0&&!m.awayOnRaid){
@@ -27481,7 +28259,7 @@
     retirePoisonGasTrap,retireCoronaSetBonuses,enableFlatMechanics,issueStonePush,resetFreeStones,
     REFLECTOR_COST,REFLECTOR_RAIL_COST,hasReflectorRail,placeReflectorAt,reflectorControl,setReflectorSlide,
     mirrorSight,liveReflectors,damageReflector,
-    collisionDamageFromSpeed,boulderImpactDamage,actorPhysicalMass,hitBoulder,setSpikeSwitch,spikeIsLive,pitAt,pitFloor,pitSpikes,isPitBottomSpike,migrateUnifiedPits,
+    collisionDamageFromSpeed,boulderImpactDamage,actorPhysicalMass,hitBoulder,setSpikeSwitch,setTrapdoorSwitch,setFaucetSwitch,spikeIsLive,pitAt,pitFloor,pitSpikes,isPitBottomSpike,migrateUnifiedPits,
     switchToyConveyorAt,setToyConveyorsEnabled,setToyConveyorsSpeed,toggleToyPreview,
     excavateWing,
     selectBenchQueueItem,
@@ -27555,7 +28333,7 @@
     listHomePartInstances,
     reconfigureHomeMonster,
     validateHomePartOwnership,
-    repairHomeMonster,getHomeMonsterRepairQuote,repairAllHomeMonsters,getHomeAllMonsterRepairQuote,
+    repairHomeMonster,getHomeMonsterRepairQuote,repairAllHomeMonsters,getHomeAllMonsterRepairQuote,sameHomeAllMonsterRepairQuote,
     repairFrontDoor,demolishFrontDoor,
     openFrontDoor,
     closeFrontDoor,
@@ -27587,7 +28365,7 @@
     issueBossMove,
     issueBossRally,
     homeCampaignLevel,choosePeacefulFinale,
-    HOME_STAGE_THEMES,getHomeStageTheme,getActiveHomeEntrances,homeEntryLabel,previewHomeRaidTargets,previewHomeRaidEntrances,previewScoutMachineIntel,homeDefenseObjectives,rememberRaidObjectives,raidObjectiveIntel,stepHeroElectricalCounter,noticeExposedPitHazards,applyRaidHazardIntel,planGuildRaidMissions,heroCrisisContext,trapThreatensRaidRoute,perceivedRaidRisk,raidEvadeRisk,raidCounterWorkerReady,recordRaidFamiliarity,raidFamiliarityLevel,raidFamiliarityEntries,homeHeroBreachRoutes,raidTrapCounterKnowledge,replaceGuildLeader,replaceRaidMachineSeeker,stepRaidMachineRecovery,updateRaidRiskDecision,stepHeroTrapScout,stepSquadElectricalHold,observeGuildBattle,reportGuildDeparture,stepGuildTreasureSearch,
+    HOME_STAGE_THEMES,getHomeStageTheme,getActiveHomeEntrances,homeEntryLabel,previewHomeRaidTargets,previewHomeRaidEntrances,previewScoutMachineIntel,homeDefenseObjectives,rememberRaidObjectives,raidObjectiveIntel,stepHeroElectricalCounter,noticeExposedPitHazards,applyRaidHazardIntel,planGuildRaidMissions,heroCrisisContext,trapThreatensRaidRoute,perceivedRaidRisk,raidEvadeRisk,raidCounterWorkerReady,recordRaidFamiliarity,raidFamiliarityLevel,raidFamiliarityEntries,heroTrapNoticeSeconds,heroTrapReactionSeconds,heroHasNoticedTrap,homeHeroBreachRoutes,raidTrapCounterKnowledge,replaceGuildLeader,replaceRaidMachineSeeker,stepRaidMachineRecovery,updateRaidRiskDecision,stepHeroTrapScout,stepSquadElectricalHold,observeGuildBattle,reportGuildDeparture,stepGuildTreasureSearch,
     evaluateEntranceDefense,spawnPrepScout,interceptPrepScout,capturePrepScoutIntel,applyPrepScoutEquipment,applyPriorRaidExperience,createScoutLoadout,damagePrepScout,stepPrepScout,
     getPartQuickTip,generateStagePartChoice,claimStagePartChoice,
     setMonsterFlightStance,getMonsterFlightStance,getMonsterFlightStatus,setMonsterManualGround,castMonsterSkillAtHero,actorImmuneToIce,isPointOnIce,iceSupportsPit,
@@ -27606,7 +28384,7 @@
     getControlledCount,
     equipHomeWing,
     assembleHomeMonster,
-    getDemonMerchantOffers,getConstructionBlueprintIds,sellHomeMaterial,HOME_MATERIAL_SALE_PRICE,
+    getDemonMerchantOffers,getConstructionBlueprintIds,buyHomeMaterial,HOME_MATERIAL_BUY_PRICE,sellHomeMaterial,HOME_MATERIAL_SALE_PRICE,
     buyFromDemonMerchant,
     refreshDemonMerchant,MERCHANT_REFRESH_COST,MERCHANT_OFFER_COUNT,
     useBossHealingPotion,

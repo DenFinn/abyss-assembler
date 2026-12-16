@@ -498,13 +498,15 @@
     if(silhouette)g.clip(silhouette,'nonzero');else{traceWaterCells();g.clip('nonzero');}
     g.fillStyle=anyFlowing?'rgba(195,244,255,0.09)':'rgba(195,244,255,0.05)';
     const shift=((time*(anyFlowing?18:2.5))%140);
+    g.beginPath();
     for(let d=Math.floor((minX+minY)/140)*140-140+shift;d<=maxX+maxY+140;d+=140){
-      g.beginPath();
       g.moveTo(d-minY-20,minY-16);g.lineTo(d-minY-5,minY-16);
       g.lineTo(d-maxY-5,maxY+16);g.lineTo(d-maxY-20,maxY+16);
-      g.closePath();g.fill();
+      g.closePath();
     }
+    g.fill();
     const hubGlows=[];
+    const denseWater=cells.length>48;
     for(const it of cells){
       const z=it.z,cx=it.x+T*0.5,cy=it.y+T*0.5;
       const tile=map?.tiles&&root.DungeonMap?.getCell?root.DungeonMap.getCell(map,it.c,it.r):null;
@@ -516,29 +518,36 @@
       }
       if(convActive){
         const cv={E:[1,0],S:[0,1],W:[-1,0],N:[0,-1]}[tile.conveyor]||[1,0];
-        g.save();g.translate(cx,cy);g.rotate(Math.atan2(cv[1],cv[0]));
-        for(let k=0;k<4;k++){
-          const p=((time*1.75+k*0.25+it.seed)%1+1)%1;
-          const sx=(p-0.5)*T*0.78,sy=(k-1.5)*16+Math.sin(time*4+k)*2.5;
+        const ux=cv[0],uy=cv[1],px=-uy,py=ux;
+        g.lineWidth=1.6;g.lineCap='round';
+        const streakCount=denseWater?2:4;
+        for(let k=0;k<streakCount;k++){
+          const p=((time*1.75+k*(1/streakCount)+it.seed)%1+1)%1;
+          const sx=(p-0.5)*T*0.78,sy=(k-(streakCount-1)*0.5)*16+Math.sin(time*4+k)*2.5;
           g.strokeStyle=`rgba(205,248,255,${(Math.sin(p*Math.PI)*0.40).toFixed(2)})`;
-          g.lineWidth=1.6;g.lineCap='round';
-          g.beginPath();g.moveTo(sx-10,sy);g.lineTo(sx+10,sy);g.stroke();
+          g.beginPath();
+          g.moveTo(cx+ux*(sx-10)+px*sy,cy+uy*(sx-10)+py*sy);
+          g.lineTo(cx+ux*(sx+10)+px*sy,cy+uy*(sx+10)+py*sy);
+          g.stroke();
         }
-        g.restore();
       }else if(z.flowing&&(z.flowDirX||z.flowDirY)){
-        const ang=Math.atan2(z.flowDirY||0,z.flowDirX||1);
-        g.save();g.translate(cx,cy);g.rotate(ang);
-        for(let k=0;k<3;k++){
-          const p=((time*1.35+k*0.333+it.seed)%1+1)%1;
-          const sx=(p-0.5)*T*0.68,sy=(k-1)*18+Math.sin(time*3+k)*3;
+        const fd=Math.hypot(z.flowDirX||0,z.flowDirY||0)||1;
+        const ux=(z.flowDirX||0)/fd,uy=(z.flowDirY||0)/fd,px=-uy,py=ux;
+        g.lineWidth=1.5;g.lineCap='round';
+        const streakCount=denseWater?2:3;
+        for(let k=0;k<streakCount;k++){
+          const p=((time*1.35+k*(1/streakCount)+it.seed)%1+1)%1;
+          const sx=(p-0.5)*T*0.68,sy=(k-(streakCount-1)*0.5)*18+Math.sin(time*3+k)*3;
           g.strokeStyle=`rgba(216,248,255,${(Math.sin(p*Math.PI)*0.30).toFixed(2)})`;
-          g.lineWidth=1.5;g.lineCap='round';
-          g.beginPath();g.moveTo(sx-9,sy);g.lineTo(sx+9,sy);g.stroke();
+          g.beginPath();
+          g.moveTo(cx+ux*(sx-9)+px*sy,cy+uy*(sx-9)+py*sy);
+          g.lineTo(cx+ux*(sx+9)+px*sy,cy+uy*(sx+9)+py*sy);
+          g.stroke();
         }
-        g.restore();
       }
       if(z.flowing||it.charged||convActive){
-        for(let k=0;k<2;k++){
+        const ripCount=denseWater?1:2;
+        for(let k=0;k<ripCount;k++){
           const p=((time*0.95+k*0.5+it.seed*0.4)%1+1)%1;
           const rx=cx+(noise(it.seed+k*11)-0.5)*T*0.55;
           const ry=cy+(noise(it.seed+k*17)-0.5)*T*0.50;
@@ -821,7 +830,7 @@
     vein(ends[2],center,seed+59);vein(center,ends[3],seed+83);
     g.restore();
   }
-  function iceSheet(g,zones,time=0,project=null,state=null,electricTime=time){
+  function iceSheet(g,zones,time=0,project=null,state=null,electricTime=time,view=null){
     const valid=(zones||[]).filter(z=>z&&z.life>0);
     if(!valid.length)return;
     // Belt surfaces never display ice, even where a neighboring circular
@@ -839,12 +848,14 @@
     let beltClip=false;
     if(iceMapState){
       const belts=[];
-      for(let r=0;r<iceMapState.length;r++)for(let c=0;c<iceMapState[r].length;c++)
+      const minX=Math.min(...valid.map(z=>z.x-z.radius*2-T)),minY=Math.min(...valid.map(z=>z.y-z.radius*2-T));
+      const maxX=Math.max(...valid.map(z=>z.x+z.radius*2+T)),maxY=Math.max(...valid.map(z=>z.y+z.radius*2+T));
+      const r0=Math.max(0,Math.floor(minY/T)),r1=Math.min(iceMapState.length-1,Math.ceil(maxY/T));
+      const c0=Math.max(0,Math.floor(minX/T)),c1=Math.min((iceMapState[0]?.length||1)-1,Math.ceil(maxX/T));
+      for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++)
         if(iceMapState[r][c]?.conveyor&&valid.some(z=>Math.abs(z.x-(c+.5)*T)<z.radius*1.3+T&&Math.abs(z.y-(r+.5)*T)<z.radius*1.3+T))belts.push([c,r]);
       if(belts.length){
         beltClip=true;g.save();g.beginPath();
-        const minX=Math.min(...valid.map(z=>z.x-z.radius*2-T)),minY=Math.min(...valid.map(z=>z.y-z.radius*2-T));
-        const maxX=Math.max(...valid.map(z=>z.x+z.radius*2+T)),maxY=Math.max(...valid.map(z=>z.y+z.radius*2+T));
         g.rect(minX,minY,maxX-minX,maxY-minY);
         for(const [c,r] of belts)g.rect(c*T,r*T,T,T);
         g.clip("evenodd");
@@ -890,6 +901,7 @@
         const R=20;
         for(const it of iceMap.values()){
           const {c,r}=it;
+          if(view&&(c*T>view.right+T||(c+1)*T<view.left-T||r*T>view.bottom+T||(r+1)*T<view.top-T))continue;
           const iN=hasIce(c,r-1),iS=hasIce(c,r+1),iW=hasIce(c-1,r),iE=hasIce(c+1,r);
           const fN=hasFluidOrSolid(c,r-1),fS=hasFluidOrSolid(c,r+1),fW=hasFluidOrSolid(c-1,r),fE=hasFluidOrSolid(c+1,r);
           const rTL=(!fN&&!fW)?R:0,rTR=(!fN&&!fE)?R:0,rBR=(!fS&&!fE)?R:0,rBL=(!fS&&!fW)?R:0;

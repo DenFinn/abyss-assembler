@@ -166,14 +166,36 @@
     // Household materials retain the same room identities as the prologue.
     for (const room of map.homeRooms) {
       const x = room.c * T, y = room.r * T, w = room.w * T, h = room.h * T;
+      if (room.id !== "east" && room.id !== "south" && room.id !== "bath") {
+        // Baked inner-wall ambient occlusion gives each chamber diorama depth at zero per-frame cost.
+        const topDepth = Math.min(34, h * 0.22);
+        const sideDepth = Math.min(22, w * 0.16);
+        const botDepth = Math.min(18, h * 0.14);
+        const aoTop = g.createLinearGradient(x, y, x, y + topDepth);
+        aoTop.addColorStop(0, "rgba(10, 10, 24, 0.44)");
+        aoTop.addColorStop(1, "rgba(10, 10, 24, 0)");
+        g.fillStyle = aoTop; g.fillRect(x, y, w, topDepth);
+        const aoLeft = g.createLinearGradient(x, y, x + sideDepth, y);
+        aoLeft.addColorStop(0, "rgba(10, 10, 24, 0.30)");
+        aoLeft.addColorStop(1, "rgba(10, 10, 24, 0)");
+        g.fillStyle = aoLeft; g.fillRect(x, y, sideDepth, h);
+        const aoRight = g.createLinearGradient(x + w, y, x + w - sideDepth, y);
+        aoRight.addColorStop(0, "rgba(10, 10, 24, 0.26)");
+        aoRight.addColorStop(1, "rgba(10, 10, 24, 0)");
+        g.fillStyle = aoRight; g.fillRect(x + w - sideDepth, y, sideDepth, h);
+        const aoBot = g.createLinearGradient(x, y + h, x, y + h - botDepth);
+        aoBot.addColorStop(0, "rgba(10, 10, 24, 0.20)");
+        aoBot.addColorStop(1, "rgba(10, 10, 24, 0)");
+        g.fillStyle = aoBot; g.fillRect(x, y + h - botDepth, w, botDepth);
+      }
       g.strokeStyle = "rgba(235,213,174,.13)"; g.lineWidth = 3;
       // Double gilt borders, marble inlay and wall cornices retain the estate's
       // original wealth even where furniture has been smashed.
-      g.strokeStyle="#ad8c55";g.lineWidth=5;g.strokeRect(x+12,y+12,w-24,h-24);
-      g.strokeStyle="#746b62";g.lineWidth=3;g.strokeRect(x+24,y+24,w-48,h-48);
+      g.strokeStyle="#c99f57";g.lineWidth=5;g.strokeRect(x+12,y+12,w-24,h-24);
+      g.strokeStyle="rgba(122,102,88,.72)";g.lineWidth=3;g.strokeRect(x+24,y+24,w-48,h-48);
       g.fillStyle="#201f28";g.fillRect(x-5,y-18,w+10,22);
-      g.fillStyle="#b19360";g.fillRect(x-5,y-18,w+10,5);
-      for(let px=x+T;px<x+w-T/2;px+=T*2)diamond(px,y+28,7,"#c5a36b");
+      g.fillStyle="#cca663";g.fillRect(x-5,y-18,w+10,5);
+      for(let px=x+T;px<x+w-T/2;px+=T*2)diamond(px,y+28,7,"#dfb66e");
       if(["foyer","lounge","gallery","dining"].includes(room.id)){
         for(let r=1;r<room.h-1;r++)for(let c=1;c<room.w-1;c++)if((r+c)%2===0){
           g.fillStyle="rgba(222,210,180,.045)";g.fillRect(x+c*T+5,y+r*T+5,T-10,T-10);
@@ -192,9 +214,15 @@
         for(let n=2;n<room.h-1;n+=3){
           if(room.id==="bedroom"&&n===5)continue;
           const cx=x+19,cy=y+n*T;
-          g.strokeStyle="#c6a165";g.lineWidth=5;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx,cy-28);g.moveTo(cx-12,cy-25);g.lineTo(cx+12,cy-25);g.stroke();
-          for(const dx of [-12,0,12]){g.fillStyle="#ffcf76";g.beginPath();g.ellipse(cx+dx,cy-35,4,7,0,0,Math.PI*2);g.fill();}
-          const light=g.createRadialGradient(cx,cy-30,4,cx,cy-30,100);light.addColorStop(0,"rgba(242,176,76,.17)");light.addColorStop(1,"rgba(242,176,76,0)");g.fillStyle=light;g.fillRect(cx-100,cy-130,200,200);
+          g.strokeStyle="#d9b168";g.lineWidth=5;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx,cy-28);g.moveTo(cx-12,cy-25);g.lineTo(cx+12,cy-25);g.stroke();
+          for(const dx of [-12,0,12]){
+            g.fillStyle="#ffb84d";g.beginPath();g.ellipse(cx+dx,cy-35,4.2,7.2,0,0,Math.PI*2);g.fill();
+            g.fillStyle="#fff8dc";g.beginPath();g.ellipse(cx+dx,cy-34,2.1,4.2,0,0,Math.PI*2);g.fill();
+          }
+          const light=g.createRadialGradient(cx,cy-30,4,cx,cy-30,135);
+          light.addColorStop(0,"rgba(255,192,86,.32)");
+          light.addColorStop(0.5,"rgba(245,134,54,.11)");
+          light.addColorStop(1,"rgba(242,176,76,0)");g.fillStyle=light;g.fillRect(cx-135,cy-165,270,270);
         }
       }
       if(room.id==="foyer"){
@@ -202,7 +230,8 @@
         diamond(cx,cy,61,"#6d3447");diamond(cx,cy,39,"#b89b64");
       }
       if(room.id==="gallery"){
-        g.fillStyle="#703443";g.fillRect(x+w*.3,y+18,w*.4,h-36);
+        g.fillStyle="#8c2440";g.fillRect(x+w*.3,y+18,w*.4,h-36);
+        g.strokeStyle="rgba(229,184,102,.52)";g.lineWidth=2.5;g.strokeRect(x+w*.3+4,y+22,w*.4-8,h-44);
         for(let k=1;k<room.h;k+=3){g.fillStyle="#b5995e";g.fillRect(x+6,y+k*T,31,48);g.fillStyle="#292433";g.fillRect(x+11,y+k*T+5,21,38);g.fillStyle="#946a70";g.beginPath();g.arc(x+21,y+k*T+20,8,0,Math.PI*2);g.fill();}
       }
       if(room.id==="study"){
@@ -228,16 +257,17 @@
       if(room.id==="bath") drawGeothermalBath(g,state,room,T,zoom);
       if(room.id==="vault")window.EstateProps.drawVault(g,room,T);
       if(room.id==="dining"){
-        g.fillStyle="rgba(178,119,62,.14)";g.fillRect(x+T,y+T,w-2*T,h-2*T);
+        g.fillStyle="rgba(216,138,62,.20)";g.fillRect(x+T,y+T,w-2*T,h-2*T);
+        g.strokeStyle="rgba(230,180,104,.28)";g.lineWidth=3;g.strokeRect(x+T+8,y+T+8,w-2*T-16,h-2*T-16);
 
       }
       if (room.id === "lounge") {
-        g.fillStyle="rgba(137,45,58,.35)";g.fillRect(x+T,y+55,w-2*T,h-100);
-        g.strokeStyle="rgba(213,157,92,.3)";g.lineWidth=4;g.strokeRect(x+T+9,y+64,w-2*T-18,h-118);
+        g.fillStyle="rgba(136,30,52,.44)";g.fillRect(x+T,y+55,w-2*T,h-100);
+        g.strokeStyle="rgba(234,180,96,.48)";g.lineWidth=4;g.strokeRect(x+T+9,y+64,w-2*T-18,h-118);
         const cx=x+w*.5,cy=y+h*.5;
-        g.strokeStyle="#caa968";g.lineWidth=7;g.beginPath();g.arc(cx,cy,127,0,Math.PI*2);g.stroke();
-        diamond(cx,cy,96,"rgba(180,137,75,.2)");
-        g.strokeStyle="#d0af71";g.lineWidth=11;g.beginPath();g.moveTo(cx-65,cy-34);g.lineTo(cx-30,cy+45);g.lineTo(cx+32,cy+45);g.lineTo(cx+65,cy-34);g.moveTo(cx-65,cy-34);g.lineTo(cx-91,cy-75);g.moveTo(cx+65,cy-34);g.lineTo(cx+91,cy-75);g.stroke();
+        g.strokeStyle="#e4bc70";g.lineWidth=7;g.beginPath();g.arc(cx,cy,127,0,Math.PI*2);g.stroke();
+        diamond(cx,cy,96,"rgba(222,168,82,.26)");
+        g.strokeStyle="#e9c378";g.lineWidth=11;g.beginPath();g.moveTo(cx-65,cy-34);g.lineTo(cx-30,cy+45);g.lineTo(cx+32,cy+45);g.lineTo(cx+65,cy-34);g.moveTo(cx-65,cy-34);g.lineTo(cx-91,cy-75);g.moveTo(cx+65,cy-34);g.lineTo(cx+91,cy-75);g.stroke();
         // A swept ceremonial stair at the back of the reception hall.
         for(let k=0;k<4;k++){g.fillStyle=k%2?"#8a7b6c":"#a1927c";g.fillRect(x+4*T-k*10,y+h-100+k*19,6*T+k*20,14);}
 

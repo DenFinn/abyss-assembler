@@ -270,7 +270,7 @@ Aldren 原以为，魔偶只是用来守家的。后来，它们走进了田野�
 使前后方敌人失重，无需对视。持续5秒，冷却8秒；落地后短暂免疫。|Makes enemies in front and behind weightless without eye contact. Lasts 5s, 8s cooldown; brief immunity after landing.
 前后群控 · 失重|Front and rear crowd control · Weightlessness
 远程命中伤害+10%。|Ranged hit damage +10%.
-分离滚动爆炸，仅消耗头部；头部被毁或引燃可自爆。|Release to roll and explode; consumes the head only. Head destruction or ignition can trigger self-destruction.
+分离滚动爆炸，仅消耗头部；头部被毁或引燃时原地自爆。可误伤友军。|Release to roll and explode, consuming only the head. Explodes in place if destroyed or ignited. Can damage allies.
 对视使目标石化，期间受到的伤害减半。可误伤友军。|Eye contact petrifies targets, halving damage taken while petrified. Can affect allies.
 双斧横扫并击退多个敌人，适合重型武技。|Sweeps and knocks back multiple enemies. Suitable for heavy combat techniques.
 停稳后三连射；可展开石翼抵挡正面非火焰投射物，期间停火。骤冷骤热可使岩壳开裂。|Fires three-shot bursts while stationary. Stone wings block frontal non-fire projectiles but prevent firing. Thermal shock can crack the shell.
@@ -281,7 +281,7 @@ Aldren 原以为，魔偶只是用来守家的。后来，它们走进了田野�
 耐电；轻中躯干可蓄力冲撞，墙壁和架盾可阻挡。|Resists electricity. Light or medium bodies can charge; walls and braced shields stop the charge.
 腿部免疫冻结，移动和近战留下冰面，使被击退的敌人滑得更远。|Legs cannot freeze. Movement and melee leave ice, making knocked-back enemies slide farther.
 周期性为攻击附电；带电踩水每秒4点基础电伤，5格内衰减，可电解积水，敌我不分。|Periodically imbues attacks with shock. Standing in water while charged deals 4 base shock damage/s (falling off over 5 tiles), triggers electrolysis, and can harm allies.
-周期性放电以及为攻击附电。腿部免疫电伤，但会向躯干传导电流，可能伤及自身。|Periodically discharges electricity and imbues attacks with shock. Legs are shock-immune but conduct electricity to the body, potentially damaging the golem.
+周期放电并为攻击附电；无黄金躯体供电时，放电强度、频率及麻痹时长降低。腿部免疫电伤。|Periodically discharges and imbues attacks. Without a gilded body, shock power, frequency and paralysis duration are reduced. Legs are shock-immune.
 躯干与腿部攻速+15%。|Body and leg attack rate +15%.
 重拳攻击；金盾格挡55%正面非火焰投射物伤害，最多3次。|Heavy punches; gold shield blocks 55% of frontal non-fire projectile damage, up to 3 hits.
 持续喷吐龙焰，留火3秒，可伤友军。|Sustained dragonfire leaves flames for 3s and can harm allies.
@@ -387,6 +387,8 @@ Aldren 原以为，魔偶只是用来守家的。后来，它们走进了田野�
 })();
 
 GameI18n.add({
+  "周期附电，积水导电": "Periodic shock; conducts through water",
+  "黄金躯体供能，发挥完整放电效果": "Gilded body supplies full power",
   "前后敌人浮空5秒，更易击飞。冷却8秒。": "Floats enemies ahead and behind for 5s; easier knockback. 8s cooldown.",
   "近战命中恢复最多2点躯干生命；飞行时吸血掠袭。": "Melee hits heal up to 2 body HP; flying lifesteal swoop.",
   "碰敌、3秒后或耐久归零爆炸。中心50火伤，3格内衰减，友伤减半。": "Explodes on contact, after 3s or at 0 HP. 50 fire damage; falls off over 3 tiles. Half friendly damage.",

@@ -101,8 +101,8 @@
     g.lineWidth = lw;
     g.lineJoin = "round";
     g.lineCap = "round";
-    g.beginPath();
-    fn();
+    // fill() keeps the current path; only the clipped details replace it.
+    if(shadow||rim){g.beginPath();fn();}
     g.stroke();
     g.restore();
   }
@@ -4077,8 +4077,8 @@
       g.lineWidth = lw;
       g.lineJoin = "round";
       g.lineCap = "round";
-      g.beginPath();
-      pathFn();
+      // Without an inner painter, the filled outline is still the current path.
+      if(innerFn){g.beginPath();pathFn();}
       g.stroke();
     }
     g.restore();
@@ -8108,20 +8108,51 @@
     }
 
     if (piece.kind === "remains") {
-      g.fillStyle="rgba(12,10,16,.48)";
-      g.beginPath();g.ellipse(0,5,30,12,0,0,TAU);g.fill();
+      if (piece.prologueRemains || piece.nativeRemains || piece.partId === "native") {
+        // Generic native creature remains (matches dead Surviving Slime marker; no golem torso or mechanical parts)
+        g.fillStyle = "rgba(12, 10, 16, 0.34)";
+        g.beginPath(); g.ellipse(0, 2, 22, 8, 0, 0, TAU); g.fill();
+        g.fillStyle = "#d2b3a0";
+        g.textAlign = "center";
+        g.font = "bold 14px Microsoft YaHei,sans-serif";
+        g.fillText((globalThis.GameI18n?.text || (text => text))("☠ 遗骸"), 0, -6);
+        g.restore();
+        return;
+      }
+      if (piece.partId === "slime") {
+        // Native flat storybook slime puddle remains (matches Surviving Slime style, non-gory, readable at overview zoom)
+        g.save();
+        g.scale(1.35, 1.35);
+        g.fillStyle = "rgba(14, 24, 28, 0.36)";
+        g.beginPath(); g.ellipse(0, 4, 24, 11, 0, 0, TAU); g.fill();
+        g.fillStyle = "rgba(82, 214, 184, 0.78)";
+        g.strokeStyle = "rgba(26, 78, 72, 0.85)"; g.lineWidth = 1.9;
+        g.beginPath();
+        g.moveTo(-20, 1); g.bezierCurveTo(-18, -12, 6, -13, 18, -4);
+        g.bezierCurveTo(24, 3, 14, 12, -2, 11); g.bezierCurveTo(-14, 12, -22, 7, -20, 1);
+        g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = "rgba(204, 255, 242, 0.65)";
+        g.beginPath(); g.ellipse(-6, -3, 7.5, 3.4, -0.25, 0, TAU); g.fill();
+        g.fillStyle = "rgba(82, 214, 184, 0.62)";
+        g.beginPath(); g.ellipse(22, 6, 4.8, 2.7, 0.2, 0, TAU); g.ellipse(-24, -4, 3.8, 2.4, -0.3, 0, TAU); g.fill();
+        g.restore();
+        g.restore();
+        return;
+      }
+      g.fillStyle="rgba(12,10,16,.50)";
+      g.beginPath();g.ellipse(0,6,36,15,0,0,TAU);g.fill();
       if(piece.partId&&piece.partId!=="slime"){
-        g.save();g.translate(-5,1);g.rotate(-1.15);g.scale(.55,.55);
-        g.filter="saturate(0.28) brightness(0.7)";
+        g.save();g.translate(-5,2);g.rotate(-1.15);g.scale(.72,.72);
+        g.filter="saturate(0.55) brightness(0.88)";
         drawBody(piece.partId,0,0,{});
         g.restore();
       }
       // Exposed, broken core and scattered casing shards.
-      inkPoly([[-13,3],[-10,-6],[-1,-9],[3,-4],[9,-6],[13,2],[5,8],[-7,8]],"#55545a","#292931","#929098",1.7);
-      g.fillStyle="#24232a";g.beginPath();g.ellipse(0,0,6,4,-.3,0,TAU);g.fill();
-      g.strokeStyle="#b3a6a0";g.lineWidth=1.5;g.beginPath();g.moveTo(-8,-5);g.lineTo(-3,-1);g.lineTo(-5,3);g.lineTo(3,6);g.stroke();
-      inkPoly([[17,5],[23,0],[29,6],[24,10]],"#777078","#35323b","#aaa0a2",1.4);
-      inkPoly([[-27,7],[-21,2],[-17,8],[-24,11]],"#6c656d","#35323b","#9c9397",1.4);
+      inkPoly([[-15,4],[-11,-7],[-1,-11],[4,-5],[11,-7],[15,3],[6,10],[-8,10]],"#6a6872","#26252e","#b2aeb8",1.8);
+      g.fillStyle="#24232a";g.beginPath();g.ellipse(0,0,7,4.5,-.3,0,TAU);g.fill();
+      g.strokeStyle="#d2c4bc";g.lineWidth=1.7;g.beginPath();g.moveTo(-9,-6);g.lineTo(-3,-1);g.lineTo(-5,4);g.lineTo(4,7);g.stroke();
+      inkPoly([[20,6],[27,0],[34,7],[28,12]],"#8c848e","#322f38","#c2b8ba",1.5);
+      inkPoly([[-32,8],[-24,2],[-20,9],[-28,13]],"#7e7680","#322f38","#b4aab0",1.5);
     } else if (piece.kind === "head" && piece.partId) {
       g.fillStyle = "rgba(95, 209, 154, 0.25)";
       g.strokeStyle = "#5fd19a";
@@ -8257,8 +8288,9 @@
     const cabX = 0;
     const s = Math.max(0.28, Math.min(1.35, Math.min(cabW / 175, h / 214)));
 
-    const cabY = h * 0.165;
-    const cabH = h * 0.76;
+    const frontView = Boolean(opts.frontView);
+    const cabY = frontView ? h * 0.06 : h * 0.165;
+    const cabH = frontView ? h * 0.865 : h * 0.76;
     const plinthY = cabY + cabH;
     const plinthH = h * 0.075;
 
@@ -8313,6 +8345,30 @@
       g.restore();
     }
 
+    if (frontView) {
+      // Eye-level straight-on front view (Aldren is shorter than the machine — no top-down roof surface visible)
+      const coreBoost = (opts.coreBoost || 0) + (anySpinning ? 0.25 : 0) + (bigWin ? 0.4 : 0);
+      const corePulse = dusty ? 0.2 : Math.min(1, 0.62 + Math.sin(t * (anySpinning ? 12 : 4.5)) * 0.2 + coreBoost * 0.2);
+      if (!dusty && !compact) {
+        const dg = g.createRadialGradient(cabX + cabW * 0.5, cabY - 2 * s, 6 * s, cabX + cabW * 0.5, cabY - 2 * s, cabW * 0.48);
+        dg.addColorStop(0, bigWin ? `rgba(255,224,120,${corePulse * 0.65})` : `rgba(140,210,255,${corePulse * 0.36})`);
+        dg.addColorStop(0.55, `rgba(110,190,255,${corePulse * 0.16})`);
+        dg.addColorStop(1, "rgba(110,140,255,0)");
+        g.fillStyle = dg;
+        g.fillRect(cabX - 18 * s, cabY - 30 * s, cabW + 36 * s, 44 * s);
+      }
+      // Straight-on stepped brass & mahogany crown cornice (front elevation only)
+      const cornH = Math.max(6, 10 * s);
+      const cornOver = Math.max(3, 5 * s);
+      g.fillStyle = dusty ? "#553830" : "#70362f";
+      g.strokeStyle = "#24151a";
+      g.lineWidth = Math.max(1.4, 2.2 * s);
+      g.beginPath();
+      g.roundRect(cabX - cornOver, cabY - cornH + 2, cabW + cornOver * 2, cornH, [3 * s, 3 * s, 1, 1]);
+      g.fill(); g.stroke();
+      g.fillStyle = dusty ? "#8e7142" : "#d9ad5e";
+      g.fillRect(cabX - cornOver + 3 * s, cabY - cornH + 4.5 * s, cabW + cornOver * 2 - 6 * s, Math.max(2, 2.6 * s));
+    } else {
     // Full-Width Foreshortened Terracotta Roof Cap & Mana-Core Dome (front view of bedroom machine's top hood)
     const hoodOffX = (leftDX + rightDX) * 0.15;
     const hoodOffY = (leftDY + rightDY) * 0.15;
@@ -8433,6 +8489,7 @@
     g.beginPath();
     g.ellipse(domeX, baseY + collarH * 0.18, collarRx * 0.96, collarRy * 0.95, 0, 0.08 * Math.PI, 0.92 * Math.PI);
     g.stroke();
+    }
 
     // Subtle 3/4 left depth bevel
     if (!opts.caseOffset && !opts.caseBack) {

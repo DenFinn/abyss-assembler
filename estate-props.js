@@ -331,7 +331,13 @@
         oval(cx,py,24,16,'#625047');oval(cx,py-2,20,12,'#d3a955');
         const px=x+w-54;oval(px,py,21,15,'#695045');for(let j=0;j<6;j++)oval(px+(j%3-1)*9,py-7+Math.floor(j/3)*10,6,5,j%2?'#88a057':'#b96c42');
       }
-      if(damaged)poly(g,[[cx-18,y+20],[cx-7,y+37],[cx+7,y+30],[cx+19,y+58],[cx+4,y+48],[cx-8,y+51]],'#523e34',null);
+      if(damaged){
+        // Splintered wood boards & knocked-over plate debris instead of a dark silhouette blob
+        g.save();g.translate(cx-8,y+34);g.rotate(-0.18);box(g,-18,-4,36,8,'#7c5b3e',2);g.restore();
+        g.save();g.translate(cx+12,y+44);g.rotate(0.24);box(g,-14,-3,28,6,'#b38b5d',2);g.restore();
+        g.strokeStyle='rgba(58,40,28,0.55)';g.lineWidth=1.5;
+        g.beginPath();g.moveTo(cx-24,y+26);g.lineTo(cx-6,y+39);g.lineTo(cx+8,y+35);g.stroke();
+      }
     }else if(f.type==='throne'){
       // A separate south-facing head chair, with the back north of its seat.
       box(g,cx-71,y+49,142,40,'#39313e',7);
@@ -340,40 +346,111 @@
       poly(g,[[cx,y-8],[cx+15,y+8],[cx,y+25],[cx-15,y+8]],'#e0ba6f','#5e3b2d',2);
       box(g,cx-47,y+41,94,31,'#9a4b61',6);
       for(const sign of [-1,1]){box(g,cx+sign*59-10,y+20,20,53,'#c4a06a',5);box(g,cx+sign*59-8,y+17,16,13,'#ead29a',4);box(g,cx+sign*43-6,y+75,12,15,'#b28a54',2);}
-      if(damaged){poly(g,[[cx-30,y-22],[cx-17,y-1],[cx-28,y+16],[cx-7,y+36],[cx-19,y+31],[cx-38,y+7]],'#241d29',null);box(g,cx+65,y+79,20,7,'#bb945b',2);}
+      if(damaged){
+        // Scuffed cushion, torn fabric & broken armrest trim on the floor
+        poly(g,[[cx-34,y+46],[cx-12,y+49],[cx-18,y+62],[cx-38,y+59]],'#5c2739',null);
+        g.strokeStyle='rgba(235,210,170,0.45)';g.lineWidth=1.5;
+        g.beginPath();g.moveTo(cx-31,y+51);g.lineTo(cx-19,y+57);g.stroke();
+        g.save();g.translate(cx+72,y+81);g.rotate(0.22);box(g,-11,-4,22,7,'#c4a06a',2);g.restore();
+      }
     }else if(f.type==='chair'){
       // The dining table occupies columns 20–21: backs stay on the outer
       // edge, seats/front legs point inward. Mirror geometry, never tip upright
       // furniture onto its side by rotating its whole elevation.
       const towardTable=f.c<20?1:-1;
       g.save();g.translate(cx,cy);g.scale(towardTable,1);
-      for(const [lx,ly]of [[-19,25],[23,25],[-19,-5],[23,-5]]){
-        if(damaged&&lx===23&&ly===25)continue;
-        box(g,lx-3,ly,7,16,'#806341',2);
+      if(damaged){
+        // Physically broken banquet chair: tilted off a missing front leg, chipped backrest, torn cushion & fallen leg
+        g.save();g.translate(22,34);g.rotate(-0.32);box(g,-11,-3,22,6,'#8d6d48',2);g.restore();
+        g.save();g.translate(-22,31);g.rotate(0.45);box(g,-7,-2,14,4,'#b69561',1);g.restore();
+        g.rotate(0.13);
+        for(const [lx,ly]of [[-19,25],[-19,-5],[23,-5]]){
+          box(g,lx-3,ly,7,16,'#7a5e3d',2);
+        }
+        // Crooked seat frame & sagging/scuffed velvet cushion
+        poly(g,[[-19,-11],[23,-9],[28,22],[-16,25]],'#a88756','#634632',2);
+        poly(g,[[-13,-7],[19,-5],[22,17],[-11,19]],'#7d4255','#a36b6c',1.8);
+        // Subtle fabric rip exposing pale cushion batting
+        poly(g,[[-2,1],[11,3],[8,9],[-5,6]],'#ccb89a','#5c2f3e',1.2);
+        // Chipped/snapped backrest (upper outer corner missing with lighter wood fracture)
+        poly(g,[[-29,-27],[-21,-31],[-16,-25],[-15,24],[-29,18]],'#a88756','#634632',2);
+        poly(g,[[-26,-23],[-20,-21],[-19,15],[-26,11]],'#663042',null);
+        poly(g,[[-29,-27],[-21,-31],[-16,-25],[-22,-22]],'#d8bc8a',null);
+        // One intact armrest, one snapped short & angled
+        g.strokeStyle='#c7a772';g.lineWidth=4;g.lineCap='round';
+        g.beginPath();g.moveTo(-24,-18);g.lineTo(4,-14);g.moveTo(-22,17);g.lineTo(20,21);g.stroke();
+      }else{
+        for(const [lx,ly]of [[-19,25],[23,25],[-19,-5],[23,-5]]){
+          box(g,lx-3,ly,7,16,'#806341',2);
+        }
+        poly(g,[[-19,-11],[23,-10],[30,22],[-16,26]],'#b69561','#694b37',2);
+        poly(g,[[-13,-7],[19,-6],[24,17],[-11,20]],'#945065','#b77979',2);
+        // Tall back is outside the seat, with a vertical carved frame.
+        poly(g,[[-29,-36],[-16,-30],[-15,24],[-29,18]],'#b69561','#6b5038',2);
+        poly(g,[[-26,-29],[-20,-26],[-19,15],[-26,11]],'#73374b',null);
+        g.strokeStyle='#d4b47c';g.lineWidth=4;g.beginPath();g.moveTo(-24,-19);g.lineTo(17,-16);g.moveTo(-22,17);g.lineTo(22,20);g.stroke();
       }
-      poly(g,[[-19,-11],[23,-10],[30,22],[-16,26]],'#b69561','#694b37',2);
-      poly(g,[[-13,-7],[19,-6],[24,17],[-11,20]],'#945065','#b77979',2);
-      // Tall back is outside the seat, with a vertical carved frame.
-      poly(g,[[-29,-36],[-16,-30],[-15,24],[-29,18]],'#b69561','#6b5038',2);
-      poly(g,[[-26,-29],[-20,-26],[-19,15],[-26,11]],'#73374b',null);
-      g.strokeStyle='#d4b47c';g.lineWidth=4;g.beginPath();g.moveTo(-24,-19);g.lineTo(17,-16);g.moveTo(-22,17);g.lineTo(22,20);g.stroke();
-      if(damaged){poly(g,[[-28,-20],[-19,-12],[-25,-3],[-17,8],[-25,5],[-30,-7]],'#291d25',null);box(g,22,33,21,6,'#b08a56',2);}
       g.restore();
     }else if(f.type==='column'){
-      const top=damaged?cy-2:y+8;
       g.fillStyle='#b9ac92';g.beginPath();g.ellipse(cx,cy+28,39,23,0,0,7);g.fill();
-      box(g,cx-23,top,46,cy+27-top,damaged?'#8c8172':'#b3a78f',3);
-      g.strokeStyle='#e3d5b8';g.lineWidth=4;for(const dx of [-13,0,13]){g.beginPath();g.moveTo(cx+dx,top+4);g.lineTo(cx+dx,cy+20);g.stroke();}
-      box(g,cx-33,top-7,66,11,'#e1c897',2);
-      if(damaged){poly(g,[[cx-20,top],[cx-5,top-12],[cx+3,top+2],[cx+17,top-9],[cx+23,top]],'#9b8b76');box(g,x+63,y+78,22,12,'#a39174',2);}
+      if(damaged){
+        // Snapped stone shaft with fractured limestone cross-section and fallen stone rubble (no intact capital or X-symbol)
+        const baseY=cy+27;
+        // Fallen rubble chunks beside base
+        g.fillStyle='rgba(20,14,12,0.28)';
+        g.beginPath();g.ellipse(cx+26,baseY+7,12,6,0.2,0,7);g.ellipse(cx-26,baseY+5,9,5,-0.25,0,7);g.fill();
+        poly(g,[[cx+16,baseY+5],[cx+25,baseY-2],[cx+36,baseY+3],[cx+32,baseY+11],[cx+19,baseY+10]],'#b0a089','#6e6253',1.5);
+        poly(g,[[cx-34,baseY+4],[cx-25,baseY-1],[cx-18,baseY+4],[cx-23,baseY+9]],'#9c8e78','#63584b',1.4);
+        // Broken fluted shaft with jagged top edge
+        poly(g,[
+          [cx-23,baseY],[cx-23,cy-4],[cx-11,cy-11],[cx-1,cy-3],[cx+11,cy-13],[cx+23,cy-6],[cx+23,baseY]
+        ],'#9e927f','#695f52',2);
+        // Uneven fluting stopping at the break
+        g.strokeStyle='#cfc1a6';g.lineWidth=3.5;
+        g.beginPath();
+        g.moveTo(cx-13,cy-6);g.lineTo(cx-13,cy+21);
+        g.moveTo(cx,cy);g.lineTo(cx,cy+21);
+        g.moveTo(cx+13,cy-8);g.lineTo(cx+13,cy+21);
+        g.stroke();
+        // Exposed pale fractured stone top face
+        poly(g,[
+          [cx-22,cy-4],[cx-11,cy-11],[cx-1,cy-3],[cx+11,cy-13],[cx+22,cy-6],[cx+12,cy-2],[cx-1,cy+2],[cx-13,cy-2]
+        ],'#d8ccb4','#8c7f6c',1.4);
+        // Fine natural hairline crack down shaft
+        g.strokeStyle='rgba(62,52,44,0.55)';g.lineWidth=1.4;
+        g.beginPath();g.moveTo(cx-1,cy+2);g.lineTo(cx-4,cy+11);g.lineTo(cx-2,cy+19);g.stroke();
+      }else{
+        const top=y+8;
+        box(g,cx-23,top,46,cy+27-top,'#b3a78f',3);
+        g.strokeStyle='#e3d5b8';g.lineWidth=4;for(const dx of [-13,0,13]){g.beginPath();g.moveTo(cx+dx,top+4);g.lineTo(cx+dx,cy+20);g.stroke();}
+        box(g,cx-33,top-7,66,11,'#e1c897',2);
+      }
     }else if(f.type==='crate'){
       box(g,x+11,y+14,T-22,T-26,'#78583c',5);g.strokeStyle='#c5a475';g.lineWidth=6;g.strokeRect(x+17,y+20,T-34,T-38);
-      g.beginPath();g.moveTo(x+20,y+23);g.lineTo(x+T-20,y+T-22);g.moveTo(x+T-20,y+23);g.lineTo(x+20,y+T-22);g.stroke();
-      if(damaged)poly(g,[[x+20,y+18],[x+44,y+40],[x+33,y+53],[x+63,y+80],[x+45,y+78],[x+19,y+49]],'#282126',null);
+      if(damaged){
+        // Broken diagonal slat & loose plank beside crate
+        g.beginPath();g.moveTo(x+20,y+23);g.lineTo(x+T-20,y+T-22);g.moveTo(x+T-20,y+23);g.lineTo(cx+4,cy-4);g.stroke();
+        poly(g,[[cx-12,cy+2],[cx+2,cy-6],[cx+14,cy+10],[cx-4,cy+16]],'#3d2b20','#5e4330',1.4);
+        g.save();g.translate(cx+18,y+T-8);g.rotate(0.28);box(g,-13,-3,26,6,'#b99567',1.5);g.restore();
+      }else{
+        g.beginPath();g.moveTo(x+20,y+23);g.lineTo(x+T-20,y+T-22);g.moveTo(x+T-20,y+23);g.lineTo(x+20,y+T-22);g.stroke();
+      }
     }else if(f.type==='barrel'){
-      g.fillStyle='#816343';g.beginPath();g.ellipse(cx,cy,29,37,0,0,7);g.fill();g.strokeStyle='#b3ac91';g.lineWidth=5;
-      for(const dy of [-19,19]){g.beginPath();g.ellipse(cx,cy+dy,26,8,0,0,7);g.stroke();}g.fillStyle='#a38459';g.beginPath();g.ellipse(cx,cy-29,23,8,0,0,7);g.fill();
-      if(damaged)poly(g,[[cx+2,cy-32],[cx+13,cy-13],[cx+4,cy+4],[cx+15,cy+25],[cx+3,cy+29],[cx-7,cy]],'#292126',null);
+      if(damaged){
+        // Tilted cracked barrel with sprung iron hoop & spilled planks
+        g.save();g.translate(cx,cy+2);g.rotate(0.16);
+        g.fillStyle='#785b3d';g.beginPath();g.ellipse(0,0,28,35,0,0,7);g.fill();
+        g.strokeStyle='#a59e85';g.lineWidth=4.5;
+        g.beginPath();g.ellipse(0,18,25,8,0,0,7);g.stroke();
+        g.beginPath();g.ellipse(3,-17,26,8,0.12,0,7);g.stroke();
+        g.fillStyle='#5c432d';g.beginPath();g.ellipse(0,-27,22,7,0,0,7);g.fill();
+        g.strokeStyle='rgba(46,32,22,0.65)';g.lineWidth=1.8;
+        g.beginPath();g.moveTo(4,-24);g.lineTo(7,-4);g.lineTo(3,16);g.stroke();
+        g.restore();
+      }else{
+        g.fillStyle='#816343';g.beginPath();g.ellipse(cx,cy,29,37,0,0,7);g.fill();g.strokeStyle='#b3ac91';g.lineWidth=5;
+        for(const dy of [-19,19]){g.beginPath();g.ellipse(cx,cy+dy,26,8,0,0,7);g.stroke();}g.fillStyle='#a38459';g.beginPath();g.ellipse(cx,cy-29,23,8,0,0,7);g.fill();
+      }
     }else if(f.type==='empty_chest'){
       g.save();g.translate(cx,cy);drawChestSprite(g,true,damaged);g.restore();
     }else if(f.type==='table'){
@@ -385,7 +462,6 @@
       for(let k=0;k<3;k++)box(g,x+28+k*(w-56)/3,y+42,(w-65)/3,h-53,'#94495c',8);
       for(const dx of [16,w-34])box(g,x+dx,y+20,20,h-28,'#be9d65',7);
     }
-    if(f.hp<f.maxHp){g.strokeStyle='#38282a';g.lineWidth=3;g.beginPath();g.moveTo(cx-9,cy-19);g.lineTo(cx+6,cy-3);g.lineTo(cx-3,cy+10);g.stroke();}
     g.restore();
   }
   function drawFurniture(g,f,T){

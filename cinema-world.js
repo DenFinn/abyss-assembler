@@ -377,73 +377,223 @@ function royalRoom(t=0){
 }
 function guildRoom(authority='captain',t=0){
  const isGuild=authority==='guild',isBounty=authority==='bounty';
- // Wall tone darkens and warms as infamy rises (afternoon -> dusk -> torchlit war hall)
- const wg=g.createLinearGradient(0,0,0,235);
- if(isGuild){wg.addColorStop(0,'#4e423d');wg.addColorStop(1,'#69574c');}
- else if(isBounty){wg.addColorStop(0,'#766552');wg.addColorStop(1,'#8c7962');}
- else{wg.addColorStop(0,'#8c7f69');wg.addColorStop(1,'#a89a80');}
+ // Wall tone deepens and warms as infamy rises (cozy daylight -> golden dusk -> torchlit war hall)
+ const wg=g.createLinearGradient(0,0,0,242);
+ if(isGuild){wg.addColorStop(0,'#463834');wg.addColorStop(.55,'#5e4c43');wg.addColorStop(1,'#6d584b');}
+ else if(isBounty){wg.addColorStop(0,'#6e5c4a');wg.addColorStop(.55,'#87725c');wg.addColorStop(1,'#968066');}
+ else{wg.addColorStop(0,'#8b7b63');wg.addColorStop(.55,'#a69579');wg.addColorStop(1,'#b5a385');}
  g.fillStyle=wg;g.fillRect(0,0,W,H);
- // Ceiling timber beam
- shape([[0,14],[W,14],[W,39],[0,38]],'#5c4435');
- line([[0,38],[W,38]],'#36261e',2);
- for(const x of [33,370,790,1090]){
-  shape([[x-9,32],[x+8,33],[x+10,238],[x-11,237]],'#6b4c39');
-  line([[x-2,42],[x-1,231]],'#9d754c',2);
+
+ // Subtle hand-drawn plaster & stonework texture on the upper wall
+ g.save();
+ g.strokeStyle=isGuild?'rgba(38,28,24,0.22)':'rgba(84,68,52,0.16)';
+ g.lineWidth=1.2;
+ for(let row=0;row<4;row++){
+  const ry=58+row*32;
+  for(let col=0;col<9;col++){
+   const rx=col*132+(row%2)*58;
+   if(noise(row*13+col)>.38){
+    g.beginPath();g.moveTo(rx,ry);g.lineTo(rx+42+noise(col+row)*32,ry);g.stroke();
+   }
+   if(noise(row*7+col*3)>.62){
+    g.beginPath();g.moveTo(rx+18,ry);g.lineTo(rx+18,ry+18);g.stroke();
+   }
+  }
  }
- // War banners draped when infamy is high
+ g.restore();
+
+ // Warm lower oak wainscoting along the back wall
+ const wainY=174;
+ shape([[0,wainY],[W,wainY],[W,242],[0,242]],isGuild?'#4a3529':'#664a36',null);
+ line([[0,wainY],[W,wainY]],'#36251c',2.4);
+ line([[0,wainY+3],[W,wainY+3]],isGuild?'#694d3b':'#8c6849',1.6);
+ for(let wx=18;wx<W;wx+=38){
+  line([[wx,wainY+5],[wx,238]],'rgba(40,26,18,0.34)',1.4);
+ }
+
+ // Ceiling wooden rafters & main heavy timber beam
+ shape([[0,0],[W,0],[W,16],[0,16]],'#3f2d23',null);
+ for(let rx=24;rx<W;rx+=92){
+  shape([[rx,0],[rx+16,0],[rx+14,15],[rx+2,15]],'#543c2e','#2c1f19',1.4);
+ }
+ shape([[0,14],[W,14],[W,39],[0,38]],'#5c4232','#2b1e18',2.2);
+ line([[0,18],[W,18]],'#856146',1.6);
+ line([[0,38],[W,38]],'#2e2019',2.2);
+
+ // Framed regional adventure map on the central back wall behind the counter
+ const mapX=496,mapY=72,mapW=136,mapH=74;
+ shape([[mapX-6,mapY-6],[mapX+mapW+6,mapY-6],[mapX+mapW+6,mapY+mapH+6],[mapX-6,mapY+mapH+6]],'#5c3e2c','#2b1e18',2.2);
+ shape([[mapX,mapY],[mapX+mapW,mapY],[mapX+mapW,mapY+mapH],[mapX,mapY+mapH]],isGuild?'#b69e78':'#d9c59c','#4c3728',1.5);
+ // Map geography: coastline, tiny hills, dotted expedition trail & red wax pin
+ shape([[mapX+4,mapY+mapH-4],[mapX+4,mapY+42],[mapX+38,mapY+34],[mapX+74,mapY+48],[mapX+108,mapY+28],[mapX+mapW-4,mapY+36],[mapX+mapW-4,mapY+mapH-4]],isGuild?'#a38b67':'#c7b084',null);
+ line([[mapX+18,mapY+26],[mapX+26,mapY+16],[mapX+34,mapY+26]],'#7a6248',1.4);
+ line([[mapX+82,mapY+24],[mapX+90,mapY+14],[mapX+98,mapY+24]],'#7a6248',1.4);
+ g.save();g.setLineDash([4,4]);
+ line([[mapX+22,mapY+62],[mapX+58,mapY+52],[mapX+94,mapY+58],[mapX+116,mapY+42]],'#9c3832',1.7);
+ g.restore();
+ blob(mapX+116,mapY+42,4,4,'#b83a34',3,'#3e1b1a');
+ blob(mapX+22,mapY+62,3.2,3.2,'#446c8a',4,'#243544');
+
+ // Wall shelves flanking the map (potions, ledgers, scrolls)
+ for(const [sx,sw] of [[396,80],[652,82]]){
+  for(const sy of [106,144]){
+   shape([[sx,sy],[sx+sw,sy],[sx+sw,sy+7],[sx,sy+7]],'#634431','#2e2019',1.8);
+   line([[sx+3,sy+2],[sx+sw-3,sy+2]],'#966d4a',1.3);
+   shape([[sx+8,sy+7],[sx+14,sy+7],[sx+10,sy+15],[sx+6,sy+15]],'#4c3426',null);
+   shape([[sx+sw-14,sy+7],[sx+sw-8,sy+7],[sx+sw-6,sy+15],[sx+sw-10,sy+15]],'#4c3426',null);
+  }
+ }
+ // Left shelf items: stacked ledgers + amber/green potion bottles
+ shape([[404,90],[436,90],[436,105],[404,105]],'#82433d','#302022',1.5);
+ shape([[408,82],[432,82],[432,90],[408,90]],'#4a6378','#29313d',1.4);
+ shape([[446,92],[456,92],[458,105],[444,105]],'#589968','#28382c',1.4);
+ shape([[449,87],[453,87],[453,92],[449,92]],'#c9a775','#3c2e22',1.2);
+ shape([[462,95],[470,95],[472,105],[460,105]],'#c97d3b','#3c291b',1.4);
+ shape([[405,134],[444,134],[444,143],[405,143]],'#d6c096','#4c3b2d',1.4);
+ shape([[450,126],[468,126],[468,143],[450,143]],'#7d5c3e','#30231b',1.4);
+ // Right shelf items: scrolls, trophy mug, ruby flask
+ shape([[660,94],[690,94],[690,105],[660,105]],'#d6bf93','#4a392c',1.4);
+ shape([[698,89],[712,89],[710,105],[700,105]],'#b8924f','#3b2c1c',1.5);
+ shape([[716,94],[725,94],[727,105],[714,105]],'#ad4448','#381d22',1.4);
+ shape([[662,128],[686,128],[686,143],[662,143]],'#526a5b','#26332c',1.4);
+ shape([[692,132],[724,132],[724,143],[692,143]],'#8c5a3c','#36241b',1.4);
+
+ // War banners draped when infamy rises (positioned cleanly without hiding the map)
  if(isGuild){
-  banner(450,38,40,86,'#8d363e','#e1bc6e');
-  banner(630,38,40,86,'#8d363e','#e1bc6e');
+  banner(404,38,36,80,'#8d363e','#e1bc6e');
+  banner(688,38,36,80,'#8d363e','#e1bc6e');
  }else if(isBounty){
-  banner(540,38,38,76,'#4b5f7d','#d4b46c');
+  banner(404,38,34,70,'#4b5f7d','#d4b46c');
+  banner(690,38,34,70,'#4b5f7d','#d4b46c');
  }
- // Open city-facing arch — sky & clipped townscape outside shift with infamy!
- arch(832,38,212,193,'#584f4c','#473e3c',2.5);
- const archSky=g.createLinearGradient(844,48,844,230);
- if(isGuild){archSky.addColorStop(0,'#2c3048');archSky.addColorStop(1,'#7d4a46');}
- else if(isBounty){archSky.addColorStop(0,'#63748a');archSky.addColorStop(1,'#d49b6c');}
- else{archSky.addColorStop(0,'#8fb3b8');archSky.addColorStop(1,'#ced8ca');}
+
+ // Vertical timber pillars with diagonal ceiling braces
+ for(const x of [33,370,790,1090]){
+  // Diagonal braces under ceiling beam
+  if(x>50)shape([[x-9,38],[x-28,38],[x-9,60]],'#593e2e','#2c1f19',1.8);
+  if(x<W-50)shape([[x+8,38],[x+27,38],[x+8,60]],'#593e2e','#2c1f19',1.8);
+  shape([[x-10,32],[x+9,33],[x+11,238],[x-12,237]],'#6b4c39','#2c1f19',2.2);
+  line([[x-3,42],[x-2,231]],'#9d754c',2);
+  // Stone pillar base plinth
+  shape([[x-14,228],[x+13,228],[x+15,241],[x-16,241]],'#736962','#312a29',1.8);
+ }
+
+ // Open city-facing stone masonry arch — sky & storybook townscape shift with infamy
+ arch(826,33,224,203,'#6f655d','#382f2d',2.6);
+ // Carved stone voussoir joints around the arch frame
+ g.save();
+ g.strokeStyle='rgba(46,38,36,0.48)';g.lineWidth=1.6;
+ for(let a=Math.PI*.06;a<=Math.PI*.94;a+=Math.PI/9){
+  const cx=938,cy=124,rIn=93,rOut=111;
+  g.beginPath();g.moveTo(cx-Math.cos(a)*rIn,cy-Math.sin(a)*rIn*.92);
+  g.lineTo(cx-Math.cos(a)*rOut,cy-Math.sin(a)*rOut*.92);g.stroke();
+ }
+ for(const sy of [146,174,202]){
+  line([[828,sy],[844,sy]],'rgba(46,38,36,0.48)',1.6);
+  line([[1032,sy],[1048,sy]],'rgba(46,38,36,0.48)',1.6);
+ }
+ // Keystone at arch apex
+ shape([[929,28],[947,28],[944,47],[932,47]],'#8c8075','#382f2d',1.8);
+ g.restore();
+
+ const archSky=g.createLinearGradient(844,46,844,230);
+ if(isGuild){archSky.addColorStop(0,'#272a42');archSky.addColorStop(.55,'#5e3c45');archSky.addColorStop(1,'#945749');}
+ else if(isBounty){archSky.addColorStop(0,'#546b87');archSky.addColorStop(.6,'#a3877b');archSky.addColorStop(1,'#dfa472');}
+ else{archSky.addColorStop(0,'#76a3b5');archSky.addColorStop(.6,'#b3cbbd');archSky.addColorStop(1,'#e2dfbe');}
  g.save();
  arch(844,48,187,183,archSky,null);
  g.clip();
- // Distant rolling hill & spire silhouette
- blob(935,212,120,42,isGuild?'#3d3845':isBounty?'#6f6b66':'#7f9886',7,null);
+ // Soft clouds outside
+ g.fillStyle=isGuild?'rgba(210,130,110,0.18)':'rgba(255,250,235,0.42)';
+ g.beginPath();g.ellipse(890+Math.sin(t*.2)*8,84,38,11,0,0,Math.PI*2);g.fill();
+ g.beginPath();g.ellipse(984-Math.sin(t*.16)*6,104,32,9,0,0,Math.PI*2);g.fill();
+ // Far rolling hills & distant clock-tower spire silhouette
+ blob(880,210,95,46,isGuild?'#3a3442':isBounty?'#6c6c6b':'#7e9b89',7,null);
+ blob(995,212,92,42,isGuild?'#322e3b':isBounty?'#5f6062':'#6c8c7c',11,null);
+ shape([[942,174],[949,134],[956,174]],isGuild?'#413948':isBounty?'#6b6465':'#6f847d',null);
+ shape([[939,174],[959,174],[959,205],[939,205]],isGuild?'#413948':isBounty?'#6b6465':'#6f847d',null);
+ // Midground leafy trees tucked behind the village rooftops
+ blob(852,188,20,18,isGuild?'#334038':'#4c7352',3,'#2a332d');
+ blob(1024,190,22,18,isGuild?'#334038':'#4c7352',5,'#2a332d');
  // Cobblestone road outside the guild door
- shape([[840,214],[1036,214],[1036,234],[840,234]],isGuild?'#574e4a':'#8e8170',null);
- for(const [x,w,h]of [[848,54,48],[908,68,62],[978,54,44]])cottage(x,224,w,h,isGuild?'#695d55':'#a39378',isGuild||isBounty);
+ shape([[840,214],[1036,214],[1036,236],[840,236]],isGuild?'#574e4a':'#948570',null);
+ // Storybook cottages with chimneys
+ shape([[924,142],[931,142],[931,158],[924,158]],'#69574e','#342925',1.4);
+ for(const [x,w,h] of [[846,56,48],[906,70,62],[978,56,45]]){
+  cottage(x,224,w,h,isGuild?'#695d55':isBounty?'#9e8c74':'#bfa988',true);
+ }
  g.restore();
  // Re-stroke arch inner rim cleanly
- arch(844,48,187,183,'rgba(0,0,0,0)','#4b413f',2);
- // Guild counter
- shape([[416,178],[706,179],[708,230],[415,231]],'#6f4e3a');
- shape([[409,171],[713,173],[710,182],[411,181]],'#a87f52');
- for(const x of [449,496,543,590,637,684])line([[x,188],[x,225]],'#4e3c31',1.3);
- // Closed ledger and rolled parchment, distinct from the posted notices.
- shape([[470,171],[509,171],[509,159],[471,159]],'#744844','#3e2b2e',1.6);
- line([[474,162],[505,162]],'#c5a77a',2);
- shape([[617,170],[640,170],[640,161],[617,161]],'#cdb386','#544132',1.5);
- blob(617,165,4,5,'#e3cda6',7);
+ arch(844,48,187,183,'rgba(0,0,0,0)','#3d3230',2.4);
 
- // Wall sconces / lanterns with warm light pools
+ // Cozy wooden barrel & guild supplies tucked beside the right end of the counter
+ shape([[730,192],[758,192],[762,213],[758,234],[730,234],[726,213]],'#7c5238','#2e2019',2);
+ line([[727,203],[761,203]],'#453e42',3);
+ line([[727,223],[761,223]],'#453e42',3);
+ line([[737,194],[737,232]],'#543625',1.2);
+ line([[750,194],[750,232]],'#543625',1.2);
+
+ // Carved oak guild counter
+ shape([[414,178],[708,179],[710,234],[413,235]],'#6b4a36','#2c1f19',2.2);
+ // Recessed decorative front panels
+ for(const px of [426,518,610]){
+  shape([[px,189],[px+82,189],[px+82,223],[px,223]],'#5c3e2d','#3c281e',1.6);
+  line([[px+3,192],[px+79,192]],'#876145',1.2);
+ }
+ // Counter plinth base & thick beveled countertop
+ shape([[410,228],[712,228],[713,236],[409,236]],'#4a3225','#2c1f19',1.8);
+ shape([[406,169],[716,170],[713,182],[409,181]],'#b08454','#2c1f19',2.2);
+ line([[411,173],[711,173]],'#d6ac76',1.8);
+
+ // Countertop storytelling props: open ledger + quill, sealed dispatch scroll, glowing desk candle
+ shape([[458,169],[508,169],[506,158],[460,158]],'#7a453f','#362324',1.6);
+ shape([[463,160],[503,160],[501,167],[465,167]],'#efe0bc',null);
+ line([[483,160],[483,167]],'#8c7356',1.2);
+ // Quill in inkwell
+ shape([[514,169],[522,169],[521,161],[515,161]],'#383640','#1f1d24',1.4);
+ line([[518,162],[528,147]],'#f2e6cf',2.2);
+ // Rolled parchment with crimson wax seal
+ shape([[612,169],[642,169],[642,160],[612,160]],'#d6be90','#4f3d2e',1.5);
+ blob(612,164,4,5,'#ead6af',7,'#4f3d2e');
+ blob(627,164,3,3,'#b53935',2,null);
+ // Small brass candlestick with flickering warm flame
+ const cfl=.93+Math.sin(t*14)*.09;
+ glow(672,150,36*cfl,'rgba(255,196,96,0.34)');
+ shape([[665,169],[679,169],[675,165],[669,165]],'#c99b49','#3e2c18',1.4);
+ shape([[670,165],[674,165],[674,155],[670,155]],'#f2e4c2','#6b5a46',1.1);
+ blob(672,151,2.6*cfl,4.6*cfl,'#ffc960',9,null);
+
+ // Hanging wrought-iron guild lantern above the map
+ const lfl=.94+Math.sin(t*9.5+1.3)*.08;
+ line([[564,38],[564,45]],'#2f282b',2.6);
+ glow(564,54,isGuild?106*lfl:82*lfl,isGuild?'rgba(255,168,72,0.34)':'rgba(255,204,112,0.24)');
+ shape([[555,44],[573,44],[570,61],[558,61]],'#3a3136','#201a1e',1.8);
+ shape([[558,47],[570,47],[568,58],[560,58]],'#ffd980',null);
+
+ // Pillar wall sconces / lanterns (warm cozy glow at every tier, intensifying with infamy)
  for(const sx of [370,790]){
   const fl=.92+Math.sin(t*10+sx)*.1;
-  if(isGuild||isBounty){
-   glow(sx,114,isGuild?115*fl:76*fl,isGuild?'rgba(255,168,72,0.34)':'rgba(255,196,108,0.22)');
-   shape([[sx-6,118],[sx+6,118],[sx+4,128],[sx-4,128]],'#362e36');
-   blob(sx,111,5*fl,8*fl,'#ffb74d',sx,null);
-   blob(sx,112,2.5*fl,4.5*fl,'#fff0b5',sx+1,null);
-  }
+  glow(sx,114,isGuild?118*fl:isBounty?86*fl:64*fl,isGuild?'rgba(255,168,72,0.36)':isBounty?'rgba(255,194,104,0.26)':'rgba(255,214,132,0.20)');
+  shape([[sx-6,118],[sx+6,118],[sx+4,129],[sx-4,129]],'#362e36','#1f1a20',1.6);
+  blob(sx,111,isGuild?5.2*fl:4.2*fl,isGuild?8.4*fl:6.6*fl,'#ffb74d',sx,null);
+  blob(sx,112,2.4*fl,4.2*fl,'#fff0b5',sx+1,null);
  }
- // Sunlight shaft from arch in calm daylight
- if(!isGuild){
-  const sg=g.createLinearGradient(960,80,720,290);
-  sg.addColorStop(0,isBounty?'rgba(255,186,112,0.16)':'rgba(255,244,212,0.16)');
-  sg.addColorStop(1,'rgba(255,220,160,0)');
-  g.fillStyle=sg;g.beginPath();g.moveTo(860,65);g.lineTo(1030,65);g.lineTo(790,320);g.lineTo(610,320);g.closePath();g.fill();
- }
+
+ // Warm flagstone floor + woven crimson-and-gold guild runner rug
  floorTiles(false,isGuild);
- dustMotes(t,isGuild?20:10,isGuild?'rgba(255,190,115,0.45)':'rgba(255,242,208,0.38)');
- vignette(isGuild?.34:.18);
+ shape([[256,251],[962,251],[996,294],[214,294]],isGuild?'#692b33':'#8c3b3e','#421e22',1.8);
+ line([[260,256],[958,256]],'rgba(226,184,106,0.68)',2);
+ line([[222,289],[988,289]],'rgba(226,184,106,0.68)',2);
+
+ // Sunlight shaft spilling through the archway in daylight/dusk
+ if(!isGuild){
+  const sg=g.createLinearGradient(960,80,710,305);
+  sg.addColorStop(0,isBounty?'rgba(255,186,112,0.18)':'rgba(255,244,212,0.20)');
+  sg.addColorStop(1,'rgba(255,220,160,0)');
+  g.fillStyle=sg;g.beginPath();g.moveTo(856,65);g.lineTo(1030,65);g.lineTo(790,320);g.lineTo(600,320);g.closePath();g.fill();
+ }
+ dustMotes(t,isGuild?20:12,isGuild?'rgba(255,190,115,0.45)':'rgba(255,242,208,0.42)');
+ vignette(isGuild?.32:.16);
 }
 function woodland(camera){
  // A continuous hill surface for each layer; roots always lie on that

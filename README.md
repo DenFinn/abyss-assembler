@@ -1,4 +1,6 @@
-# Abyss Assembler
+# Abyss Assembler — Post-jam development
+
+> This is the separate post-jam development branch. It is not the Game Off 2026 voting build. The default branch and the itch.io submission remain unchanged.
 
 A real-time dungeon defense and golem assembly game created for GitHub Game Off 2026.
 
@@ -27,7 +29,7 @@ Open http://localhost:8000 in a modern desktop browser. No build step, package i
 - `localization*.js`: Chinese and English text.
 - `audio.js`, `audio-mixer.js`: synthesized effects and recorded-audio playback code.
 
-This repository contains the readable HTML, JavaScript, CSS, and visual assets from the December 2, 2026 web release export. Development prototypes, internal documents, test saves, and private development history are excluded.
+This branch contains the readable HTML, JavaScript, CSS, and permitted visual/font assets from the December 16, 2026 development checkpoint (2fc3f15). Development prototypes, internal documents, test saves, and private development history are excluded.
 
 ## Audio and asset distribution
 
@@ -35,7 +37,7 @@ Recorded music and sound effects (`assets/audio/`) are omitted because their sou
 
 In this public copy, `AUDIO_ASSETS_INCLUDED` in `audio-mixer.js` is `false`, so the game does not request the omitted files. Existing synthesized sound effects remain available; recorded music and effects are unavailable. The original release files are unchanged.
 
-No open-source license is granted by this repository. Public access to the source does not by itself grant permission to reuse or redistribute the code or artwork. Third-party assets remain subject to their respective terms.
+No open-source license is granted by this repository. Public access to the source does not by itself grant permission to reuse or redistribute the code or artwork. Third-party assets remain subject to their respective terms. Fredoka and Fraunces are distributed under their respective SIL Open Font License texts in `assets/fonts/`.
 
 ## AI disclosure
 

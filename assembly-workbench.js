@@ -10,6 +10,56 @@ root.GolemWorkbench={create({getState,notify,saved,getTime}){
   let catalog=[],catalogSignature="";
   const saleSelected=new Set();let saleRows=[],saleSignature="",saleKind="all",saleConfirmKey=null;
   const state=()=>getState();
+  // Step-by-step golden bouncing arrow guide (Body -> Head -> Legs -> Assemble)
+  // Only shown when tutorials are enabled, first assembly isn't done, and player actually has Body+Head+Legs available.
+  const guideArrow=document.createElement("div");
+  guideArrow.id="assemblyGuideArrow";
+  guideArrow.className="wb-guide-arrow";
+  guideArrow.setAttribute("aria-hidden","true");
+  guideArrow.hidden=true;
+  guideArrow.innerHTML='<svg viewBox="0 0 36 32" width="36" height="32"><path d="M18 30 3 13h9V3h12v10h9Z" fill="#ffd66b" stroke="#2b1a10" stroke-width="2.6" stroke-linejoin="round"/></svg>';
+  let guidePulseTarget=null;
+  function clearGuideArrow(){
+    guideArrow.hidden=true;
+    if(guidePulseTarget){guidePulseTarget.classList.remove("wb-guide-pulse");guidePulseTarget=null;}
+  }
+  function syncGuideArrow(){
+    const card=modal?.querySelector(".assembly-card")||modal?.firstElementChild;
+    if(card&&guideArrow.parentElement!==card)card.append(guideArrow);
+    const s=state();
+    const buildPanel=document.querySelector('[data-assembly-panel="build"]');
+    if(!modal.classList.contains("open")||!s||!card||buildPanel?.hidden||s.phase!=="prep"||s.homeWorkshopLessonDone||Drag.target()||root.AbyssTutorialsDisabled?.()){
+      clearGuideArrow();return;
+    }
+    const selected=Drag.selection(),inv=s.inventory||{};
+    const hasBody=Boolean(selected.body)||(inv.bodies?.length||0)>0;
+    const hasHead=Boolean(selected.head)||(inv.heads?.length||0)>0;
+    const hasLeg=Boolean(selected.leg)||(inv.legs?.length||0)>0;
+    // Never trap the player in an uncompletable tutorial if they don't have all 3 required part types yet.
+    if(!hasBody||!hasHead||!hasLeg){clearGuideArrow();return;}
+    const pickDrawerOrPart=kind=>{
+      const toggle=$("toyStockToggle-"+kind);
+      if(toggle?.getAttribute("aria-expanded")==="true"){
+        const firstPart=document.querySelector('#assemblyToyTray .toy-part[data-kind="'+kind+'"]:not([hidden])');
+        if(firstPart)return firstPart;
+      }
+      return toggle;
+    };
+    let target=null;
+    if(!selected.body)target=pickDrawerOrPart("body");
+    else if(!selected.head)target=pickDrawerOrPart("head");
+    else if(!selected.leg)target=pickDrawerOrPart("leg");
+    else if(Drag.ready()&&!$("btnAssemblyBuild").disabled)target=$("btnAssemblyBuild");
+    if(!target){clearGuideArrow();return;}
+    if(guidePulseTarget&&guidePulseTarget!==target)guidePulseTarget.classList.remove("wb-guide-pulse");
+    guidePulseTarget=target;
+    target.classList.add("wb-guide-pulse");
+    const cr=card.getBoundingClientRect(),tr=target.getBoundingClientRect();
+    if(!cr.width||!tr.width){clearGuideArrow();return;}
+    guideArrow.hidden=false;
+    guideArrow.style.left=Math.round(tr.left-cr.left+tr.width*0.5)+"px";
+    guideArrow.style.top=Math.round(tr.top-cr.top-8)+"px";
+  }
   function stepSelect(id,delta){
     const select=$(id),options=[...select.options].filter(o=>!o.disabled),i=options.findIndex(o=>o.value===select.value);
     const next=options[i+delta];if(next){select.value=next.value;select.dispatchEvent(new Event("change"));}
@@ -23,6 +73,7 @@ root.GolemWorkbench={create({getState,notify,saved,getTime}){
     document.querySelectorAll("[data-assembly-page]").forEach(e=>e.setAttribute("aria-pressed",String(e.dataset.assemblyPage===name)));
     if(name==="catalog")renderCatalog();
     if(name==="sell")syncSell();else {saleConfirmKey=null;hideSaleConfirm();}
+    requestAnimationFrame(syncGuideArrow);
   }
   function inspect(name){
     modal.dataset.inspector=name;document.querySelectorAll("[data-inspector-panel]").forEach(e=>e.hidden=e.dataset.inspectorPanel!==name);
@@ -121,6 +172,7 @@ root.GolemWorkbench={create({getState,notify,saved,getTime}){
       $("assemblyEmptyState").hidden=kinds.some(k=>Sim.listHomePartInstances(s,k).some(p=>p.hp>0))||refit;
       renderInfo();syncSell();
       if(document.querySelector('[data-assembly-panel="catalog"]')?.hidden===false)renderCatalog();
+      requestAnimationFrame(syncGuideArrow);
     }finally{busy=false;}
   }
   function open(){
@@ -128,7 +180,7 @@ root.GolemWorkbench={create({getState,notify,saved,getTime}){
     modal.classList.add("open");document.body.classList.add("assembly-open");Drag.sync(state());
     saleSelected.clear();saleConfirmKey=null;hideSaleConfirm();Drag.setTarget(null);page("build");inspect("loadout");rolePage=partPage=0;sync();
   }
-  function close(){saleSelected.clear();saleConfirmKey=null;hideSaleConfirm();modal.classList.remove("open");document.body.classList.remove("assembly-open");}
+  function close(){clearGuideArrow();saleSelected.clear();saleConfirmKey=null;hideSaleConfirm();modal.classList.remove("open");document.body.classList.remove("assembly-open");}
   function runCommit(s,selected,target){
     if(target){
       const m=s.monsters.find(m=>m.id===target);if(!m)return{ok:false,reason:"这只魔偶已不在场"};
@@ -342,6 +394,8 @@ root.GolemWorkbench={create({getState,notify,saved,getTime}){
     [...$("assemblyCatalogCategories").children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===catalogGroup)));
   }
   Drag.init(()=>{if(!busy)sync();});
+  $("assemblyToyTray")?.addEventListener("click",()=>requestAnimationFrame(syncGuideArrow));
+  window.addEventListener("resize",()=>{if(modal.classList.contains("open"))syncGuideArrow();});
   document.querySelectorAll("[data-assembly-page]").forEach(b=>b.onclick=()=>page(b.dataset.assemblyPage));
   document.querySelectorAll("[data-inspector-page]").forEach(b=>b.onclick=()=>inspect(b.dataset.inspectorPage));
   $("assemblyTargetMonster").onchange=()=>{rolePage=partPage=0;Drag.setTarget(state().monsters.find(m=>m.id===$("assemblyTargetMonster").value)||null);sync();};

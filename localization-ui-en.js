@@ -223,6 +223,8 @@ Shift 选择机关 · 1–9 切换|Shift to select · 1–9 to toggle
 停止手动攻击|Stop manual attack
 已停止手动攻击|Manual attack stopped
 主动迎敌|Engage
+警戒|Alert
+购买|Buy
 不主动离开驻点，自动攻击射程内敌人|Stay at the post and attack enemies in range
 发现敌人或听到战斗声后接近，最多离驻点8格，无目标时归位|Approach visible enemies or combat sounds; stay within 8 tiles of the post and return when clear
 主动迎敌 · 警戒|Engage · Alert
@@ -261,6 +263,7 @@ Shift 选择机关 · 1–9 切换|Shift to select · 1–9 to toggle
 修复此魔偶|Repair Golem
 修复所有魔偶|Repair All Golems
 暂无可修复魔偶|No golems need repairs
+修复报价已更新，请确认后再次点击。|Repair quote changed. Review the new price and click again.
 派遣中，暂不可修复|Away on expedition; cannot repair
 暂不可修复|Cannot repair now
 全部修复魔偶|Repair All Golems
@@ -562,6 +565,64 @@ Aldren 专用：恢复20点生命|Aldren only: restore 20 HP
 脆{{0}}|Fragile {{0}}
 高{{0}}|High {{0}}
 {{0}}秒冷却|{{0}}s cooldown
+房间|Rooms
+关闭面板|Close Panel
+机关|Traps
+施工|Construction
+家具建造|Furniture
+胜率：{{0}}|Win: {{0}}
+高损风险|High Loss
+可能折损|Risk of Loss
+无永久损失|No Losses
+派出 {{0}} 只采集|Send {{0}} to Gather
+{{0}}只出征 · {{1}}|Send {{0}} · {{1}}
+高回报 · 增恶名|High Loot · +Infamy
+⚡ 元素反应|⚡ Elements
+元素反应|Elemental Reactions
+关闭提示|Dismiss tip
+摇奖：3个相同图案掉1件零件，凑齐头、躯干和腿即可去拼装台组装魔偶。|Spin: Match 3 icons to win 1 part. Collect a Head, Body, and Legs to assemble a golem at the Workbench.
+拼装：点下方槽位装上头、躯干、腿（翅膀可选），右侧看承重与共鸣，点确认完成。|Assemble: Pick a Head, Body, and Legs below (Wings optional), check load & synergy on the right, then Confirm Build.
+操作指南与元素反应|How to Play & Elemental Reactions
+🖱 左键拖拽：平移视角|🖱 Left-Drag: Pan Camera
+🖱 左键拖拽：框选魔偶|🖱 Left-Drag: Box Select
+切换左键拖拽行为：平移视角 或 框选魔偶（中键随时平移）|Switch left-drag behavior: Pan Camera or Box Select (Middle-drag always pans)
+弹出铁刺攻击经过的敌人。放置后可 Shift 选中编为 1–9 组，按数字键手动伸缩（需电力）。|Extend spikes to stab passing enemies. Shift-select to assign Group 1–9 and toggle with number keys (requires power).
+电击并麻痹目标，可传导至积水。需选中打开或编为 1–9 组手动开关（需电力）。|Shocks and paralyzes targets; conducts through water. Toggle manually or assign Group 1–9 (requires power).
+伪装宝箱并自动伏击靠近的敌人（无需电力）。|Disguises as a chest and ambushes approaching enemies automatically (no power needed).
+敌人踩上自动翻开使目标坠入陷坑；也可 Shift 编组手动开合（需电力）。|Opens automatically when stepped on; can also be Shift-grouped for manual control (requires power).
+冻结附近单位与积水；默认自动发射，也可切换手动或编组发射（需电力）。|Freezes nearby units and water. Fires automatically, or switch to manual / group firing (requires power).
+滚动撞击路径目标；可由活塞推动、坡道滚落或编组触发（无需电力）。|Rolls to crush enemies in its path. Triggered by pistons, slopes, or control groups (no power needed).
+推动前方单位和物体；可自动感应或 Shift 编为 1–9 组手动触发（需电力）。|Pushes units and objects ahead. Auto-senses or Shift-group 1–9 for manual triggers (requires power).
+持续沿箭头方向输送单位和物体；可编组批量开关或调速（需电力）。|Continuously moves units and objects along the arrow. Group to toggle or adjust speed (requires power).
+自动反射来袭魔法与凝视；可左键拖拽调整滑轨与朝向（无需电力）。|Automatically reflects magic and gaze attacks. Left-drag to slide or adjust facing (no power needed).
+⚠察觉翻板异响|⚠ Hearing trapdoor latch
+⚠避开炸弹头|⚠ Backing off from Bomb Head
+⚠避开炸弹!|⚠ Watch the bomb!
+↗绕开正面!|↗ Flanking gaze!
+🛡盾击截停|🛡 Shield-bashing rusher
+🛡盾击截停!|🛡 Bash intercept!
+🎯压制空中!|🎯 Focusing airborne!
+伸出铁刺|Extend Spikes
+收回铁刺|Retract Spikes
+打开翻板|Open Trapdoor
+关闭翻板|Close Trapdoor
+当前无法操作翻板陷坑|Cannot operate trapdoor right now
+供电不足，无法打开翻板|Not enough power to open trapdoor
+开水|Turn water on
+关水|Turn water off
+可手动开关或 Shift 编为 1–9 组伸缩。|Toggle manually or Shift-group to keys 1–9.
+需手动开关或 Shift 编为 1–9 组放电。|Toggle power manually or Shift-group to keys 1–9.
+伪装宝箱，敌人靠近自动伏击。|Disguised as a chest; ambushes enemies automatically.
+踩踏自动翻开，也可手动开关或编为 1–9 组。|Opens on step, or toggle manually / Shift-group to 1–9.
+默认自动发射，可切手动或编为 1–9 组。|Auto-fires by default; can switch to manual or Group 1–9.
+可手动开关或 Shift 编为 1–9 组放水。|Toggle water manually or Shift-group to keys 1–9.
+本波魔偶损毁归因：|Golem losses this wave: 
+火焰伤害|Fire damage
+寒冰伤害|Cold damage
+穿刺/箭矢|Pierce / Arrows
+斩击|Slash damage
+钝击/近战|Blunt / Melee
+炸弹头殉爆|Bomb Head detonation
 `; 
   const entries={};for(const line of pairs.split('\n')){const cut=line.indexOf('|');if(cut>0)entries[line.slice(0,cut)]=line.slice(cut+1);}
   GameI18n.add(entries);

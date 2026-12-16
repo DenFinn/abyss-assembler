@@ -148,6 +148,16 @@
     },
     deploy() {
       tone(294, 0.1, "triangle", 0.07, 0, 440);
+    },
+    menuHover() {
+      tone(620, 0.032, "triangle", 0.035, 0, 740);
+    },
+    menuClick() {
+      tone(460, 0.055, "triangle", 0.05, 0, 580);
+    },
+    menuConfirm() {
+      tone(523.25, 0.08, "triangle", 0.06, 0);
+      tone(659.25, 0.12, "triangle", 0.065, 0.05);
     }
   };
 

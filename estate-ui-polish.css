@@ -934,3 +934,14 @@ body {
 .home-mode .canvas-toast{top:12px;}
 .home-mode .golem-group-bar{top:10px;max-height:calc(100% - 20px);}
 @media(max-width:860px){.home-mode .viewport-card{height:auto;min-height:495px;}.home-mode .canvas-wrap{height:440px;flex:0 0 auto;}}
+/* Fixed repair footer, outside the scrollable unit page. */
+.home-mode #unitDock .unit-sheet-content.unit-overview-page {gap:5px;}
+
+.home-mode #unitDock .unit-repair {
+  flex:0 0 auto;margin-top:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:5px;
+}
+.home-mode #unitDock .unit-repair button {
+  min-width:0;width:100%;padding:4px 4px;white-space:normal;
+  font-variant-numeric:tabular-nums;line-height:1.25;
+}
+

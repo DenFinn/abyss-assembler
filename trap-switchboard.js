@@ -8,7 +8,7 @@ function ensure(s){if(!s.controlGroups||typeof s.controlGroups!=="object")s.cont
 function keyOf(d){return d.kind==="belt"?"belt:"+d.c+","+d.r:d.kind+":"+d.id;}
 function devices(s){
  const out=[];
- for(const t of s.traps||[])if(t.integrity!==0&&!["t_mimic","t_faucet"].includes(t.type)&&!Sim.isPitBottomSpike(s,t))out.push({kind:"trap",id:t.id,x:t.x,y:t.y,obj:t});
+ for(const t of s.traps||[])if(t.integrity!==0&&t.type!=="t_mimic"&&!Sim.isPitBottomSpike(s,t))out.push({kind:"trap",id:t.id,x:t.x,y:t.y,obj:t});
  for(const p of s.toyPistons||[])if(p.integrity!==0&&D.getCell(s.map,p.c,p.r)?.wall)out.push({kind:"piston",id:p.id,x:p.x,y:p.y,obj:p});
  for(let r=0;r<s.map.rows;r++)for(let c=0;c<s.map.cols;c++){
    const t=s.map.tiles[r][c];
@@ -21,6 +21,7 @@ function pick(s,x,y){return devices(s).filter(d=>d.kind==="belt"||d.kind==="pist
 function snapshot(d){
  if(d.kind==="belt")return d.obj.conveyor;
  if(d.kind==="piston")return Boolean(d.obj.manualLatched);
+  if(d.kind==="trap"&&d.obj.type==="t_faucet")return Boolean(d.obj.faucetOpen);
   return d.kind==="trap"&&!["t_boulder","t_frost_bomb"].includes(d.obj.type) ? Boolean(d.obj.manualLatched) : false;
 }
 function invertDir(x){return {E:"W",W:"E",N:"S",S:"N"}[x]||x;}
@@ -126,6 +127,7 @@ function groupInfo(s,n,lookup=new Map(devices(s).map(d=>[keyOf(d),d]))){
    if(d.kind==="belt")actions.add(m.mode==="power"?(g.phase?m.baselineOff:!m.baselineOff)?"停止":"运行":"反向");
    else if(d.kind==="piston"||d.obj.type==="t_spikes")actions.add(next?"伸出":"收回");
    else if(["t_trapdoor","t_lava_pit"].includes(d.obj.type))actions.add(next?"开坑":"关坑");
+   else if(d.obj.type==="t_faucet")actions.add(next?"开水":"关水");
    else actions.add(next?"开启":"关闭");
  }
  if(pulses.length)actions.add("发射就绪机关");
@@ -210,6 +212,8 @@ function apply(s,n){
       }else{
        const on=g.phase?!Boolean(m.baseline):Boolean(m.baseline);
        if(d.obj.type==="t_shock")Sim.setShockSwitch(s,d.id,on);
+       else if(["t_trapdoor","t_lava_pit"].includes(d.obj.type))Sim.setTrapdoorSwitch(s,d.id,on);
+       else if(d.obj.type==="t_faucet")Sim.setFaucetSwitch(s,d.id,on);
        else {d.obj.manualLatched=on;d.obj.manualPulse=false;
          if(d.obj.type==="t_spikes")Sim.setSpikeSwitch(s,d.obj,on);}
 

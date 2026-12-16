@@ -1,6 +1,10 @@
 (function(){
   'use strict';
   const pairs=`
+自动攻击射程内敌人|Automatically attack enemies in range
+🏹机关被毁!|🏹 Device destroyed!
+🏹机关受损|🏹 Device damaged
+🏹绞盘提前松开!|🏹 Winch released early!
 ⚡强电失能|⚡ Electric Lock
 强烈放电使动作短暂停止；同一目标4秒内不会再次被强电失能或短路。|A strong discharge briefly stops actions. Electric lock and short circuit share a 4-second recovery per target.
 ⚡电控恢复|⚡ Shock Stun Immunity
@@ -35,8 +39,11 @@
 冰路形成·消耗2魔力|Ice crossing formed · 2 MP spent
 🧯引线浇灭·炸弹头可回收|🧯 Fuse doused · bomb head recoverable
 ❄炸弹冻结·引线暂停|❄ Bomb frozen · fuse paused
-🔮 探测{{0}}%·撤退待回报|🔮 Survey {{0}}% · retreating with report
-💨 探子携情报撤退，拦截可阻止回报。|💨 Scout retreating with intel · intercept to stop the report.
+🔮 探测{{0}}%·完成撤退|🔮 Survey {{0}}% · complete, retreating
+💨 探子已完成侦察，正在撤离。|💨 Scout finished surveying and is retreating.
+🔮 情报已传回|🔮 Intel Sent
+🔮 探子撤退途中被击退，但情报已传回：【{{0}}】防线较弱。|🔮 The scout was defeated while retreating, but the report got through: {{0}} is weakly defended.
+🔮 探子撤退途中被击退，但情报已传回：【{{0}}】有防备，敌军维持分路进攻。|🔮 The scout was defeated while retreating, but the report got through: {{0}} is defended, so enemies will split across entrances.
 离开危险地面|Move away from hazardous ground
 等待局部水路成形|Waiting for the short crossing
 沿临时水路通过|Following the temporary crossing
@@ -161,7 +168,7 @@ Aldren 主动释放：4格内魔偶攻击间隔缩短32%，持续4秒。|Aldren'
 靠近射程内的目标后发动攻击；准备期间可能被打断。|Moves into range and attacks. Wind-up can be interrupted.
 无需翅膀，主动选择方向短跃最多2格，落地推开敌人，可推入陷坑。|Leap up to 2 tiles without wings. Choose the direction; landing can push foes into pits.
 正面4格扇形声波，打断施法与救援、震开举盾并击退。|4-tile frontal screech interrupts casts and rescues, breaks guard and knocks back.
-分离后滚动爆炸，仅消耗头部；头部被毁或引燃可炸毁整机。|Release to roll and explode, consuming only the head. Head destruction or ignition can destroy the golem.
+分离后滚动爆炸，仅消耗头部；头部被毁或引燃时自爆并炸毁整机。可误伤友军。|Release to roll and explode, consuming only the head. If destroyed or ignited, it blows up the golem and can damage allies.
 敌人贴近背后时自动后踹（不打断正面攻击）。|Automatically kicks nearby enemies behind without interrupting frontal attacks.
 免疫腿部冻结，移动或近战时留下冰面放大击退与打滑。|Freeze-proof legs leave ice on movement and melee, increasing knockback and sliding.
 翅膀承重足以举起躯干、腿和携带物时才能升空。|Wings must support the body, legs and cargo to take off.
@@ -274,7 +281,7 @@ Aldren 主动释放：4格内魔偶攻击间隔缩短32%，持续4秒。|Aldren'
 双面魔眼：主动双向重力射线，浮空5秒（无友伤）|Janus: gravity beams float enemies for 5s; no friendly fire
 蝙蝠头：近战命中恢复躯干生命|Bat: melee hits restore body HP
 兽人头：生命较低时提高近战伤害与攻速|Berserker: low HP boosts melee damage and attack speed
-炼金炸弹：分离后滚动爆炸|Bomb: release to roll and explode
+炼金炸弹：分离滚动爆炸；被毁或引燃会自爆，误伤友军|Bomb: release to roll and explode; destruction or ignition triggers a blast that can hit allies
 蛇妖石瞳：正面群体石化10秒，可举盾遮挡|Gorgon: frontal gaze petrifies for 10s; shields can block it
 狮鹫鹰首：正面4格猛禽尖啸，打断施法与救援并破盾|Griffin: 4-tile frontal screech interrupts casts and rescues and breaks guard
 黄金头：躯干与腿部攻击频率提高15%，黄金三件套可激活共鸣|Gilded: body and leg attack rates +15%; complete gilded set grants resonance
