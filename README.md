@@ -1,6 +1,6 @@
-# Abyss Assembler — Post-jam development
+# Abyss Assembler — Unreleased development
 
-> This is the separate post-jam development branch. It is not the Game Off 2026 voting build. The default branch and the itch.io submission remain unchanged.
+> This branch contains unreleased development updates that have not been uploaded to itch.io and are not part of the Game Off 2026 voting build. The released game on itch.io, including its previously announced post-deadline patch, remains unchanged.
 
 A real-time dungeon defense and golem assembly game created for GitHub Game Off 2026.
 
