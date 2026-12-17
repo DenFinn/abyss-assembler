@@ -44,6 +44,7 @@
 🔮 情报已传回|🔮 Intel Sent
 🔮 探子撤退途中被击退，但情报已传回：【{{0}}】防线较弱。|🔮 The scout was defeated while retreating, but the report got through: {{0}} is weakly defended.
 🔮 探子撤退途中被击退，但情报已传回：【{{0}}】有防备，敌军维持分路进攻。|🔮 The scout was defeated while retreating, but the report got through: {{0}} is defended, so enemies will split across entrances.
+🔮 探子撤退途中被击退，但情报已传回。敌军仍从正门进入。|🔮 The scout was driven off while retreating, but her report got through. The enemies will still enter at the main gate.
 离开危险地面|Move away from hazardous ground
 等待局部水路成形|Waiting for the short crossing
 沿临时水路通过|Following the temporary crossing
@@ -120,15 +121,15 @@ Aldren 主动释放：4格内魔偶攻击间隔缩短32%，持续4秒。|Aldren'
 机动性强、偏好搜刮宝箱，高阶懂得灵巧闪避陷阱并偷袭后排。|Mobile treasure hunter. Higher ranks dodge traps and ambush the back line.
 远程火焰爆裂；白银级起可施霜晶术，冷热交替会击裂石像鬼外壳和玩家砖墙。|Ranged fire blasts. Silver and above gain frost crystals. Thermal shock cracks gargoyle shells and built walls.
 专砸怪物腿部(1.85×)，高阶可砸出裂地范围震荡波同时震伤多怪。|Deals ×1.85 damage to legs. Higher ranks gain an area ground slam.
-爱探查侧翼暗室！偷到宝物立即携宝撤回正门，高阶带范围箭雨。|Searches side rooms. Flees through the main gate after stealing loot. Higher ranks gain Arrow Rain.
+爱探查侧翼暗室！偷到宝物会携宝撤往可达出口，高阶带范围箭雨。|Searches side rooms and takes stolen loot to a reachable exit. Higher ranks gain Arrow Rain.
 直接受火伤后，热甲在1.6秒内造成两次1点余热伤害；雨水或寒冷可冷却。|Direct fire hits leave hot armor: two 1-damage ticks over 1.6s. Rain or frost cools it.
 精神抗性，不抵挡生命伤害或失重。|Mind resistance does not prevent HP damage or weightlessness.
 黑铁探路小队从正门踏入宅邸，熟悉 777 拼装、地刺与基础站位。|Iron scouts enter through the main gate. Try assembly, spikes and basic positioning.
 冒险者公会派出一支黑铁探路小队，准备从正门试探宅邸虚实。|The guild sends Iron scouts through the main gate to test your defenses.
-高移速刺客与游侠试图绕过前排洗劫宝箱后撤离！|Fast assassins and rangers try to bypass the front line, steal chests and flee.
-双入口开启！重盾骑士与战地圣牧抱团推进，屋外还有魔法探子窥探。|Two entrances! Knights and clerics advance together while a magic scout inspects your defenses.
+刺客和游侠可能从正门或两侧洞口潜入，得手就撤。|Assassins and rangers can slip in through the main gate or either cave, then flee with the loot.
+重盾骑士与战地圣牧抱团推进，魔法探子在屋外侦察。|Heavy knights and clerics advance together while a magic scout surveys the outside.
 震荡重锤与炼金火法联手拆墙破门，专治单一门厅绞肉机！|Breakers and fire mages smash walls and gates. A single entrance kill zone may not hold.
-三入口全开！暴雨积水扩大导电并削弱火焰，大批远程法师与游侠压境。|All three entrances! Rain spreads conductive water and weakens fire as mages and rangers close in.
+暴雨积水扩大导电并削弱火焰，大批远程法师与游侠分路压境。|Rain spreads conductive water and weakens fire as mages and rangers advance from several directions.
 三处入口同时承压，白银与白金精锐分队多路包抄！|Silver and Platinum squads flank from all three entrances.
 最终讨伐团集结，准备从三处入口进攻宅邸。|The final expedition gathers at all three entrances.
 日冕部件各自提供龙焰、鳞甲龙翼和龙腿能力；三件同装没有额外属性加成。|Sunfire parts each grant their own abilities. Wearing all three adds no set bonus.

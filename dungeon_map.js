@@ -170,7 +170,8 @@
       if(cell.zone==="ember")return {id:"home_lava",name:"裸露岩浆",kind:"ember",desc:"灼伤经过的地面单位；没有⚡地热岩面标记，不能建造发电机。"};
       if(cell.homeRoom==="south"&&c>=18&&c<=22&&r>=24&&r<=27)
         return {id:"home_south_bat_roost",name:"蝠巢",kind:"cavern",desc:"每关通关自动获得一副普通蝠翼。"};
-      if(cell.homeRoom==="south_entry")return {id:"home_south_entry",name:"南侧洞口",kind:"cavern",desc:"第5至7关的冒险小队可能从这里进入。"};
+      if(cell.homeRoom==="south_entry"||cell.homeRoom==="east_entry")
+        return {id:"home_"+cell.homeRoom,name:cell.homeRoom==="south_entry"?"南侧洞口":"东侧洞口",kind:"cavern",desc:"从第2关起，冒险小队可能由此进入。"};
       const terrain={
         crystal:["天然岩洞",""],
         moss:["天然岩洞",""],
@@ -1037,60 +1038,129 @@
   const breachDirections=[[1,0],[-1,0],[0,1],[0,-1]];
   const breachBeltVectors={E:[1,0],W:[-1,0],N:[0,-1],S:[0,1]};
   function findBreachPath(startX,startY,targetX,targetY,gates,map,hero={atk:8,cd:1,spd:60}) {
-    const m=resolveMap(map),start=worldToCell(startX,startY),goal=worldToCell(targetX,targetY),closed=buildClosedGateSet(gates);
-    const key=(c,r)=>`${c},${r}`,sk=key(start.c,start.r),gk=key(goal.c,goal.r),dist=new Map([[sk,0]]),prev=new Map(),open=[{...start,cost:0,order:0}];
+    const m=resolveMap(map),cols=m.cols,rows=m.rows,size=cols*rows;
+    const start=worldToCell(startX,startY),goal=worldToCell(targetX,targetY);
+    if(start.c<0||start.c>=cols||start.r<0||start.r>=rows||goal.c<0||goal.c>=cols||goal.r<0||goal.r>=rows)return [];
+    const closed=buildClosedGateSet(gates);
+    const sIdx=start.r*cols+start.c,gIdx=goal.r*cols+goal.c;
+    const dist=new Float64Array(size);dist.fill(Infinity);dist[sIdx]=0;
+    const prev=new Int32Array(size);prev.fill(-1);
+    const open=[{c:start.c,r:start.r,idx:sIdx,cost:0,order:0}];
     let order=0;
     const risk=hero.riskWeight||1,seed=hero.breachSeed||0;
+    const knownHazards=hero.knownHazards,blockedCells=hero.blockedCells,breachCrowd=hero.breachCrowd;
+    const tiles=m.tiles;
+    let furnitureById=null;
+    if(m.homeFurniture?.length){
+      furnitureById=new Map();
+      for(let i=0;i<m.homeFurniture.length;i++){
+        const f=m.homeFurniture[i];
+        if(f&&!f.removed)furnitureById.set(f.id,f);
+      }
+    }
+    const hasClosed=closed.size>0,hasBlocked=Boolean(blockedCells&&blockedCells.size>0);
+    const closedMask=hasClosed?new Uint8Array(size):null;
+    if(hasClosed){
+      for(const k of closed){
+        const comma=k.indexOf(',');
+        const cc=+k.slice(0,comma),rr=+k.slice(comma+1);
+        if(cc>=0&&cc<cols&&rr>=0&&rr<rows)closedMask[rr*cols+cc]=1;
+      }
+    }
+    const blockedMask=hasBlocked?new Uint8Array(size):null;
+    if(hasBlocked){
+      for(const k of blockedCells){
+        const comma=k.indexOf(',');
+        const cc=+k.slice(0,comma),rr=+k.slice(comma+1);
+        if(cc>=0&&cc<cols&&rr>=0&&rr<rows)blockedMask[rr*cols+cc]=1;
+      }
+    }
     const levelOf=k=>{const e=hero.raidFamiliarity?.[k],p=e?.points||0;return p>=4&&(e.practical||0)>=2?3:p>=2?2:p>=1?1:0;};
+    const wetShockLearned=Math.max(levelOf("hazard:wet_arc"),levelOf("trap:t_shock"));
+    const levelMemo=new Map();
+    const getLearned=k=>{
+      let v=levelMemo.get(k);
+      if(v===undefined){v=levelOf(k);levelMemo.set(k,v);}
+      return v;
+    };
+    const keyOf=idx=>{const r=(idx/cols)|0;return (idx-r*cols)+','+r;};
     while(open.length){
-      const cur=breachQueuePop(open),ck=key(cur.c,cur.r);if(cur.cost!==dist.get(ck))continue;if(ck===gk)break;
-      const stance=hero.knownHazards?.[ck],covered=getCell(m,cur.c,cur.r)?.bridgeLife>0;
-      const exposed=!covered&&(stance==="wet_arc"||stance==="spikes"||stance==="ember"||stance==="bath_lava"||
-        typeof stance==="string"&&(stance.startsWith("trap:")||stance.startsWith("piston:")));
-      for(const [dc,dr]of breachDirections){
-        const c=cur.c+dc,r=cur.r+dr,t=getCell(m,c,r),nk=key(c,r);
-        const furniture=t&&t.furnitureId&&(m.homeFurniture||[]).find(f=>f.id===t.furnitureId&&!f.removed);
+      const cur=breachQueuePop(open),cIdx=cur.idx;
+      if(cur.cost!==dist[cIdx])continue;
+      if(cIdx===gIdx)break;
+      const curCell=tiles[cur.r][cur.c];
+      let exposed=false;
+      if(knownHazards&&!(curCell?.bridgeLife>0)){
+        const stance=knownHazards[cur.c+','+cur.r];
+        if(stance)exposed=(stance==="wet_arc"||stance==="spikes"||stance==="ember"||stance==="bath_lava"||
+          typeof stance==="string"&&(stance.startsWith("trap:")||stance.startsWith("piston:")));
+      }
+      for(let d=0;d<4;d++){
+        const dc=breachDirections[d][0],dr=breachDirections[d][1];
+        const c=cur.c+dc,r=cur.r+dr;
+        if(c<0||c>=cols||r<0||r>=rows)continue;
+        const nIdx=r*cols+c;
+        if((closedMask&&closedMask[nIdx])||(blockedMask&&blockedMask[nIdx]))continue;
+        const t=tiles[r][c];
+        if(!t||t.generatorId)continue;
+        const furniture=t.furnitureId&&furnitureById?furnitureById.get(t.furnitureId):null;
         // Ordinary melee adventurers can still smash breakable furniture.
         // Demolition estimates can price ordinary tools slower than a hammer.
         // Bedrock/fixed walls remain truly impassable for everyone.
-        const breakable=!hero.strictNoBreach&&t&&t.wall&&!t.fixed&&!t.bedrock&&!t.rockWing&&
+        const breakable=!hero.strictNoBreach&&t.wall&&!t.fixed&&!t.bedrock&&!t.rockWing&&
           (t.playerBuilt||furniture||t.buildMaterial==="wood")&&
           (!t.fixtureId||furniture)&&(!hero.noBreach||Boolean(furniture)||t.buildMaterial==="wood");
-        if(!t||t.generatorId||closed.has(nk)||hero.blockedCells?.has(nk)||t.wall&&!breakable)continue;
-        // Hazards affect routing only after THIS hero has actually seen them.
-        // No infinite cost: a fully trapped path remains physically traversable.
-        const seen=hero.knownHazards?.[nk];
-        const conveyorDir=typeof seen==="string"&&seen.startsWith("conveyor:")?breachBeltVectors[seen.split(":")[1]]:null;
-        const liveBeltDir=breachBeltVectors[t.conveyor];
-        const blockedBelt=conveyorDir&&liveBeltDir&&!t.conveyorOff&&t.conveyorPowered!==false&&dc*conveyorDir[0]+dr*conveyorDir[1]>.45&&dc*liveBeltDir[0]+dr*liveBeltDir[1]<-.45;
-        const hazardBase=blockedBelt?24:typeof seen==="string"&&seen.startsWith("piston:")?8*Math.max(1,Number(seen.split(":")[1])||1):seen==="bath_lava"?12:seen==="wet_arc"?22:
-          seen==="scout_guard"?10:
-          t.bridgeLife>0?0:(seen==="spikes"?4:seen==="ember"?5:
-          ["trap:t_trapdoor","trap:t_lava_pit","trap:extended_spikes"].includes(seen)?30:seen==="trap:t_shock"?26:typeof seen==="string"&&seen.startsWith("trap:")?6:0);
-        // Familiarity raises the cost of a known danger, not its physical
-        // impassability. Never use unobserved trap positions.
-        const knowledgeKey=typeof seen==="string"&&seen.startsWith("piston:")?"hazard:piston":
-          seen==="trap:extended_spikes"?"trap:t_spikes":typeof seen==="string"&&seen.startsWith("trap:")?seen:"hazard:"+seen;
-        const learned=(seen==="wet_arc"||seen==="trap:t_shock")
-          ?Math.max(levelOf("hazard:wet_arc"),levelOf("trap:t_shock"))
-          :levelOf(knowledgeKey);
-        const famStep=(seen==="wet_arc"||seen==="trap:t_shock")?.5:.3;
-        const hazardCost=t.bridgeLife>0&&seen==="wet_arc"?0:hazardBase*(1+learned*famStep);
-        const attack=furniture?hero.atk:t.buildMaterial==="wood"?(hero.breachWoodAtk??hero.atk):(hero.breachStoneAtk??hero.atk);
-        const cadence=furniture?hero.cd:t.buildMaterial==="wood"?(hero.breachWoodCd??hero.cd):(hero.breachStoneCd??hero.cd);
-        const rawWork=breakable?Math.ceil((furniture?furniture.hp:(t.wallHp||100))/Math.max(1,attack))*Math.max(.5,cadence||1)*(hero.spd||60)/TILE:0;
-        const work=breakable&&t.naturalBreachWall?rawWork*.45:rawWork;
-        // Sustained exposure during demolition is more costly than crossing.
-        const crowd=breakable?Math.min(64,(hero.breachCrowd?.[nk]||0)*16):0;
-        const perimeterBias=breakable&&(t.naturalBreachWall||t.homePerimeterInitialized)&&seed
-          ?(((seed*1103515245+c*374761393+r*668265263)>>>16)%45)*0.1
-          :0;
+        if(t.wall&&!breakable)continue;
+        let nk=null;
+        let hazardCost=0;
+        if(knownHazards){
+          nk=c+','+r;
+          const seen=knownHazards[nk];
+          if(seen!==undefined){
+            const conveyorDir=typeof seen==="string"&&seen.startsWith("conveyor:")?breachBeltVectors[seen.split(":")[1]]:null;
+            const liveBeltDir=t.conveyor?breachBeltVectors[t.conveyor]:null;
+            const blockedBelt=conveyorDir&&liveBeltDir&&!t.conveyorOff&&t.conveyorPowered!==false&&dc*conveyorDir[0]+dr*conveyorDir[1]>.45&&dc*liveBeltDir[0]+dr*liveBeltDir[1]<-.45;
+            const hazardBase=blockedBelt?24:typeof seen==="string"&&seen.startsWith("piston:")?8*Math.max(1,Number(seen.split(":")[1])||1):seen==="bath_lava"?12:seen==="wet_arc"?22:
+              seen==="scout_guard"?10:
+              t.bridgeLife>0?0:(seen==="past_site"?3:seen==="spikes"?4:seen==="ember"?5:
+              (seen==="trap:t_trapdoor"||seen==="trap:t_lava_pit"||seen==="trap:extended_spikes")?30:seen==="trap:t_shock"?26:typeof seen==="string"&&seen.startsWith("trap:")?6:0);
+            if(hazardBase>0&&!(t.bridgeLife>0&&seen==="wet_arc")){
+              const learned=(seen==="wet_arc"||seen==="trap:t_shock")
+                ?wetShockLearned
+                :getLearned(typeof seen==="string"&&seen.startsWith("piston:")?"hazard:piston":seen==="trap:extended_spikes"?"trap:t_spikes":typeof seen==="string"&&seen.startsWith("trap:")?seen:"hazard:"+seen);
+              const famStep=(seen==="wet_arc"||seen==="trap:t_shock")?.5:.3;
+              hazardCost=hazardBase*(1+learned*famStep);
+            }
+          }
+        }
+        let work=0,crowd=0,perimeterBias=0;
+        if(breakable){
+          const attack=furniture?hero.atk:t.buildMaterial==="wood"?(hero.breachWoodAtk??hero.atk):(hero.breachStoneAtk??hero.atk);
+          const cadence=furniture?hero.cd:t.buildMaterial==="wood"?(hero.breachWoodCd??hero.cd):(hero.breachStoneCd??hero.cd);
+          const rawWork=Math.ceil((furniture?furniture.hp:(t.wallHp||100))/Math.max(1,attack))*Math.max(.5,cadence||1)*(hero.spd||60)/TILE;
+          work=t.naturalBreachWall?rawWork*.45:rawWork;
+          if(breachCrowd){
+            if(nk===null)nk=c+','+r;
+            crowd=Math.min(64,(breachCrowd[nk]||0)*16);
+          }
+          if((t.naturalBreachWall||t.homePerimeterInitialized)&&seed){
+            perimeterBias=(((seed*1103515245+c*374761393+r*668265263)>>>16)%45)*0.1;
+          }
+        }
         const cost=cur.cost+(t.road?.8:1)+hazardCost*risk+work*(exposed?1+2*risk:1)+crowd+perimeterBias;
-        if(cost<(dist.get(nk)??Infinity)){dist.set(nk,cost);prev.set(nk,ck);breachQueuePush(open,{c,r,cost,order:++order});}
+        if(cost<dist[nIdx]){dist[nIdx]=cost;prev[nIdx]=cIdx;breachQueuePush(open,{c,r,idx:nIdx,cost,order:++order});}
       }
     }
-    if(!dist.has(gk))return [];
-    const path=[];let k=gk;while(k){const [c,r]=k.split(',').map(Number);path.unshift({c,r,...cellToWorld(c,r)});if(k===sk)break;k=prev.get(k);}return path;
+    if(dist[gIdx]===Infinity)return [];
+    const path=[];let idx=gIdx;
+    while(idx>=0){
+      const r=(idx/cols)|0,c=idx-r*cols;
+      path.push({c,r,...cellToWorld(c,r)});
+      if(idx===sIdx)break;
+      idx=prev[idx];
+    }
+    path.reverse();
+    return path;
   }
 
   function hasEntranceToSanctumPath(map, gates = null, ignoreClosedGates = true) {

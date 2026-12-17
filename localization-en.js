@@ -1003,9 +1003,9 @@ A开 / B关|A Open / B Closed
 第 1 关 · 初次探路团|Stage 1 · First Scouts
 正门 · 黑铁小队|Main gate · Iron Squad
 第 2 关 · 极速盗宝团|Stage 2 · Smash and Grab
-正门 · 高速盗宝，得手即撤|Main gate · Fast thieves; grab and flee
+三处入口 · 高速盗宝，得手即撤|Three possible entrances · Fast thieves, grab and flee
 第 3 关 · 铁壁推进阵|Stage 3 · Shieldwall
-正门＋南侧 · 重盾与治疗|Main + South · Heavy shields and healers
+默认正门＋南侧 · 重盾与治疗|Usually Main + South · Heavy shields and healers
 第 4 关 · 工兵破城队|Stage 4 · Breach Team
 正门＋南侧 · 破拆手与火法|Main + South · Breakers and fire mages
 第 5 关 · 暴雨长程压制|Stage 5 · Storm & Long-Range Fire

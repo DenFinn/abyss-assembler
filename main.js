@@ -28,7 +28,7 @@
     document.getElementById('homeMachineDetails').append(document.getElementById('slotReels'));
     const cameraTools=document.querySelector('.cam-controls');
     document.querySelector('.viewport-top').prepend(cameraTools);
-    document.querySelector('.viewport-top').after(document.querySelector('.raid-target-legend'));
+    document.querySelector('.home-status-strip').append(document.querySelector('.raid-target-legend'));
     const roomsDrawer=document.createElement('details');
     roomsDrawer.id='hudRoomsDrawer';
     roomsDrawer.className='hud-rooms-drawer';
@@ -808,6 +808,7 @@
     btn.textContent = tutorialsDisabled
       ? tr("📖 教程：关闭", "📖 Tutorials: Off")
       : tr("📖 教程：开启", "📖 Tutorials: On");
+    btn.title = tr("开启或关闭全部新手教程提示", "Turn all tutorial prompts on or off");
     btn.setAttribute("aria-pressed", String(!tutorialsDisabled));
   }
   function setTutorialsDisabled(off, quiet = false) {
@@ -952,6 +953,14 @@
     g.beginPath();g.arc(seat.x,seat.y,17,0,Math.PI*2);g.fill();g.stroke();
     g.fillStyle=color;g.font="bold 14px Microsoft YaHei,sans-serif";g.textAlign="center";
     g.fillText((globalThis.GameI18n?.text || (text=>text))("坐"),seat.x,seat.y+5);g.restore();
+  }
+  let lastCamHintZoomPct = -1;
+  function syncCamHint(){
+    const pct = Math.round(cam.zoom * 100);
+    if(pct === lastCamHintZoomPct) return;
+    lastCamHintZoomPct = pct;
+    const el = document.getElementById("camHint");
+    if(el) el.textContent = `${tr("缩放","Zoom")} ${pct}%`;
   }
   function resizeWorldCanvas() {
     cachedCanvasRect = null;
@@ -1364,19 +1373,24 @@
   }
   // Static layers stay at viewport resolution. A small overscan only when
   // the camera can pan avoids repainting the entire map for each mouse pixel.
-  const decorLayers=new Map(),tileAppearanceSnapshots=new Map();
+  const decorLayers=new Map(),tileAppearanceSnapshots=new Map(),monsterSpriteCache=new Map();
   let decorWetMap=null,heavyWetView=false;
   let lastWheelZoomAt = -1e9;
+  let zoomAnim = null;
+  let decorRebuiltThisFrame = false;
   function decorViewport(name){
     const map=state.map,sx=canvas.width/LOGICAL_W,sy=canvas.height/LOGICAL_H;
     const T=DMap.TILE,worldPad=state.homeLevel?T*5:T*2;
     const worldOx=-worldPad,worldOy=-worldPad;
     const worldW=map.cols*T+worldPad*2,worldH=map.rows*T+worldPad*2;
-    const bakedZoom=Math.min(0.68,3456/(worldW*sx),2304/(worldH*sy));
+    const bakedZoom=Math.min(0.72,3072/(worldW*sx),2240/(worldH*sy));
     const fullW=Math.max(1,Math.ceil(worldW*bakedZoom*sx)),fullH=Math.max(1,Math.ceil(worldH*bakedZoom*sy));
-    const activelyZooming=performance.now()-lastWheelZoomAt<180;
+    const activelyZooming=performance.now()-lastWheelZoomAt<200;
+    const activelyDragging=Boolean(dragging&&dragMoved);
     const layer=decorLayers.get(name);
-    const useFullWorld=Boolean(state.homeLevel&&(cam.zoom<=bakedZoom*1.15||(activelyZooming&&layer?.fullWorld)));
+    // Home manor maps stay on a single high-res world-space surface across the
+    // full zoom range so wheel zoom and camera drag never stall on offscreen rebuilds.
+    const useFullWorld=Boolean(state.homeLevel);
     if(useFullWorld){
       const reusable=Boolean(layer&&layer.fullWorld&&layer.map===map&&layer.bakedZoom===bakedZoom&&layer.sx===sx&&layer.sy===sy&&layer.fullW===fullW&&layer.fullH===fullH);
       return {map,sx,sy,fullWorld:true,bakedZoom,worldOx,worldOy,worldW,worldH,fullW,fullH,margin:0,padX:0,padY:0,cx:map.cols*T*.5,cy:map.rows*T*.5,zoom:cam.zoom,layer,reusable};
@@ -1390,18 +1404,22 @@
     const maxPadY=Math.max(24,Math.floor((4096-canvas.height)/(2*Math.max(1,sy))));
     const margin=canPan?Math.min(320,maxPadX,maxPadY,Math.round(Math.max(LOGICAL_W,LOGICAL_H)*0.25)):0;
     const padX=Math.ceil(margin*sx),padY=Math.ceil(margin*sy);
-    const reusable=layer&&!layer.fullWorld&&layer.map===map&&layer.zoom===cam.zoom&&
-      layer.width===canvas.width&&layer.height===canvas.height&&layer.padX===padX&&layer.padY===padY&&
+    const sameSurface=Boolean(layer&&!layer.fullWorld&&layer.map===map&&layer.width===canvas.width&&layer.height===canvas.height&&layer.padX===padX&&layer.padY===padY);
+    const withinPad=sameSurface&&
       Math.abs(layer.cx-cam.x)*cam.zoom*sx<=Math.max(0,padX-2)&&
       Math.abs(layer.cy-cam.y)*cam.zoom*sy<=Math.max(0,padY-2);
-    return {map,sx,sy,fullWorld:false,margin,padX,padY,cx:reusable?layer.cx:cam.x,cy:reusable?layer.cy:cam.y,zoom:cam.zoom,layer,reusable};
+    const reusable=sameSurface&&((layer.zoom===cam.zoom&&withinPad)||(activelyZooming&&Math.abs(layer.zoom-cam.zoom)/Math.max(0.1,layer.zoom)<0.6));
+    return {map,sx,sy,fullWorld:false,margin,padX,padY,cx:reusable?layer.cx:cam.x,cy:reusable?layer.cy:cam.y,zoom:reusable?layer.zoom:cam.zoom,layer,reusable};
   }
   function drawCachedWorldDecor(g,name,key,paint,view=decorViewport(name)){
     const {map,sx,sy,margin,padX,padY,cx,cy,zoom}=view;
     let layer=view.layer;
     if(view.fullWorld){
       const bz=view.bakedZoom;
-      if(!view.reusable||layer.key!==key){
+      const needsRebuild=!view.reusable||layer.key!==key;
+      const canDefer=Boolean(layer&&layer.fullWorld&&layer.map===map&&layer.surface&&(performance.now()-lastWheelZoomAt<200||(dragging&&dragMoved)||decorRebuiltThisFrame));
+      if(needsRebuild&&!canDefer){
+        decorRebuiltThisFrame=true;
         const surface=layer?.surface||document.createElement('canvas');
         if(surface.width!==view.fullW)surface.width=view.fullW;
         if(surface.height!==view.fullH)surface.height=view.fullH;
@@ -1435,14 +1453,29 @@
       const p=surface.getContext('2d');
       p.setTransform(1,0,0,1,0,0);p.clearRect(0,0,w,h);
       p.setTransform(sx,0,0,sy,0,0);
-      p.translate(LOGICAL_W*.5+padX/sx,LOGICAL_H*.5+padY/sy);p.scale(zoom,zoom);p.translate(-cx,-cy);
+      p.translate(LOGICAL_W*.5+padX/sx,LOGICAL_H*.5+padY/sy);p.scale(cam.zoom,cam.zoom);p.translate(-cam.x,-cam.y);
       paint(p,margin+2,view);
-      layer={map,key,surface,fullWorld:false,cx,cy,zoom,width:canvas.width,height:canvas.height,padX,padY};decorLayers.set(name,layer);
+      layer={map,key,surface,fullWorld:false,cx:cam.x,cy:cam.y,zoom:cam.zoom,width:canvas.width,height:canvas.height,padX,padY};decorLayers.set(name,layer);
     }
     g.save();g.setTransform(1,0,0,1,0,0);
-    const srcX=Math.max(0,Math.min(layer.surface.width-canvas.width,Math.round(padX-(layer.cx-cam.x)*zoom*sx)));
-    const srcY=Math.max(0,Math.min(layer.surface.height-canvas.height,Math.round(padY-(layer.cy-cam.y)*zoom*sy)));
-    g.drawImage(layer.surface,srcX,srcY,canvas.width,canvas.height,0,0,canvas.width,canvas.height);g.restore();
+    if(layer.zoom===cam.zoom){
+      const srcX=Math.max(0,Math.min(layer.surface.width-canvas.width,Math.round(padX-(layer.cx-cam.x)*cam.zoom*sx)));
+      const srcY=Math.max(0,Math.min(layer.surface.height-canvas.height,Math.round(padY-(layer.cy-cam.y)*cam.zoom*sy)));
+      g.drawImage(layer.surface,srcX,srcY,canvas.width,canvas.height,0,0,canvas.width,canvas.height);
+    }else{
+      const scale=cam.zoom/layer.zoom;
+      const srcW=canvas.width/scale,srcH=canvas.height/scale;
+      const srcX=padX+canvas.width*0.5+(cam.x-layer.cx)*layer.zoom*sx-srcW*0.5;
+      const srcY=padY+canvas.height*0.5+(cam.y-layer.cy)*layer.zoom*sy-srcH*0.5;
+      const sx0=Math.max(0,srcX),sy0=Math.max(0,srcY);
+      const sx1=Math.min(layer.surface.width,srcX+srcW),sy1=Math.min(layer.surface.height,srcY+srcH);
+      if(sx1>sx0&&sy1>sy0){
+        const dx=(sx0-srcX)*scale,dy=(sy0-srcY)*scale;
+        const dw=(sx1-sx0)*scale,dh=(sy1-sy0)*scale;
+        g.drawImage(layer.surface,sx0,sy0,sx1-sx0,sy1-sy0,dx,dy,dw,dh);
+      }
+    }
+    g.restore();
   }
   function renderTileBounds(map,cx,cy,zoom,extra=0){
     const T=DMap.TILE,hw=(LOGICAL_W/2+extra)/zoom+T*2,hh=(LOGICAL_H/2+extra)/zoom+T*2;
@@ -1603,6 +1636,7 @@
   }
 
   function drawWorld() {
+    decorRebuiltThisFrame = false;
     const g = ctx;
     const T = DMap.TILE;
     const map = state.map;
@@ -3033,68 +3067,7 @@
     };
     clipShaftSurface();
     const waterView={left:cam.x-LOGICAL_W/(2*cam.zoom),right:cam.x+LOGICAL_W/(2*cam.zoom),top:cam.y-LOGICAL_H/(2*cam.zoom),bottom:cam.y+LOGICAL_H/(2*cam.zoom)};
-    if(window.CombatVFX?.waterSheet&&state.wetZones?.length)window.CombatVFX.waterSheet(g,state.wetZones,waterAnimTime,state,electricAnimTime,waterView);
-    else if(window.CombatVFX?.wet)for(const wet of state.wetZones||[])window.CombatVFX.wet(g,wet,waterAnimTime);
-    for(const wet of state.wetZones||[])if(wet.electricTime>0&&wet.electrolysis>0&&wet.x+wet.radius+T>=waterView.left&&wet.x-wet.radius-T<=waterView.right&&wet.y+wet.radius+T>=waterView.top&&wet.y-wet.radius-T<=waterView.bottom)window.CombatVFX?.electrolysis(g,wet,waterAnimTime);
-    g.restore();
-    if(window.CombatVFX?.doorWaterSeepage)window.CombatVFX.doorWaterSeepage(g,state,waterAnimTime);
-    if(window.CombatVFX?.waterActorRipples)window.CombatVFX.waterActorRipples(g,state,waterAnimTime);
-    if(window.CombatVFX?.waterSplashes&&state.waterSplashes?.length)window.CombatVFX.waterSplashes(g,state.waterSplashes);
-    // Active rolling frost bombs sit above the water surface.
-    for(const tr of (state.traps||[])){
-      if(tr.type==='t_frost_bomb'&&tr.frostBomb)window.EstateBuildArt.drawFrostBomb(g,tr,T);
-    }
-    // Raised spike tips poke cleanly above the water surface when active.
-    for(const tr of (state.traps||[])){
-      if(tr.type!=="t_spikes"||tr.integrity===0||tr.powered===false||!Sim.spikeIsLive(state,tr))continue;
-      if(!(state.wetZones||[]).some(w=>w.life>0&&Math.hypot(tr.x-w.x,tr.y-w.y)<=w.radius+12))continue;
-      const base=6.3;
-      g.save();g.translate(tr.x,tr.y);
-      for(let row=-1;row<=1;row++)for(let col=-1;col<=1;col++){
-        const x=col*23,y=row*23,tipX=x-2,tipY=y-10;
-        for(const [ax,ay,bx,by,color] of [[-base,0,0,-base,"#d3d9de"],[0,-base,base,0,"#8f9ba8"],[base,0,0,base,"#556474"],[0,base,-base,0,"#aab6c0"]]){
-          g.fillStyle=color;g.beginPath();g.moveTo(x+ax,y+ay);g.lineTo(x+bx,y+by);g.lineTo(tipX,tipY);g.closePath();g.fill();
-        }
-        g.strokeStyle="#e7edf0";g.lineWidth=.8;g.beginPath();g.moveTo(x-base,y);g.lineTo(tipX,tipY);g.stroke();
-      }
-      g.restore();
-    }
-
-    // Only a real supporting ice sheet spans the downward-opening hatch.
-    const iceHoles=(state.traps||[]).filter(t=>(t.pitStage==="open"||t.iceBroken)&&(t.type==="t_trapdoor"||t.type==="t_lava_pit")&&!Sim.iceSupportsPit(state,t));
-    for(const tr of state.traps||[])if(Sim.spikeIsLive(state,tr)&&!iceHoles.some(t=>t.x===tr.x&&t.y===tr.y))iceHoles.push(tr);
-    clipShaftSurface(iceHoles);
-    if(window.CombatVFX?.iceSheet&&state.iceZones?.length)window.CombatVFX.iceSheet(g,state.iceZones,waterAnimTime,null,state,electricAnimTime,waterView);
-    g.restore();
-    for(const tr of openShafts)if(tr.iceStress>0&&Sim.iceSupportsPit(state,tr))window.CombatVFX?.iceBridgeCracks(g,tr,T);
-    clipShaftSurface();
-    // Raised earth remains above the water overlay; the liquid underneath survives.
-    for(const b of state.floorBridges||[]){
-      if(!b.waterPath||b.life<=0)continue;
-      window.CombatVFX?.earthPath(g,b,DMap.TILE);
-    }
-    // Thick, low resin pool. Identical rendering in the developer lab.
-    for(const z of state.glueZones||[]){
-      if(window.GlueVisuals)window.GlueVisuals.puddle(g,z,z.x,z.y,z.radius,state.time,Sim.isPointOnIce(state,z.x,z.y,z.radius));
-    }
-    g.restore();
-    for(const cloud of state.gasClouds||[]){
-      const cr=(cloud.radius||80)+48;
-      if(cloud.x+cr<waterView.left||cloud.x-cr>waterView.right||cloud.y+cr<waterView.top||cloud.y-cr>waterView.bottom)continue;
-      window.CombatVFX.gas(g,cloud,state.time);
-      g.save();g.globalAlpha*=Math.min(1,cloud.life/1.2);
-      g.font="bold 16px Microsoft YaHei,sans-serif";
-      g.textAlign="center";g.fillStyle="#ffe6ab";
-      g.fillText((globalThis.GameI18n?.text || (text=>text))("⚠可燃气体 · 避火"),cloud.x,cloud.y-cloud.radius*.76-30);
-      g.restore();
-    }
-    for(const sc of state.steamClouds||[]){
-      const sr=(sc.radius||80)+24;
-      if(sc.x+sr<waterView.left||sc.x-sr>waterView.right||sc.y+sr<waterView.top||sc.y-sr>waterView.bottom)continue;
-      window.CombatVFX.steam(g,sc,state.time);
-    }
-    window.CombatVFX?.airflow?.(g,(state.airflowFx||[]).filter(f=>f.kind!=="bombBlast"));
-    // Directional battle scars (baked radial explosion blast crater, frost crystal, individual arrows)
+    // Ground-only battle scars: draw below water, ice and other surface effects.
     if (state.battleScars?.length) {
       const buildFireTexture = (r, seed) => {
         // Bake once per scar into a 256x224 offscreen texture:
@@ -3284,9 +3257,72 @@
         g.restore();
       }
     }
+    if(window.CombatVFX?.waterSheet&&state.wetZones?.length)window.CombatVFX.waterSheet(g,state.wetZones,waterAnimTime,state,electricAnimTime,waterView);
+    else if(window.CombatVFX?.wet)for(const wet of state.wetZones||[])window.CombatVFX.wet(g,wet,waterAnimTime);
+    for(const wet of state.wetZones||[])if(wet.electricTime>0&&wet.electrolysis>0&&wet.x+wet.radius+T>=waterView.left&&wet.x-wet.radius-T<=waterView.right&&wet.y+wet.radius+T>=waterView.top&&wet.y-wet.radius-T<=waterView.bottom)window.CombatVFX?.electrolysis(g,wet,waterAnimTime);
+    g.restore();
+    if(window.CombatVFX?.doorWaterSeepage)window.CombatVFX.doorWaterSeepage(g,state,waterAnimTime);
+    if(window.CombatVFX?.waterActorRipples)window.CombatVFX.waterActorRipples(g,state,waterAnimTime);
+    if(window.CombatVFX?.waterSplashes&&state.waterSplashes?.length)window.CombatVFX.waterSplashes(g,state.waterSplashes);
+    // Active rolling frost bombs sit above the water surface.
+    for(const tr of (state.traps||[])){
+      if(tr.type==='t_frost_bomb'&&tr.frostBomb)window.EstateBuildArt.drawFrostBomb(g,tr,T);
+    }
+    // Raised spike tips poke cleanly above the water surface when active.
+    for(const tr of (state.traps||[])){
+      if(tr.type!=="t_spikes"||tr.integrity===0||tr.powered===false||!Sim.spikeIsLive(state,tr))continue;
+      if(!(state.wetZones||[]).some(w=>w.life>0&&Math.hypot(tr.x-w.x,tr.y-w.y)<=w.radius+12))continue;
+      const base=6.3;
+      g.save();g.translate(tr.x,tr.y);
+      for(let row=-1;row<=1;row++)for(let col=-1;col<=1;col++){
+        const x=col*23,y=row*23,tipX=x-2,tipY=y-10;
+        for(const [ax,ay,bx,by,color] of [[-base,0,0,-base,"#d3d9de"],[0,-base,base,0,"#8f9ba8"],[base,0,0,base,"#556474"],[0,base,-base,0,"#aab6c0"]]){
+          g.fillStyle=color;g.beginPath();g.moveTo(x+ax,y+ay);g.lineTo(x+bx,y+by);g.lineTo(tipX,tipY);g.closePath();g.fill();
+        }
+        g.strokeStyle="#e7edf0";g.lineWidth=.8;g.beginPath();g.moveTo(x-base,y);g.lineTo(tipX,tipY);g.stroke();
+      }
+      g.restore();
+    }
+
+    // Only a real supporting ice sheet spans the downward-opening hatch.
+    const iceHoles=(state.traps||[]).filter(t=>(t.pitStage==="open"||t.iceBroken)&&(t.type==="t_trapdoor"||t.type==="t_lava_pit")&&!Sim.iceSupportsPit(state,t));
+    for(const tr of state.traps||[])if(Sim.spikeIsLive(state,tr)&&!iceHoles.some(t=>t.x===tr.x&&t.y===tr.y))iceHoles.push(tr);
+    clipShaftSurface(iceHoles);
+    if(window.CombatVFX?.iceSheet&&state.iceZones?.length)window.CombatVFX.iceSheet(g,state.iceZones,waterAnimTime,null,state,electricAnimTime,waterView);
+    g.restore();
+    for(const tr of openShafts)if(tr.iceStress>0&&Sim.iceSupportsPit(state,tr))window.CombatVFX?.iceBridgeCracks(g,tr,T);
+    clipShaftSurface();
+    // Raised earth remains above the water overlay; the liquid underneath survives.
+    for(const b of state.floorBridges||[]){
+      if(!b.waterPath||b.life<=0)continue;
+      window.CombatVFX?.earthPath(g,b,DMap.TILE);
+    }
+    // Thick, low resin pool. Identical rendering in the developer lab.
+    for(const z of state.glueZones||[]){
+      if(window.GlueVisuals)window.GlueVisuals.puddle(g,z,z.x,z.y,z.radius,state.time,Sim.isPointOnIce(state,z.x,z.y,z.radius));
+    }
+    g.restore();
+    for(const cloud of state.gasClouds||[]){
+      const cr=(cloud.radius||80)+48;
+      if(cloud.x+cr<waterView.left||cloud.x-cr>waterView.right||cloud.y+cr<waterView.top||cloud.y-cr>waterView.bottom)continue;
+      window.CombatVFX.gas(g,cloud,state.time);
+      g.save();g.globalAlpha*=Math.min(1,cloud.life/1.2);
+      g.font="bold 16px Microsoft YaHei,sans-serif";
+      g.textAlign="center";g.fillStyle="#ffe6ab";
+      g.fillText((globalThis.GameI18n?.text || (text=>text))("⚠可燃气体 · 避火"),cloud.x,cloud.y-cloud.radius*.76-30);
+      g.restore();
+    }
+    for(const sc of state.steamClouds||[]){
+      const sr=(sc.radius||80)+24;
+      if(sc.x+sr<waterView.left||sc.x-sr>waterView.right||sc.y+sr<waterView.top||sc.y-sr>waterView.bottom)continue;
+      window.CombatVFX.steam(g,sc,state.time);
+    }
+    window.CombatVFX?.airflow?.(g,(state.airflowFx||[]).filter(f=>f.kind!=="bombBlast"));
     // Standing furniture, throne, bookshelf, and slot machine sit above floor water/ice.
     if(state.homeLevel&&window.drawHomeStandingProps){
-      const furnitureKey=JSON.stringify([map.wallsVersion,state.gold,DMap.getVaultFloor(map,state.gates).key,
+      const rawGold=Number.isFinite(state.gold)?Math.max(0,Math.floor(state.gold)):0;
+      const goldBucket=rawGold<=0?0:rawGold<200?Math.max(10,Math.round(rawGold/20)*20):rawGold<1000?Math.round(rawGold/60)*60:rawGold<4000?Math.round(rawGold/180)*180:Math.round(rawGold/350)*350;
+      const furnitureKey=JSON.stringify([map.wallsVersion,goldBucket,DMap.getVaultFloor(map,state.gates).key,
         map.homeFurniture.map(f=>[f.id,f.type,f.c,f.r,f.w,f.h,f.facing,!!f.removed,!!f.charred,!!f.extinguished,f.hp<=0?0:f.hp<f.maxHp*.65?1:f.hp<f.maxHp?2:3])]);
       drawCachedWorldDecor(g,'furniture',furnitureKey,p=>window.drawHomeFurniture(p,state,T));
       window.drawHomeStandingProps(g,state,T,{skipFurniture:true});
@@ -3936,6 +3972,28 @@
           else Sprites.drawModularMonster(g,0,0,.56,model,mPoseT,stability,pose);
           g.restore();
         }else if(m.nativeKind)Sprites.drawNaturalMonster(g,m.x,m.y,.68,m.nativeKind,mPoseT,m.hitFlash>0&&!mPetrified?"panic":"chill",m.facing);
+        else if(!picking&&!m.pendingStrike&&!m.wheelRush&&!m.maidenTether&&!m.stoneRide&&!captive&&!m.assembleAnim&&!pose.tethered&&!pose.chainOut){
+          const qT=Math.round(mPoseT*16);
+          const loc=pose.locomotion||m.locomotion;
+          const qTravel=loc?.speed>1?Math.round((loc.travel||0)/5):0;
+          const flightLift=Math.round(Sim.getMonsterFlightLift(m));
+          const key=`${m.headId||''}|${m.bodyId||''}|${m.legId||''}|${m.wingId||''}|${m.headHp>0?1:0}${m.bodyHp>0?1:0}${m.legHp>0?1:0}${m.wingHp>0?1:0}|${m.facing>=0?1:-1}|${pose.view||''}|${stability}|${qT}|${qTravel}|${flightLift}|${m.hitFlash>0?1:0}|${m.gargoyleTactic||''}|${m.flightState||''}|${m.headEquip||''}|${m.bodyEquip||''}|${m.legEquip||''}|${m.crownTint||''}`;
+          let entry=monsterSpriteCache.get(m.id);
+          const cw=260,ch=280,sc=1.5,ox=130,oy=210;
+          if(!entry||entry.key!==key){
+            const surface=entry?.surface||document.createElement('canvas');
+            if(surface.width!==cw)surface.width=cw;
+            if(surface.height!==ch)surface.height=ch;
+            const p=surface.getContext('2d');
+            p.setTransform(1,0,0,1,0,0);p.clearRect(0,0,cw,ch);
+            p.setTransform(sc,0,0,sc,ox,oy);
+            Sprites.drawModularMonster(p,0,0,.56,model,qT/16,stability,{...pose,onDragonMouth:null});
+            entry={key,surface};
+            monsterSpriteCache.delete(m.id);monsterSpriteCache.set(m.id,entry);
+            while(monsterSpriteCache.size>36)monsterSpriteCache.delete(monsterSpriteCache.keys().next().value);
+          }
+          g.drawImage(entry.surface,m.x-ox/sc,m.y-oy/sc,cw/sc,ch/sc);
+        }
         else Sprites.drawModularMonster(g,m.x,m.y,.56,model,mPoseT,stability,pose);
       };
       if(!m.awayOnRaid&&m.bodyHp>0)recordActorPick(g,"monster",m.id,monsterView,paintMonster);
@@ -4297,9 +4355,25 @@
     // over bodies that are physically in front of them.
     const poseNow=workerLab?.active?performance.now():0;
     const displayActor=(kind,a)=>workerLab?.active?workerLab.pose(kind,a,poseNow):a;
-    const layers=[...sortedMonsters.map(m=>{const p=displayActor('monsters',m);return {y:p.y,draw:()=>drawBattleMonster(p)};}),
-      ...sortedHeroes.map(h=>{const p=displayActor('heroes',h);return {y:p.y,draw:()=>drawBattleHero(p)};}),
-      ...state.projectiles.map(pr=>({y:pr.y,draw:()=>drawBattleProjectile(pr)}))];
+    const actorMargin=T*3;
+    const inActorView=(x,y)=>x>=waterView.left-actorMargin&&x<=waterView.right+actorMargin&&y>=waterView.top-actorMargin&&y<=waterView.bottom+actorMargin;
+    const layers=[];
+    for(const m of sortedMonsters){
+      const p=displayActor('monsters',m);
+      const isSel=selectedUnit&&selectedUnit.kind==="monster"&&selectedUnit.id===m.id;
+      if(!isSel&&!inActorView(p.x,p.y)&&!m.pendingStrike&&!chainsOut.has(m.id))continue;
+      layers.push({y:p.y,draw:()=>drawBattleMonster(p)});
+    }
+    for(const h of sortedHeroes){
+      const p=displayActor('heroes',h);
+      const isSel=selectedUnit&&selectedUnit.kind==="hero"&&selectedUnit.id===h.id;
+      if(!isSel&&!inActorView(p.x,p.y))continue;
+      layers.push({y:p.y,draw:()=>drawBattleHero(p)});
+    }
+    for(const pr of state.projectiles){
+      if(pr.kind!=="maiden_chain"&&!inActorView(pr.x,pr.y))continue;
+      layers.push({y:pr.y,draw:()=>drawBattleProjectile(pr)});
+    }
     const machinePose=window.MachineHaul?.pose(state);
     if(machinePose&&!state.machineStolen)layers.push({y:machinePose.y,draw:()=>window.EstateProps.drawMachine(g,state)});
     layers.sort((a,b)=>a.y-b.y);for(const layer of layers)layer.draw();
@@ -4747,14 +4821,20 @@
     // Bake the entire world's multiply + bloom lightmaps once into fixed low-res
     // world-space canvases (~768x480). Drawn directly in world coords: zero seams
     // across any DPI/zoom/pan/browser, and zero re-baking while panning or zooming.
-    let emberSig = 0;
-    for (let r = 0; r < map.rows; r++) {
-      const row = map.tiles[r];
-      for (let c = 0; c < map.cols; c++) {
-        const cell = row[c];
-        if (cell.brazier || cell.zone === "ember") emberSig = (emberSig * 31 + (r * 64 + c) + (cell.brazier ? 1 : 2)) | 0;
+    let layer = decorLayers.get("ambientLight");
+    if (!layer || layer.map !== map || layer.wallsVersion !== map.wallsVersion) {
+      let emberSig = 0;
+      for (let r = 0; r < map.rows; r++) {
+        const row = map.tiles[r];
+        for (let c = 0; c < map.cols; c++) {
+          const cell = row[c];
+          if (cell.brazier || cell.zone === "ember") emberSig = (emberSig * 31 + (r * 64 + c) + (cell.brazier ? 1 : 2)) | 0;
+        }
       }
+      if (layer && layer.map === map) { layer.emberSig = emberSig; layer.wallsVersion = map.wallsVersion; }
+      else layer = { emberSig, wallsVersion: map.wallsVersion };
     }
+    const emberSig = layer.emberSig || 0;
     const worldPad = T * 14;
     const worldOx = -worldPad, worldOy = -worldPad;
     const worldW = map.cols * T + worldPad * 2, worldH = map.rows * T + worldPad * 2;
@@ -4763,8 +4843,7 @@
     const texH = Math.max(192, Math.round(worldH * texScale));
     const lightKey = `${map.cols}x${map.rows}:${map.homeRooms.length}:${map.bedroomLayoutRevision || 0}:${map.residenceRevision || 0}:${map.homeBathRepaired ? 1 : 0}:${emberSig}`;
 
-    let layer = decorLayers.get("ambientLight");
-    if (!layer || layer.map !== map || layer.key !== lightKey || layer.texW !== texW || layer.texH !== texH) {
+    if (!layer.surface || layer.map !== map || layer.key !== lightKey || layer.texW !== texW || layer.texH !== texH) {
       const surface = layer?.surface || document.createElement("canvas");
       const surfaceMul = layer?.surfaceMul || document.createElement("canvas");
       if (surface.width !== texW) surface.width = texW;
@@ -4777,27 +4856,30 @@
       pMul.setTransform(1, 0, 0, 1, 0, 0); pMul.clearRect(0, 0, texW, texH);
 
       const scaleX = texW / worldW, scaleY = texH / worldH;
-      // Fill 100% of surfaceMul in pixel space first so no uncovered edge can ever appear.
+      // Build a source-over darkness mask (carved out by lights via destination-out)
+      // instead of runtime "multiply" blending, which triggers full-screen backbuffer
+      // readback stalls on D3D11/ANGLE GPUs.
       pMul.globalCompositeOperation = "source-over";
-      pMul.fillStyle = "rgb(138, 146, 192)";
+      pMul.fillStyle = "rgba(10, 14, 34, 0.42)";
       pMul.fillRect(0, 0, texW, texH);
 
       pMul.setTransform(scaleX, 0, 0, scaleY, -worldOx * scaleX, -worldOy * scaleY);
       pBloom.setTransform(scaleX, 0, 0, scaleY, -worldOx * scaleX, -worldOy * scaleY);
 
+      pMul.globalCompositeOperation = "destination-out";
       for (let i = 0; i < map.homeRooms.length; i++) {
         const rm = map.homeRooms[i];
         if (rm.id === "east" || rm.id === "south") continue;
-        pMul.fillStyle = rm.id === "court" ? "rgba(154, 166, 210, 0.68)" : "rgba(176, 168, 210, 0.72)";
+        pMul.fillStyle = rm.id === "court" ? "rgba(0, 0, 0, 0.26)" : "rgba(0, 0, 0, 0.34)";
         pMul.fillRect(rm.c * T - 14, rm.r * T - 14, rm.w * T + 28, rm.h * T + 28);
       }
-      pMul.globalCompositeOperation = "lighter";
 
       const addMulLight = (lx, ly, rad, r, gr, b, alpha = 1) => {
+        const carve = Math.min(1, alpha * 0.88);
         const grad = pMul.createRadialGradient(lx, ly, rad * 0.05, lx, ly, rad);
-        grad.addColorStop(0, `rgba(${r},${gr},${b},${alpha})`);
-        grad.addColorStop(0.52, `rgba(${r},${gr},${b},${(alpha * 0.48).toFixed(3)})`);
-        grad.addColorStop(1, `rgba(${r},${gr},${b},0)`);
+        grad.addColorStop(0, `rgba(0,0,0,${carve.toFixed(3)})`);
+        grad.addColorStop(0.52, `rgba(0,0,0,${(carve * 0.48).toFixed(3)})`);
+        grad.addColorStop(1, "rgba(0,0,0,0)");
         pMul.fillStyle = grad;
         pMul.fillRect(lx - rad, ly - rad, rad * 2, rad * 2);
       };
@@ -4865,18 +4947,30 @@
           }
         }
       }
-      layer = { map, key: lightKey, texW, texH, surface, surfaceMul, worldOx, worldOy, worldW, worldH };
+      layer = { map, key: lightKey, emberSig, wallsVersion: map.wallsVersion, texW, texH, surface, surfaceMul, worldOx, worldOy, worldW, worldH };
       decorLayers.set("ambientLight", layer);
     }
 
-    g.save();
-    g.globalCompositeOperation = "multiply";
-    g.globalAlpha = 1;
-    g.drawImage(layer.surfaceMul, layer.worldOx, layer.worldOy, layer.worldW, layer.worldH);
-    g.globalCompositeOperation = "lighter";
-    g.globalAlpha = 0.90 + Math.sin(animTime * 2.6) * 0.10;
-    g.drawImage(layer.surface, layer.worldOx, layer.worldOy, layer.worldW, layer.worldH);
-    g.restore();
+    const lViewW = LOGICAL_W / cam.zoom, lViewH = LOGICAL_H / cam.zoom;
+    const lLeftW = cam.x - lViewW * 0.5, lTopW = cam.y - lViewH * 0.5;
+    const uScale = layer.texW / layer.worldW, vScale = layer.texH / layer.worldH;
+    const srcX = (lLeftW - layer.worldOx) * uScale, srcY = (lTopW - layer.worldOy) * vScale;
+    const srcW = lViewW * uScale, srcH = lViewH * vScale;
+    const sx0 = Math.max(0, srcX), sy0 = Math.max(0, srcY);
+    const sx1 = Math.min(layer.texW, srcX + srcW), sy1 = Math.min(layer.texH, srcY + srcH);
+    if (sx1 > sx0 && sy1 > sy0) {
+      const dx = (sx0 - srcX) * (canvas.width / srcW), dy = (sy0 - srcY) * (canvas.height / srcH);
+      const dw = (sx1 - sx0) * (canvas.width / srcW), dh = (sy1 - sy0) * (canvas.height / srcH);
+      g.save();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = "source-over";
+      g.globalAlpha = 1;
+      g.drawImage(layer.surfaceMul, sx0, sy0, sx1 - sx0, sy1 - sy0, dx, dy, dw, dh);
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = 0.90 + Math.sin(animTime * 2.6) * 0.10;
+      g.drawImage(layer.surface, sx0, sy0, sx1 - sx0, sy1 - sy0, dx, dy, dw, dh);
+      g.restore();
+    }
 
     // Crisp warm lantern halo around Aldren using pre-baked sprite
     if (Number.isFinite(state.bossX) && Number.isFinite(state.bossY) && drawWorld._warmGlowSprite) {
@@ -5997,7 +6091,9 @@
         t_frost_bomb:"默认自动发射，可切手动或编为 1–9 组。",
         t_faucet:"可手动开关或 Shift 编为 1–9 组放水。"
       })[trap];
-      b.title=triggerTip?`${def.desc} ${triggerTip}`:def.desc;
+      // A newline lets the translator resolve each catalog entry and keeps
+      // the trap's damage description separate from activation instructions.
+      b.title=triggerTip?`${def.desc}\n${triggerTip}`:def.desc;
     }
     document.getElementById("homeCollect").textContent=state.phase==='battle'?"派魔偶回收钱袋":`收取钱袋${state.pickups.length ? ` (${state.pickups.length})` : ""}`;
     document.getElementById("homeCollect").disabled=state.phase==='battle'||!state.pickups.length;
@@ -7777,7 +7873,7 @@
         const shockToggle=document.getElementById("btnShockToggle");if(shockToggle)shockToggle.onclick=()=>{const r=Sim.setShockSwitch(state,trap.id,!Sim.shockSwitchOn(trap));if(!r.ok)showToast(r.reason,true);else saveProgress("机关操作");syncUI();};
         const spikeToggle=document.getElementById("btnSpikeToggle");if(spikeToggle)spikeToggle.onclick=()=>{Sim.setSpikeSwitch(state,trap,!trap.manualLatched);saveProgress("机关操作");syncUI();};
         const pitToggle=document.getElementById("btnPitToggle");if(pitToggle)pitToggle.onclick=()=>{const r=Sim.setTrapdoorSwitch(state,trap.id,!(trap.manualLatched===true||trap.pitStage==="open"||trap.pitStage==="windup"));if(!r.ok)showToast(r.reason,true);else saveProgress("机关操作");syncUI();};
-        const pitMode=document.getElementById("btnPitMode");if(pitMode)pitMode.onclick=()=>{trap.controlMode=trap.controlMode==="manual"?"auto":"manual";trap.manualLatched=false;trap.manualPulse=false;trap.manualActive=false;if(trap.pitStage==="open"){trap.pitStage=null;trap.pitTimer=0;}saveProgress("机关操作");syncUI();};
+        const pitMode=document.getElementById("btnPitMode");if(pitMode)pitMode.onclick=()=>{trap.controlMode=trap.controlMode==="manual"?"auto":"manual";trap.manualLatched=false;trap.manualPulse=false;trap.manualActive=false;if(trap.pitStage==="windup")trap.flash=0;if(trap.pitStage==="open"||trap.pitStage==="windup"){trap.pitStage=null;trap.pitTimer=0;}saveProgress("机关操作");syncUI();};
         const frostFire=document.getElementById("btnFrostFire");if(frostFire)frostFire.onclick=()=>{const r=Sim.fireFrostBomb(state,trap.id);showToast(r.reason,!r.ok);if(r.ok)saveProgress("寒霜炸弹已发射");syncUI();};
         const frostMode=document.getElementById("btnFrostMode");if(frostMode)frostMode.onclick=()=>{trap.controlMode=trap.controlMode==="manual"?"auto":"manual";trap.manualLatched=false;trap.manualPulse=false;trap.manualActive=false;saveProgress("机关操作");syncUI();};
         const reloadBtn=document.getElementById("btnTrReload");
@@ -8454,6 +8550,7 @@
       const dy = ly - dragStart.y;
       if (Math.hypot(dx, dy) > 5) dragMoved = true;
       if (dragMoved) {
+        zoomAnim = null;
         cam.x = dragStart.camX - dx / cam.zoom;
         cam.y = dragStart.camY - dy / cam.zoom;
         clampCamera();
@@ -8944,20 +9041,25 @@
     evt.preventDefault();
     lastWheelZoomAt = performance.now();
     const { lx, ly } = canvasToLogical(evt);
-    const before = logicalToWorld(lx, ly);
     const factor = evt.deltaY < 0 ? 1.14 : 0.88;
     const minZoom = Math.min((LOGICAL_W - 4) / worldWidth(), (LOGICAL_H - 4) / worldHeight());
-    cam.zoom = Math.max(minZoom, Math.min(1.5, cam.zoom * factor));
-    userZoomed = cam.zoom > minZoom + 0.01;
+    const baseZoom = zoomAnim ? zoomAnim.target : cam.zoom;
+    const target = Math.max(minZoom, Math.min(1.5, baseZoom * factor));
+    userZoomed = target > minZoom + 0.01;
+    // Apply a small immediate step for crisp responsiveness and smoothly damp the rest.
+    const before = logicalToWorld(lx, ly);
+    const immediate = cam.zoom + (target - cam.zoom) * 0.35;
+    cam.zoom = immediate;
     cam.x = before.wx - (lx - LOGICAL_W * 0.5) / cam.zoom;
     cam.y = before.wy - (ly - LOGICAL_H * 0.5) / cam.zoom;
     clampCamera();
-    document.getElementById("camHint").textContent = `${tr("缩放","Zoom")} ${Math.round(cam.zoom * 100)}%`;
+    zoomAnim = Math.abs(target - cam.zoom) > 0.001 ? { target, lx, ly } : null;
+    syncCamHint();
   }, { passive: false });
 
-  document.getElementById("btnCamFit").addEventListener("click", () => { userZoomed = false; fitCameraOverview(); syncUI(); });
-  document.getElementById("btnZoomIn").addEventListener("click", () => { userZoomed = true; cam.zoom *= 1.18; clampCamera(); syncUI(); });
-  document.getElementById("btnZoomOut").addEventListener("click", () => { userZoomed = true; cam.zoom *= 0.85; clampCamera(); syncUI(); });
+  document.getElementById("btnCamFit").addEventListener("click", () => { zoomAnim = null; userZoomed = false; fitCameraOverview(); syncUI(); });
+  document.getElementById("btnZoomIn").addEventListener("click", () => { zoomAnim = null; userZoomed = true; cam.zoom *= 1.18; clampCamera(); syncUI(); });
+  document.getElementById("btnZoomOut").addEventListener("click", () => { zoomAnim = null; userZoomed = true; cam.zoom *= 0.85; clampCamera(); syncUI(); });
   document.getElementById("btnTogglePath").addEventListener("click", () => { showPathPreview = !showPathPreview; syncUI(); });
   document.getElementById("btnRaidTargets").addEventListener("click",()=>{
     raidTargetPreview.enabled=!raidTargetPreview.enabled;
@@ -9210,6 +9312,7 @@
     if(state.raid?.status==="running"){
       const skip=document.getElementById("cinemaSkip");
       skip.hidden=false;skip.disabled=false;
+      intermModal.querySelector(".interm-view-dispatch").scrollTop=0;
     }
   }
   document.getElementById("btnIntermShop")?.addEventListener("click", () => {
@@ -13798,6 +13901,22 @@
       }
     }
 
+    if (zoomAnim) {
+      const { lx, ly, target } = zoomAnim;
+      const before = logicalToWorld(lx, ly);
+      const alpha = 1 - Math.exp(-Math.min(0.05, elapsed) * 20);
+      const nextZ = cam.zoom + (target - cam.zoom) * alpha;
+      if (Math.abs(target - nextZ) <= 0.0015) {
+        cam.zoom = target;
+        zoomAnim = null;
+      } else {
+        cam.zoom = nextZ;
+      }
+      cam.x = before.wx - (lx - LOGICAL_W * 0.5) / cam.zoom;
+      cam.y = before.wy - (ly - LOGICAL_H * 0.5) / cam.zoom;
+      clampCamera();
+      syncCamHint();
+    }
     const panSpd = (540 / cam.zoom) * dt;
     if (keysDown.has("ArrowUp"))    { cam.y -= panSpd; clampCamera(); }
     if (keysDown.has("ArrowDown"))  { cam.y += panSpd; clampCamera(); }
@@ -13863,7 +13982,8 @@
     uiTimer += dt;
     const raidChanged = (state.raid ? state.raid.status : null) !== prevRaidStatus;
     const activeDrag = dragging && dragMoved;
-    if ((!activeDrag && uiTimer >= 0.14) || prevPhase !== state.phase || prevPaused !== state.paused || raidChanged) {
+    const activeZoom = performance.now() - lastWheelZoomAt < 200;
+    if ((!activeDrag && !activeZoom && uiTimer >= 0.22) || prevPhase !== state.phase || prevPaused !== state.paused || raidChanged) {
       uiTimer = 0;
       // Automatic safety pauses (treasury theft, boss danger, story choices)
       // must refresh the HUD once, even though the battle phase has not changed.
@@ -13875,7 +13995,7 @@
     // DOM measurements and static readouts do not need display-frame cadence.
     // A selection, mode or phase change still refreshes immediately.
     const inspectorKey=[selectedUnit?.kind,selectedUnit?.id,botTab,mode,state.phase,state.paused,window.GameI18n?.locale].join('|');
-    if(!activeDrag&&(lastInspectorState!==state||lastInspectorKey!==inspectorKey||now-lastInspectorUpdate>=100)){
+    if(!activeDrag&&!activeZoom&&(lastInspectorState!==state||lastInspectorKey!==inspectorKey||now-lastInspectorUpdate>=180)){
     lastInspectorState=state;lastInspectorKey=inspectorKey;lastInspectorUpdate=now;
     const actionUnit=state.homeLevel && selectedUnit && selectedUnit.kind==="monster" && state.monsters.find(m=>m.id===selectedUnit.id && m.bodyHp>0);
     unitActions.classList.toggle("show",Boolean(actionUnit) && botTab==="inspect");

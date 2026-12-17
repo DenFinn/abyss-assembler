@@ -35,7 +35,7 @@
 灼伤经过的地面单位；没有⚡地热岩面标记，不能建造发电机。|Burns passing ground units. Without a ⚡ marker, cannot support a generator.
 蝠巢|Bat Roost
 每关通关自动获得一副普通蝠翼。|Grants standard Bat Wings after each stage.
-第5至7关的冒险小队可能从这里进入。|Adventurers may enter here in stages 5–7.
+从第2关起，冒险小队可能由此进入。|Adventurer squads may enter here from Stage 2 onward.
 天然岩洞|Natural Cavern
 黑曜岩地|Obsidian Floor
 封锁岩层|Sealed Rock

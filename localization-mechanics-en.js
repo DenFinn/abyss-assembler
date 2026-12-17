@@ -29,10 +29,10 @@ Aldren 主动释放：2.5格内25点钝击魔法伤害并击退；受钝抗、�
 持续放水。|Releases water continuously.
 会赶往救起【重伤昏迷】的队友，白银起掌握范围治疗，青铜起可学习救护或护佑。|Rescues downed allies. Bronze and above may learn rescue or wards; Silver and above gain area healing.
 生命伤害结算：抗性减伤，弱点易伤；不抵消真实碰撞冲量、技能控制或魔法护盾。|Resistances and weaknesses modify HP damage. They do not cancel physical momentum, control effects or spell shields.
-公会派出轻装盗宝团：大批刺客与游侠准备绕过前排，洗劫宝箱后迅速从正门撤离。|Light assassins and rangers plan to slip past your front line, grab chests and flee through the main gate.
-公会集结重盾骑士与战地圣牧组成铁壁推进阵，同时摸清了南侧洞口，并提前派出一名魔法探子去屋外打探布防。|Heavy knights and clerics advance together. The guild has found the south entrance and sent a magic scout to inspect your defenses.
+公会派出两支轻装盗宝小队，准备绕过守军洗劫宝箱。探子回报后，入场方向可能改变。|The guild sends two light squads to slip past the defenders and loot the chests. The scout's report may change where they enter.
+公会集结重盾骑士与战地圣牧组成铁壁推进阵，并提前派出一名魔法探子去屋外打探布防。|Heavy knights and clerics form a shieldwall while a magic scout checks the estate's defenses.
 公会雇来重锤破拆手与炼金火法组成破城工兵队，准备从正门与南侧洞口强行砸穿宅邸防线。|Hammer-wielding breakers and fire alchemists attack from the main and south entrances to smash through your defenses.
-暴雨将至！公会派出大批炼金法师与猎鹰游侠，并摸清了正门、南侧、东侧三处入口，企图趁雨势远程压制。|A storm is coming. Mages and rangers attack from all three entrances, using the rain to support ranged pressure.
+暴雨将至！公会派出大批炼金法师与猎鹰游侠，准备趁雨势从多路施加远程压制。|A storm is coming. Mages and rangers plan to use the rain to pressure the estate from several directions.
 公会调集白银与白金精锐分队，计划从正门、南侧、东侧三路包抄宅邸，并先行派出魔法探子侦察薄弱口。|Silver and Platinum squads will flank from all three entrances. A magic scout is looking for weak points first.
 主动双侧释放重力魔法（直视20格／镜射28格），无需对视、不误伤友军，浮空5秒，冷却8秒，解除后免疫5秒。|Gravity beams in both directions: 20 tiles direct, 28 reflected. No eye contact or friendly fire. Float 5s; cooldown 8s; immunity 5s after landing.
 持续范围龙焰，射程7格，不受躯干或腿部种类影响；周围目标承受60%吐息伤害。路径留火3秒，每秒3点火伤，除喷火者外敌我均受影响。|Sustained dragonfire with 7-tile range, regardless of body or legs. Nearby targets take 60% splash damage. Leaves fire for 3s, dealing 3 fire damage per second to all except the caster.

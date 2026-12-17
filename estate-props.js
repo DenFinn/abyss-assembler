@@ -939,9 +939,17 @@
   // The hoard is a view of the spendable balance, never a second inventory.
   // Cache the expensive coin work; normal frames only composite one image.
   let vaultHoardCache=null;
+  function vaultGoldBucket(gold){
+    if(gold<=0)return 0;
+    if(gold<200)return Math.max(10,Math.round(gold/20)*20);
+    if(gold<1000)return Math.round(gold/60)*60;
+    if(gold<4000)return Math.round(gold/180)*180;
+    return Math.round(gold/350)*350;
+  }
   function ensureVaultHoardCache(state){
-    const balance=state.gold,gold=Number.isFinite(balance)?Math.max(0,Math.floor(balance)):0;
-    if(!gold)return null;
+    const balance=state.gold,rawGold=Number.isFinite(balance)?Math.max(0,Math.floor(balance)):0;
+    if(!rawGold)return null;
+    const gold=vaultGoldBucket(rawGold);
     const floor=window.DungeonMap.getVaultFloor(state.map,state.gates),cells=floor.surfaceCells||floor.cells,mask=floor.surfaceKeys||floor.keys;
     if(!cells.length)return null;
     const T=state.map.tileSize,key=floor.key+':'+gold;

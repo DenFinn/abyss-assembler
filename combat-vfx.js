@@ -7,6 +7,7 @@
   const noise=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x);};
   const textures=new Map();
   let iceMaskCanvas=null,iceMaskCtx=null;
+  let iceStaticCache=null;
   // Authored contact directions for the actual source motions, in screen space
   // facing right. Mirroring follows the attacker, not the victim/source ray.
   const CUT_MOTIONS={sword_strike:Math.PI-.93,ogre_axe:.554};
@@ -406,14 +407,19 @@
     const T=root.DungeonMap?.TILE||96;
     const gates=state?.gates||[];
     const map=state?.map;
+    let furnitureById=null;
+    if(map?.homeFurniture?.length){
+      furnitureById=new Map();
+      for(let i=0;i<map.homeFurniture.length;i++){const f=map.homeFurniture[i];if(f&&!f.removed&&f.hp>0)furnitureById.set(f.id,f);}
+    }
     const solidMemo=new Map();
     const checkSolid=(c,r)=>{
       if(map?.tiles&&root.DungeonMap?.getCell){
         const tile=root.DungeonMap.getCell(map,c,r);
         if(!tile)return true;
         if(tile.wall){
-          if(tile.furnitureId){
-            const f=(map.homeFurniture||[]).find(a=>a.id===tile.furnitureId&&!a.removed&&a.hp>0);
+          if(tile.furnitureId&&furnitureById){
+            const f=furnitureById.get(tile.furnitureId);
             if(f&&!['hearth','stove'].includes(f.type))return false;
           }
           return true;
@@ -868,13 +874,19 @@
     if(waterIce.length){
       const gates=state?.gates||[];
       const map=state?.map;
-      const isSolid=(c,r)=>{
+      let furnitureById=null;
+      if(map?.homeFurniture?.length){
+        furnitureById=new Map();
+        for(let i=0;i<map.homeFurniture.length;i++){const f=map.homeFurniture[i];if(f&&!f.removed&&f.hp>0)furnitureById.set(f.id,f);}
+      }
+      const solidMemo=new Map();
+      const checkSolid=(c,r)=>{
         if(map?.tiles&&root.DungeonMap?.getCell){
           const tile=root.DungeonMap.getCell(map,c,r);
           if(!tile||tile.conveyor)return true;
           if(tile.wall){
-            if(tile.furnitureId){
-              const f=(map.homeFurniture||[]).find(a=>a.id===tile.furnitureId&&!a.removed&&a.hp>0);
+            if(tile.furnitureId&&furnitureById){
+              const f=furnitureById.get(tile.furnitureId);
               if(f&&!['hearth','stove'].includes(f.type))return false;
             }
             return true;
@@ -886,6 +898,7 @@
         }
         return false;
       };
+      const isSolid=(c,r)=>{const key=`${c},${r}`;if(!solidMemo.has(key))solidMemo.set(key,checkSolid(c,r));return solidMemo.get(key);};
       const wetSet=new Set();
       for(const w of state?.wetZones||[]){
         if(!(w&&w.life>0))continue;
@@ -912,7 +925,8 @@
     }
     const activeWater=waterCells.filter(it=>it.melt<=0);
     const thawingWater=waterCells.filter(it=>it.melt>0);
-    const mapped=otherIce.map(z=>{
+    const visibleOtherIce=view&&!project?otherIce.filter(z=>{const pad=(z.radius||T)*1.4+T;return !(z.x+pad<view.left||z.x-pad>view.right||z.y+pad<view.top||z.y-pad>view.bottom);}):otherIce;
+    const mapped=visibleOtherIce.map(z=>{
       const melt=meltProgress(z);
       const p=project?project(z):{x:z.x,y:z.y,r:z.radius*(1-.88*melt)};
       const seed=z.x*0.137+z.y*0.293;
@@ -1015,8 +1029,10 @@
         iceMaskCtx=iceMaskCanvas.getContext('2d');
       }
       if(!iceMaskCtx)return false;
-      if(iceMaskCanvas.width<bw)iceMaskCanvas.width=bw;
-      if(iceMaskCanvas.height<bh)iceMaskCanvas.height=bh;
+      const targetW=Math.min(g.canvas.width,Math.max(512,Math.ceil(bw/512)*512));
+      const targetH=Math.min(g.canvas.height,Math.max(512,Math.ceil(bh/512)*512));
+      if(iceMaskCanvas.width<bw)iceMaskCanvas.width=targetW;
+      if(iceMaskCanvas.height<bh)iceMaskCanvas.height=targetH;
       const og=iceMaskCtx;
       og.setTransform(1,0,0,1,0,0);
       og.globalCompositeOperation='source-over';
@@ -1036,8 +1052,144 @@
     const renderSheet=(cells,blobs,alphaScale,cutCells,cutBlobs)=>{
       if(!cells.length&&!blobs.length)return;
       const bounds=getGroupBounds(cells,blobs);
+      const hasCut=cutCells.length||cutBlobs.length;
       g.save();
       g.globalAlpha*=alphaScale;
+      // Cache static glacier body + shadow + sheen + cracks + frosted rim in world space
+      // when there is no active melt cutout, eliminating 3 offscreen mask passes + main clip per frame.
+      let usedStaticCache=false;
+      if(!project&&!hasCut&&root.document){
+        const pad=16,ox=bounds.minX-pad,oy=bounds.minY-pad;
+        const ww=bounds.maxX-bounds.minX+pad*2,wh=bounds.maxY-bounds.minY+pad*2;
+        if(ww>0&&wh>0){
+          const scale=Math.min(1,2048/Math.max(ww,wh));
+          const cw=Math.max(1,Math.ceil(ww*scale)),ch=Math.max(1,Math.ceil(wh*scale));
+          let staticKey=T+'|'+cw+'x'+ch+'|'+Math.round(ox)+','+Math.round(oy)+'|';
+          for(let i=0;i<cells.length;i++){const it=cells[i];staticKey+=it.c+','+it.r+','+it.rTL+it.rTR+it.rBR+it.rBL+';';}
+          staticKey+='#';
+          for(let i=0;i<blobs.length;i++){const it=blobs[i];staticKey+=Math.round(it.x)+','+Math.round(it.y)+','+Math.round(it.r)+';';}
+          if(!iceStaticCache||iceStaticCache.key!==staticKey){
+            const surface=iceStaticCache?.surface||root.document.createElement('canvas');
+            if(surface.width!==cw)surface.width=cw;
+            if(surface.height!==ch)surface.height=ch;
+            const sg=surface.getContext('2d');
+            if(sg){
+              sg.setTransform(1,0,0,1,0,0);sg.clearRect(0,0,cw,ch);
+              sg.setTransform(scale,0,0,scale,-ox*scale,-oy*scale);
+              // 1. Grounded outer shadow for dry-floor blobs
+              if(blobs.length){
+                sg.save();
+                traceGroupPath(sg,[],blobs,1,2.5);
+                sg.fillStyle='rgba(18,36,56,0.30)';sg.fill('nonzero');
+                sg.strokeStyle='rgba(18,36,56,0.30)';sg.lineWidth=4;sg.lineJoin='round';sg.stroke();
+                sg.globalCompositeOperation='destination-out';
+                traceGroupPath(sg,cells,blobs);
+                sg.fillStyle='#000';sg.fill('nonzero');
+                sg.restore();
+              }
+              // 2. Unified glacier-ice body
+              sg.fillStyle='rgba(122,208,244,0.66)';
+              traceGroupPath(sg,cells,blobs);sg.fill('nonzero');
+              // 3. Clipped static sheen bands + interior cracks
+              sg.save();
+              traceGroupPath(sg,cells,blobs);sg.clip('nonzero');
+              const {minX,minY,maxX,maxY}=bounds;
+              sg.fillStyle='rgba(255,255,255,0.12)';
+              for(let d=Math.floor((minX+minY)/135)*135-135;d<=maxX+maxY+135;d+=135){
+                sg.beginPath();
+                sg.moveTo(d-minY-24,minY-20);sg.lineTo(d-minY-4,minY-20);
+                sg.lineTo(d-maxY-4,maxY+20);sg.lineTo(d-maxY-24,maxY+20);
+                sg.closePath();sg.fill();
+              }
+              sg.fillStyle='rgba(240,252,255,0.14)';
+              for(let d=Math.floor((minX+minY)/135)*135-124;d<=maxX+maxY+135;d+=135){
+                sg.beginPath();
+                sg.moveTo(d-minY-6,minY-20);sg.lineTo(d-minY,minY-20);
+                sg.lineTo(d-maxY,maxY+20);sg.lineTo(d-maxY-6,maxY+20);
+                sg.closePath();sg.fill();
+              }
+              sg.lineCap='round';sg.lineWidth=1.1;
+              for(const it of cells){
+                const cx=it.x+T*0.5,cy=it.y+T*0.5;
+                if(noise(it.seed+3.3)>0.35){
+                  sg.strokeStyle='rgba(232,251,255,0.44)';
+                  const a=noise(it.seed+11.3)*TAU,len=T*(0.24+noise(it.seed+5.7)*0.20);
+                  const sx=cx+(noise(it.seed+2.1)-0.5)*T*0.38,sy=cy+(noise(it.seed+4.9)-0.5)*T*0.32;
+                  sg.beginPath();sg.moveTo(sx,sy);sg.lineTo(sx+Math.cos(a)*len*0.5,sy+Math.sin(a)*len*0.45);
+                  sg.lineTo(sx+Math.cos(a+0.4)*len,sy+Math.sin(a+0.4)*len*0.8);sg.stroke();
+                }
+              }
+              for(const it of blobs){
+                if(iceMap.has(`${Math.floor(it.x/T)},${Math.floor(it.y/T)}`))continue;
+                if(noise(it.seed+3.3)>0.4){
+                  sg.strokeStyle='rgba(232,251,255,0.42)';
+                  const a=noise(it.seed+11.3)*TAU,len=it.r*(0.36+noise(it.seed+5.7)*0.30);
+                  const sx=it.x+(noise(it.seed+2.1)-0.5)*it.r*0.45;
+                  const sy=it.y+(noise(it.seed+4.9)-0.5)*it.r*0.35;
+                  const mx=sx+Math.cos(a)*len*0.52,my=sy+Math.sin(a)*len*0.45;
+                  const ex=sx+Math.cos(a+0.42)*len,ey=sy+Math.sin(a+0.42)*len*0.86;
+                  sg.beginPath();sg.moveTo(sx,sy);sg.lineTo(mx,my);sg.lineTo(ex,ey);sg.stroke();
+                }
+              }
+              sg.restore();
+              // 4. Exterior frosted rim via scratch mask
+              const rimC=iceMaskCanvas||(iceMaskCanvas=root.document.createElement('canvas'));
+              const rimG=iceMaskCtx||(iceMaskCtx=rimC.getContext('2d'));
+              if(rimG){
+                if(rimC.width<cw)rimC.width=Math.max(512,Math.ceil(cw/512)*512);
+                if(rimC.height<ch)rimC.height=Math.max(512,Math.ceil(ch/512)*512);
+                rimG.setTransform(1,0,0,1,0,0);rimG.globalCompositeOperation='source-over';rimG.globalAlpha=1;
+                rimG.clearRect(0,0,cw,ch);
+                rimG.setTransform(scale,0,0,scale,-ox*scale,-oy*scale);
+                traceGroupPath(rimG,cells,blobs);
+                rimG.strokeStyle='rgba(222,248,255,0.82)';rimG.lineWidth=4.2;rimG.lineJoin='round';rimG.lineCap='round';rimG.stroke();
+                rimG.globalCompositeOperation='destination-out';
+                traceGroupPath(rimG,cells,blobs);
+                rimG.fillStyle='#000';rimG.fill('nonzero');
+                sg.setTransform(1,0,0,1,0,0);
+                sg.drawImage(rimC,0,0,cw,ch,0,0,cw,ch);
+              }
+              iceStaticCache={key:staticKey,surface,ox,oy,ww,wh};
+            }
+          }
+          if(iceStaticCache&&iceStaticCache.key===staticKey){
+            g.drawImage(iceStaticCache.surface,iceStaticCache.ox,iceStaticCache.oy,iceStaticCache.ww,iceStaticCache.wh);
+            // Dynamic twinkles + live electric currents directly on top (no full-sheet clip needed)
+            for(const it of cells){
+              const cx=it.x+T*0.5,cy=it.y+T*0.5;
+              const twinkle=0.45+0.45*Math.sin(time*2.2+it.seed);
+              g.fillStyle=`rgba(255,255,255,${twinkle.toFixed(2)})`;
+              const gx=cx+(noise(it.seed+19.1)-0.5)*T*0.55,gy=cy+(noise(it.seed+23.7)-0.5)*T*0.45,gs=3.2+noise(it.seed+29.3)*2;
+              g.beginPath();
+              g.moveTo(gx,gy-gs);g.lineTo(gx+gs*0.28,gy-gs*0.28);g.lineTo(gx+gs,gy);
+              g.lineTo(gx+gs*0.28,gy+gs*0.28);g.lineTo(gx,gy+gs);g.lineTo(gx-gs*0.28,gy+gs*0.28);
+              g.lineTo(gx-gs,gy);g.lineTo(gx-gs*0.28,gy-gs*0.28);g.closePath();g.fill();
+              if(it.z.electricTime>0){
+                const {c,r}=it;
+                iceCurrent(g,cx,cy,T,it.z,electricTime,it.seed,{
+                  w:charged(c-1,r)?edge(c,r,0):null,e:charged(c+1,r)?edge(c+1,r,0):null,
+                  n:charged(c,r-1)?edge(c,r,1):null,s:charged(c,r+1)?edge(c,r+1,1):null
+                });
+              }
+            }
+            for(const it of blobs){
+              if(iceMap.has(`${Math.floor(it.x/T)},${Math.floor(it.y/T)}`))continue;
+              const twinkle=0.45+0.45*Math.sin(time*2.2+it.seed);
+              g.fillStyle=`rgba(255,255,255,${twinkle.toFixed(2)})`;
+              const gx=it.x+(noise(it.seed+19.1)-0.5)*it.r*0.65;
+              const gy=it.y+(noise(it.seed+23.7)-0.5)*it.r*0.52;
+              const gs=3.2+noise(it.seed+29.3)*2.2;
+              g.beginPath();
+              g.moveTo(gx,gy-gs);g.lineTo(gx+gs*0.28,gy-gs*0.28);g.lineTo(gx+gs,gy);
+              g.lineTo(gx+gs*0.28,gy+gs*0.28);g.lineTo(gx,gy+gs);g.lineTo(gx-gs*0.28,gy+gs*0.28);
+              g.lineTo(gx-gs,gy);g.lineTo(gx-gs*0.28,gy-gs*0.28);g.closePath();g.fill();
+            }
+            g.restore();
+            usedStaticCache=true;
+          }
+        }
+      }
+      if(usedStaticCache)return;
       // 1. Grounded outer shadow (dry-floor blobs only, punched out by entire sheet)
       if(blobs.length){
         withMask(bounds,og=>{
@@ -1050,7 +1202,6 @@
         });
       }
       // 2. Unified translucent glacier-ice body (zero double-alpha, zero internal seams)
-      const hasCut=cutCells.length||cutBlobs.length;
       if(!(hasCut&&withMask(bounds,og=>{
         traceGroupPath(og,cells,blobs);
         og.fillStyle='rgba(122,208,244,0.66)';og.fill('nonzero');

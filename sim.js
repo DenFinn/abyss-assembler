@@ -271,7 +271,7 @@
     mage:     { id: "mage",     name: "元素法师", hp: 27, atk: 10, spd: 58,  range: 672, cd: 2.1,  hitProfile: "fire",   greed: 0.35, desc: "以火焰攻击为基础，依职阶与已装备法术运用冰、水、土元素；具体能力见技能清单，施法消耗魔力。" },
     cleric:   { id: "cleric",   name: "战地圣牧", hp: 34, atk: 6, spd: 60,  range: 480, cd: 1.5,  hitProfile: "body",   greed: 0.2,  desc: "会赶往救起【重伤昏迷】的队友，白银起掌握范围治疗，青铜起可学习救护或护佑。" },
     breaker:  { id: "breaker",  name: "震荡重锤", hp: 50, atk: 10, spd: 50,  range: 52,  cd: 1.5,  hitProfile: "legs",   greed: 0.3,  desc: "专砸怪物腿部(1.85×)，高阶可砸出裂地范围震荡波同时震伤多怪。" },
-    ranger:   { id: "ranger",   name: "猎鹰游侠", hp: 28, atk: 8, spd: 80,  range: 768, cd: 1.0,  hitProfile: "pierce", greed: 0.85, desc: "爱探查侧翼暗室！偷到宝物立即携宝撤回正门，高阶带范围箭雨。" }
+    ranger:   { id: "ranger",   name: "猎鹰游侠", hp: 28, atk: 8, spd: 80,  range: 768, cd: 1.0,  hitProfile: "pierce", greed: 0.85, desc: "爱探查侧翼暗室！偷到宝物会携宝撤往可达出口，高阶带范围箭雨。" }
   };
 
   // Class equipment/discipline resistances: six HP channels and one NON-HP
@@ -441,17 +441,17 @@
     },
     2: {
       level: 2, title: "第 2 关 · 极速盗宝团",
-      subtitle: "高移速刺客与游侠试图绕过前排洗劫宝箱后撤离！",
-      guildDispatch: "公会派出轻装盗宝团：大批刺客与游侠准备绕过前排，洗劫宝箱后迅速从正门撤离。",
-      advice: "正门 · 高速盗宝，得手即撤",
+      subtitle: "刺客和游侠可能从正门或两侧洞口潜入，得手就撤。",
+      guildDispatch: "公会派出两支轻装盗宝小队，准备绕过守军洗劫宝箱。探子回报后，入场方向可能改变。",
+      advice: "三处入口 · 高速盗宝，得手即撤",
       baseCount: 7,
       classCycle: ["assassin", "ranger", "assassin", "ranger", "assassin", "ranger", "knight", "assassin"]
     },
     3: {
       level: 3, title: "第 3 关 · 铁壁推进阵",
-      subtitle: "双入口开启！重盾骑士与战地圣牧抱团推进，屋外还有魔法探子窥探。",
-      guildDispatch: "公会集结重盾骑士与战地圣牧组成铁壁推进阵，同时摸清了南侧洞口，并提前派出一名魔法探子去屋外打探布防。",
-      advice: "正门＋南侧 · 重盾与治疗",
+      subtitle: "重盾骑士与战地圣牧抱团推进，魔法探子在屋外侦察。",
+      guildDispatch: "公会集结重盾骑士与战地圣牧组成铁壁推进阵，并提前派出一名魔法探子去屋外打探布防。",
+      advice: "默认正门＋南侧 · 重盾与治疗",
       baseCount: 9,
       classCycle: ["knight", "cleric", "knight", "breaker", "knight", "cleric", "knight", "ranger", "knight", "cleric"]
     },
@@ -465,8 +465,8 @@
     },
     5: {
       level: 5, title: "第 5 关 · 暴雨长程压制",
-      subtitle: "三入口全开！暴雨积水扩大导电并削弱火焰，大批远程法师与游侠压境。",
-      guildDispatch: "暴雨将至！公会派出大批炼金法师与猎鹰游侠，并摸清了正门、南侧、东侧三处入口，企图趁雨势远程压制。",
+      subtitle: "暴雨积水扩大导电并削弱火焰，大批远程法师与游侠分路压境。",
+      guildDispatch: "暴雨将至！公会派出大批炼金法师与猎鹰游侠，准备趁雨势从多路施加远程压制。",
       advice: "三入口 · 暴雨积水，远程压制",
       baseCount: 12,
       weather: "rain",
@@ -494,8 +494,7 @@
   }
   function getActiveHomeEntrances(level) {
     const lv = Math.max(1, Number(level) || 1);
-    if (lv <= 2) return ["front"];
-    if (lv <= 4) return ["front", "south"];
+    if (lv <= 1) return ["front"];
     return ["front", "south", "east"];
   }
   function homeEntryLabel(side) {
@@ -1629,10 +1628,12 @@
     const fam=raidFamiliarityLevel(h,"trap",trapType);
     return Math.max(.18,+(0.62-0.07*rank-0.06*fam).toFixed(3));
   }
-  function heroTrapReactionSeconds(h,trapType){
+  function heroHazardReactionSeconds(h,familiarity){
     const rank=HERO_TIER_INDEX[h?.tier]||0;
-    const fam=raidFamiliarityLevel(h,"trap",trapType);
-    return Math.max(.08,+(0.26-0.035*rank-0.035*fam).toFixed(3));
+    return Math.max(.08,+(0.26-0.035*rank-0.035*familiarity).toFixed(3));
+  }
+  function heroTrapReactionSeconds(h,trapType){
+    return heroHazardReactionSeconds(h,raidFamiliarityLevel(h,"trap",trapType));
   }
   function heroHasNoticedTrap(state,h,tr){
     if(!tr||!h)return false;
@@ -1675,12 +1676,13 @@
   function raidTrapCounterKnowledge(state,h,tr){
     if(state.labId)return true; // deterministic mechanism labs test capability in isolation
     const key=DMap.worldToCell(tr.x,tr.y),known=h.knownHazards?.[key.c+","+key.r]==="trap:"+tr.type||tr.detectedBy?.includes(h.squadId||h.id);
-    if(known&&!raidFamiliarityLevel(h,"trap",tr.type))recordRaidFamiliarity(state,h,"trap",tr.type,"report","old-local:"+tr.id);
+    if(!known)return false; // Familiarity with a type cannot locate a hidden device.
+    if(!raidFamiliarityLevel(h,"trap",tr.type))recordRaidFamiliarity(state,h,"trap",tr.type,"report","old-local:"+tr.id);
     const level=raidFamiliarityLevel(h,"trap",tr.type);
     if(level>=2)return true;
     // A trained specialist can examine a located device. The existing
     // windup/tools still apply; this is not an automatic successful counter.
-    if(known&&(HERO_TIER_INDEX[h.tier]||0)>=2&&(h.cls==="ranger"||h.cls==="breaker")){
+    if((HERO_TIER_INDEX[h.tier]||0)>=2&&(h.cls==="ranger"||h.cls==="breaker")){
       recordRaidFamiliarity(state,h,"trap",tr.type,"inspect",tr.id);
       return raidFamiliarityLevel(h,"trap",tr.type)>=2;
     }
@@ -2643,6 +2645,25 @@
   function scoutMimicSites(intel){
     return (intel?.traps||[]).filter(t=>t.type==="t_mimic"&&t.chestTarget!==false&&Number.isFinite(t.x)&&Number.isFinite(t.y));
   }
+  function knownWingSearchTarget(state,h,visited){
+    let best=null,bestDist=Infinity;
+    // Canvass one fixed landmark in each open wing. These waypoints do not
+    // depend on chest placement, contents, or whether the chest still exists.
+    for(const [wing,c,r] of [["east",44,15],["south",32,25]]){
+      const siteId="wing_search:"+wing;
+      if(visited[siteId]||!state.map.homeRooms?.some(room=>room.id===wing))continue;
+      for(const [dc,dr] of [[0,0],[0,-1],[-1,0],[1,0],[0,1]]){
+        const tile=DMap.getCell(state.map,c+dc,r+dr);
+        if(tile?.homeRoom!==wing||tile.wall||tile.zone!=="plain")continue;
+        const p=DMap.cellToWorld(c+dc,r+dr);
+        if(!DMap.isPointWalkable(p.x,p.y,16,state.gates,state.map))continue;
+        const dist=(p.x-h.x)**2+(p.y-h.y)**2;
+        if(dist<bestDist){bestDist=dist;best={...p,siteId};}
+        break;
+      }
+    }
+    return best;
+  }
   function guildTreasureSearchTarget(state,h){
     const visited=h.searchedLootSites||(h.searchedLootSites={});
     if(h.guildMission==="seek_machine")return knownMachineSearchTarget(state,h,visited)||{...heroExit(h,state),siteId:"finished"};
@@ -2662,8 +2683,7 @@
     const vault=state.map.treasureGoal;
     if(vault&&!visited.vault&&h.guildMission!=="seek_machine")return {...DMap.cellToWorld(vault.c,vault.r),siteId:"vault"};
     const machine=knownMachineSearchTarget(state,h,visited);if(machine)return machine;
-    const sites=state.chests.filter(ch=>ch.id!=="home_heirloom"&&!ch.mimicTrapId&&!visited[ch.id]).sort((a,b)=>Math.hypot(h.x-a.x,h.y-a.y)-Math.hypot(h.x-b.x,h.y-b.y));
-    if(sites.length)return {...sites[0],siteId:sites[0].id};
+    const wing=knownWingSearchTarget(state,h,visited);if(wing)return wing;
     if(h.guildMission==="hunt_owner"){
       const base=state.map.bossWorld;
       if(!h.ownerSearchStarted&&!visited.owner_room)return {...base,siteId:"owner_room"};
@@ -2845,12 +2865,13 @@
   // advance a search, disclose hazards to heroes, or reserve an actual target.
   function previewHomeRaidEntrances(state){
     if(!state.homeLevel||state.labId||state.phase!=="prep")return [];
-    const report=state.prepScoutReport?.status==="escaped"?state.prepScoutReport:null;
+    const level=homeCampaignLevel(state);
+    const report=getActiveHomeEntrances(level).length>1&&state.prepScoutReport?.status==="escaped"?state.prepScoutReport:null;
     const roster=homeGuildEntryRoster(state,(state.heroes||[]).filter(h=>!h.ko&&!h.escaped&&h.hp>0)
       .map(h=>({...h,delay:h.spawnDelay||1})),report);
     const counts=new Map();
     for(const h of roster){const side=h.entrySide||"front";counts.set(side,(counts.get(side)||0)+1);}
-    const T=DMap.TILE,level=homeCampaignLevel(state);
+    const T=DMap.TILE;
     const coords={front:[3.5*T,1.5*T,0,1],south:[(level===6?23.5:8.5)*T,29.5*T,0,-1],east:[47.5*T,12.5*T,-1,0]};
     return [...counts].map(([side,count])=>{const [x,y,dx,dy]=coords[side];return {side,count,x,y,dx,dy,concentrated:report?.weakestEntry===side};});
   }
@@ -3701,37 +3722,40 @@
     }
   }
 
-  function seedGuildKnowledgeFromPriorReports(state,heroes,waveNum){
+  function seedGuildKnowledgeFromPriorReports(state,heroes,waveNum,sitesOnly=false){
     // A *delivered* report only helps future arrivals. In the same battle,
     // even the next party can know nothing unless it sees/physically hears
-    // its own squad. Rebuilt or retargeted traps lose their old identity.
+    // its own squad. A changed installation loses its identity, not its history.
     if(!state.homeLevel)return;
     const currentBatch=waveNum===1?state.homeEncounter:(state.stageEncounter||1);
     const eligible=(state.guildIntel?.reports||[]).filter(r=>
       r.wave<waveNum||r.wave===waveNum&&r.batch<currentBatch);
     if(!eligible.length)return;
+    // Resolve each reported site once per roster. Never look up a replacement
+    // by position: empty, disguised and rebuilt tiles get the same route hint.
+    const byId=new Map(state.traps.map(t=>[t.id,t])),sites=new Map();
+    for(const report of eligible)for(const clue of report.trapCells||[]){
+      if(!Number.isInteger(clue?.c)||!Number.isInteger(clue.r)||!DMap.getCell(state.map,clue.c,clue.r))continue;
+      const key=clue.c+","+clue.r,t=byId.get(clue.id);
+      const pos=t&&DMap.worldToCell(t.x,t.y);
+      if(t&&pos.c===clue.c&&pos.r===clue.r&&t.type===clue.type&&
+         (t.mode||null)===(clue.mode||null)&&(t.dirX||0)===(clue.dirX||0)&&(t.dirY||0)===(clue.dirY||0))
+        sites.set(key,"trap:"+clue.type);
+      else if(!sites.has(key))sites.set(key,"past_site");
+    }
     for(const h of heroes){
       h.knownHazards=h.knownHazards||{};
       let changes=0;
-      for(const report of eligible){
+      for(const [key,mark] of sites){
+        const old=h.knownHazards[key];
+        if(old===mark||old&&old!=="past_site"&&!old.startsWith?.("trap:"))continue;
+        h.knownHazards[key]=mark;changes++;
+      }
+      if(!sitesOnly)for(const report of eligible){
         const token=report.wave+":"+report.batch+":"+report.reporter;
         for(const clue of report.familiarity||[])recordRaidFamiliarity(state,h,clue.kind,clue.id,"report",token);
         for(const type of report.traps||[])recordRaidFamiliarity(state,h,"trap",type,"report",token);
         for(const id of report.bodies||[])recordRaidFamiliarity(state,h,"body",id,"report",token);
-        for(const clue of report.trapCells||[]){
-          const trap=state.traps.find(t=>t.id===clue.id&&t.type===clue.type&&
-            (t.mode||null)===(clue.mode||null)&&
-            (t.dirX||0)===(clue.dirX||0)&&
-            (t.dirY||0)===(clue.dirY||0));
-          if(!trap)continue;
-          const pos=DMap.worldToCell(trap.x,trap.y);
-          if(pos.c!==clue.c||pos.r!==clue.r)continue;
-          const key=`${pos.c},${pos.r}`;
-          if(!["spikes","ember"].includes(h.knownHazards[key])&&
-             h.knownHazards[key]!==`trap:${trap.type}`){
-            h.knownHazards[key]=`trap:${trap.type}`;changes++;
-          }
-        }
         for(const clue of report.floor||[]){
           if(!clue||!["spikes","ember"].includes(clue.kind))continue;
           const [c,r]=clue.cell.split(",").map(Number),tile=DMap.getCell(state.map,c,r);
@@ -3739,7 +3763,10 @@
           h.knownHazards[clue.cell]=clue.kind;changes++;
         }
       }
-      if(changes)h.hazardIntelVersion=(h.hazardIntelVersion||0)+1;
+      if(changes){
+        h.hazardIntelVersion=(h.hazardIntelVersion||0)+1;
+        h.homeRouteKey=null;h.homeBreachPlan=null;h.homeWaypointGoal=null;
+      }
     }
   }
 
@@ -3751,6 +3778,9 @@
     const ids=[...new Set(spawns.map(s=>s.squadId))];
     if(!ids.length)return spawns;
     const southMouth=level===6?23:8;
+    // First flanking wave uses the east cave by default. Later waves keep
+    // their existing split; south can already be selected by a real report.
+    const defaultEntrances=level===2?["front","east","south"]:entrances;
     const clocks={front:1,south:2.5,east:3.2};
     const weakest=routingPlan?.weakestEntry&&entrances.includes(routingPlan.weakestEntry)?routingPlan.weakestEntry:null;
     const strongest=routingPlan?.strongestEntry&&entrances.includes(routingPlan.strongestEntry)?routingPlan.strongestEntry:null;
@@ -3764,7 +3794,7 @@
       if(weakest){
         side=(ids.length>=3&&party===ids.length-1&&secondary)?secondary:weakest;
       }else{
-        side=entrances[party%entrances.length];
+        side=defaultEntrances[party%defaultEntrances.length];
       }
       const members=spawns.filter(s=>s.squadId===id);
       const first=Math.min(...members.map(s=>s.delay||1));
@@ -3774,7 +3804,9 @@
         const memberSide=weakest&&s.reclaimedGolem?weakest:side;
         const index=sideIndexes[memberSide]||0;
         sideIndexes[memberSide]=index+1;
-        const delay=clocks[memberSide]+(s.delay||1)-first;
+        // Re-route the early parties without turning the second arrival into
+        // a simultaneous flank. Preserve the original stage-two schedule.
+        const delay=level===2?(s.delay||1):clocks[memberSide]+(s.delay||1)-first;
         if(memberSide==="front"){
           result.push({...s,delay,x:132+(index%3)*24,y:128+Math.floor(index/3)*24,entrySide:"front",entryX:undefined,entryY:undefined});
         }else if(memberSide==="south"){
@@ -3797,10 +3829,10 @@
       DMap.sealHomeWingLinks(state.map,(c,r)=>!isCellOccupiedByEntity(state,c,r));
       DMap.reshapeSouthRockContour(state.map,(c,r)=>!isCellOccupiedByEntity(state,c,r));
     }
-    if(state.homeLevel&&level>=3){
-      DMap.applyHomeWingTerrain(state.map,"south");
-      if(level>=5)DMap.applyHomeWingTerrain(state.map,"east");
-      spawns=homeGuildEntryRoster(state,spawns,state.prepScoutReport?.status==="escaped"?state.prepScoutReport:null);
+    if(state.homeLevel&&getActiveHomeEntrances(level).length>1){
+      for(const side of getActiveHomeEntrances(level))if(side!=="front")DMap.applyHomeWingTerrain(state.map,side);
+      const report=state.prepScoutReport;
+      spawns=homeGuildEntryRoster(state,spawns,report?.status==="escaped"&&report.level===level?report:null);
     }
     state.squadSignals=[];
     state.guildSupportNextAt=0;
@@ -4150,8 +4182,8 @@
   }
 
   // A repair restores installed parts to their actual durability limits.
-  // Price depends only on intrinsic part tiers, never equipment, shield,
-  // temporary buffs, level, current health or equipment-enhanced max HP.
+  // Charge a flat tier price per damaged installed part. Removing healthy
+  // parts must not discount a repair; empty sockets are never recreated.
   const HOME_REPAIR_PART_COST=Object.freeze({ordinary:3,gold:14,golden_dragon:25});
   function homeRepairSlots(m){
     if(!m||m.nativeKind)return [];
@@ -4162,10 +4194,13 @@
       return [{kind,hp:cfg.hp,max:cfg.max,cost}];
     });
   }
+  function damagedHomeRepairSlots(m){
+    return homeRepairSlots(m).filter(p=>m[p.hp]<m[p.max]);
+  }
   function getHomeMonsterRepairQuote(state,monster){
     const m=typeof monster==="object"?monster:state.monsters.find(x=>x.id===monster);
-    const slots=homeRepairSlots(m),baseCost=slots.reduce((sum,p)=>sum+p.cost,0);
-    const damaged=slots.some(p=>m[p.hp]<m[p.max]);
+    const slots=damagedHomeRepairSlots(m),baseCost=slots.reduce((sum,p)=>sum+p.cost,0);
+    const damaged=slots.length>0;
     const key=state.wave>=2?`${state.wave}:stage${state.stageEncounter||1}`:`${state.wave}:${state.homeEncounter}`;
     // A legacy save may have already paid for the old half-heal. Finish that
     // repair once at no additional cost instead of leaving the unit wounded.
@@ -4186,7 +4221,7 @@
   }
   function applyHomeMonsterRepair(state,m,q){
     state.gold-=q.cost;m.homeRepairedAt=q.key;m.homeFullRepairedAt=q.key;
-    for(const p of homeRepairSlots(m))m[p.hp]=m[p.max];
+    for(const p of damagedHomeRepairSlots(m))m[p.hp]=m[p.max];
     // Repair restores the neutral hit pose without cancelling valid movement.
     clearMonsterHitVisual(m);
     if(m.headHp>0)m.headlessTimeLeft=null;
@@ -7046,8 +7081,17 @@
     const along=dx*ax+dy*ay,across=Math.abs(dx*ay-dy*ax);
     return along>0&&across<=Math.max(45,along*.65);
   }
-  function eyeFacesSource(actor,sx,sy){
+  function eyeFacesSource(actor,sx,sy,time){
     const dx=sx-actor.x,dy=sy-actor.y;
+    // A braced crossbow uses its committed shot axis, not the direction its feet last moved.
+    if(!actor.cls&&actor.bodyId==="crossbow"){
+      const shot=getMonsterVisuals(actor)?.attack;
+      const aim=actor.anchorVolley||(shot?.kind==="shot"&&time>=shot.at&&time-shot.at<=.55?shot:null);
+      const ax=aim?.dirX||0,ay=aim?.dirY||0;
+      if(Math.hypot(ax,ay)>.01){
+        return Math.abs(dy)>Math.abs(dx)?Math.abs(ay)>.2&&dy*ay>0:Math.abs(ax)>.2&&dx*ax>0;
+      }
+    }
     // Horizontal turns remain explicit. Vertical approach uses the real last
     // voluntary heading. A horizontal stare alone is not vertical eye contact.
     if(Math.abs(dy)>Math.abs(dx)){
@@ -7059,17 +7103,20 @@
   function medusaPath(state,m,h,side=0){
     if(!h.active||h.ko||h.hp<=0||h.escaped||h.pitState||h.maidenCage||(h.petrifiedUntil||0)>state.time||(h.petrifyImmuneUntil||0)>state.time)return null;
     const dx=h.x-m.x,dy=h.y-m.y,d=Math.hypot(dx,dy),dir=Math.sign(dx);
-    if(d<=MEDUSA_RANGE&&d>=20&&eyeConeContains(dx,dy,side)&&eyeFacesSource(h,m.x,m.y)&&directGazeClear(state,m,h)){
+    if(d<=MEDUSA_RANGE&&d>=20&&eyeConeContains(dx,dy,side)&&eyeFacesSource(h,m.x,m.y,state.time)&&directGazeClear(state,m,h)){
       if(hasHeroSkill(h,"brace")&&h.guardReady&&(h.shieldDurability||0)>0&&heroGuardFacesSource(h,m.x,m.y))return null;
       return {victim:h,dir,axis:{dx:dx/d,dy:dy/d},via:null};
     }
     const path=mirrorSight(state,m,h,MEDUSA_MIRROR_RANGE);
-    if(!path||!eyeConeContains(path.x-m.x,path.y-m.y,side)||!eyeFacesSource(h,path.x,path.y))return null;
-    const victim=firstReflectedGazeVictim(state,m,path,h);
-    if(!victim||(victim.cls&&victim!==h)||victim.pitState||(victim.petrifiedUntil||0)>state.time||(victim.petrifyImmuneUntil||0)>state.time)return null;
-    if(victim.cls&&hasHeroSkill(victim,"brace")&&victim.guardReady&&(victim.shieldDurability||0)>0&&heroGuardFacesSource(victim,path.x,path.y))return null;
+    if(!path||!eyeConeContains(path.x-m.x,path.y-m.y,side)||!eyeFacesSource(h,path.x,path.y,state.time))return null;
+    const body=firstReflectedGazeVictim(state,m,path,h);
+    if(!body)return null;
+    const {victim,source}=body;
+    if((victim.cls&&victim!==h)||victim.pitState||(victim.petrifiedUntil||0)>state.time||(victim.petrifyImmuneUntil||0)>state.time||
+       !eyeFacesSource(victim,source.x,source.y,state.time))return null;
+    if(victim.cls&&hasHeroSkill(victim,"brace")&&victim.guardReady&&(victim.shieldDurability||0)>0&&heroGuardFacesSource(victim,source.x,source.y))return null;
     const length=Math.hypot(path.x-m.x,path.y-m.y)||1;
-    return {victim,dir:Math.sign(path.x-m.x),axis:{dx:(path.x-m.x)/length,dy:(path.y-m.y)/length},via:path};
+    return {victim,dir:Math.sign(path.x-m.x),axis:{dx:(path.x-m.x)/length,dy:(path.y-m.y)/length},via:path,source};
   }
   function canBeginMedusaGaze(state,m,target,distance){
     return m.headHp>0&&!isPartFrozen(m,"head")&&m.headId==="medusa_head"&&!m.medusaGaze&&m.stunned<=0&&headSharesVolleyAxis(m,target)&&!!medusaPath(state,m,target);
@@ -7098,6 +7145,15 @@
     addFloatText(state,victim.x,victim.y-51,victim.cls?"🐍石化":"🐍误伤石化","#e2c5f6",1.3);
     return true;
   }
+  function applyMedusaContact(state,m,hit){
+    const {victim,via,source=m}=hit;
+    if(!petrifyActor(state,victim,source.x,source.y))return;
+    // An intercepted incoming leg ends at the body: it never reaches the mirror.
+    const bounced=via&&source===via;
+    if(bounced)via.mirror.lastReflectAt=state.time;
+    state.reflectedRays.push({x0:m.x,y0:m.y,x1:bounced?via.x:victim.x,y1:bounced?via.y:victim.y,
+      ...(bounced?{x2:victim.x,y2:victim.y}:{}),life:.85,max:.85,gaze:true});
+  }
   function stepMedusaGaze(state,m,dt){
     const gaze=m.medusaGaze;if(!gaze)return false;
     if(isPartFrozen(m,"head")||m.bodyHp<=0||m.headHp<=0||m.headId!=="medusa_head"||m.stunned>0||Math.hypot(m.x-gaze.x,m.y-gaze.y)>20){m.medusaGaze=null;return true;}
@@ -7110,17 +7166,14 @@
     for(const h of state.heroes){
       if(!gaze.targetIds.includes(h.id))continue;
       const hit=medusaPath(state,m,h,axis);if(!hit)continue;
-      const {victim,via}=hit;
-      if(!petrifyActor(state,victim,via?.x??m.x,via?.y??m.y))continue;
-      if(via)via.mirror.lastReflectAt=state.time;
-      state.reflectedRays.push({x0:m.x,y0:m.y,x1:via?.x??victim.x,y1:via?.y??victim.y,...(via?{x2:victim.x,y2:victim.y}:{}),life:.85,max:.85,gaze:true});
+      applyMedusaContact(state,m,hit);
     }
     // Direct mutual gaze also petrifies friendly golems that face Medusa eye-to-eye.
     for(const ally of state.monsters){
       if(ally===m||ally.bodyHp<=0||ally.awayOnRaid||ally.pitState||ally.machineDuty)continue;
       if((ally.petrifiedUntil||0)>state.time||(ally.petrifyImmuneUntil||0)>state.time)continue;
       const dx=ally.x-m.x,dy=ally.y-m.y,d=Math.hypot(dx,dy);
-      if(d>=20&&d<=MEDUSA_RANGE&&eyeConeContains(dx,dy,axis)&&eyeFacesSource(ally,m.x,m.y)&&
+      if(d>=20&&d<=MEDUSA_RANGE&&eyeConeContains(dx,dy,axis)&&eyeFacesSource(ally,m.x,m.y,state.time)&&
          directGazeClear(state,m,ally)){
         if(petrifyActor(state,ally,m.x,m.y)){
           state.reflectedRays.push({x0:m.x,y0:m.y,x1:ally.x,y1:ally.y,life:.85,max:.85,gaze:true});
@@ -9442,14 +9495,15 @@
   }
   function stepHeroBombHeadAvoid(state,h,dt){
     if(!state.homeLevel||state.labId||h.ko||h.hp<=0||h.stunned>0||h.retreating||["ranger","mage","cleric"].includes(h.cls))return false;
-    if(raidFamiliarityLevel(h,"head","bomb")<1)return false;
+    const familiarity=raidFamiliarityLevel(h,"head","bomb");
+    if(familiarity<1)return false;
     const threat=(state.monsters||[]).find(m=>m.bodyHp>0&&!m.awayOnRaid&&m.headId==="bomb"&&!m.bombDetonated&&m.headHp>0&&
       (m.bombFuse||m.headHp<=Math.max(1,(m.maxHeadHp||1)*0.45)||m.bodyHp<=Math.max(1,(m.maxBodyHp||1)*0.35))&&
       Math.hypot(m.x-h.x,m.y-h.y)<BOMB_BLAST.radius*0.92&&
       DMap.hasLineOfSight(h.x,h.y,m.x,m.y,state.gates,state.map));
     if(!threat){h.bombReact=null;return false;}
     if(!h.bombReact||h.bombReact.id!==threat.id){
-      h.bombReact={id:threat.id,readyAt:state.time+heroTrapReactionSeconds(h,"bomb")};
+      h.bombReact={id:threat.id,readyAt:state.time+heroHazardReactionSeconds(h,familiarity)};
     }
     if(state.time<h.bombReact.readyAt)return false;
     const dx=h.x-threat.x,dy=h.y-threat.y,d=Math.hypot(dx,dy)||1;
@@ -9980,7 +10034,7 @@
       const p=DMap.cellToWorld(c,r),key=`${c},${r}`;
       if(Math.hypot(p.x-wet.x,p.y-wet.y)>wet.radius+12||
          !DMap.hasLineOfSight(wet.x,wet.y,p.x,p.y,state.gates,state.map))continue;
-      if(hero.knownHazards[key]&&hero.knownHazards[key]!=="wet_arc")continue;
+      if(hero.knownHazards[key]&&hero.knownHazards[key]!=="wet_arc"&&hero.knownHazards[key]!=="past_site")continue;
       if(hero.knownHazards[key]!=="wet_arc"){hero.knownHazards[key]="wet_arc";changes++;}
       hero.wetIntelExpiry[key]=Math.max(hero.wetIntelExpiry[key]||0,until);
     }
@@ -10816,13 +10870,17 @@
     const cached=h.floorEscapePlan;
     if(cached&&cached.goalKey===goalKey&&cached.version===state.map.wallsVersion&&
        cached.until>state.time){
-      const index=cached.path.findIndex(p=>p.c===here.c&&p.r===here.r);
-      if(index>=0){
-        const remaining=cached.path.slice(index+1);
-        if(!remaining.some(p=>hardKnown(p.c,p.r,p)))route=remaining;
+      if(cached.empty&&cached.c===here.c&&cached.r===here.r){
+        route=[];
+      }else if(!cached.empty){
+        const index=cached.path.findIndex(p=>p.c===here.c&&p.r===here.r);
+        if(index>=0){
+          const remaining=cached.path.slice(index+1);
+          if(!remaining.some(p=>hardKnown(p.c,p.r,p)))route=remaining;
+        }
       }
     }
-    if(!route){
+    if(route===null){
       // Search a whole pool, not just the three cells around the hero.
       // The bounded 14-cell search follows only walkable ground and uses
       // eyewitness knowledge; unseen water beyond vision is not omnisciently
@@ -10869,7 +10927,8 @@
         route=useful.route;
         h.floorEscapePlan={goalKey,version:state.map.wallsVersion,until:state.time+1.6,
           path:[{c:here.c,r:here.r},...route]};
-      }else h.floorEscapePlan=null;
+      }else h.floorEscapePlan={goalKey,version:state.map.wallsVersion,until:state.time+0.55,
+        empty:true,c:here.c,r:here.r,path:[]};
     }
     if(!route?.length){
       const mission=goal?homeHeroBreachRoutes(state,h,goal).path:[];
@@ -10902,7 +10961,12 @@
   function stepWetActorJolts(state){
     const prep=state.phase==="prep",clock=prep?(state.prepHazardTime||0):state.time;
     const cooldown=prep?"nextPrepWetJoltAt":"nextWetJoltAt";
-    const zones=[...(state.wetZones||[]).filter(w=>w.life>0&&w.electricTime>0&&!waterCellFrozen(state,w.x,w.y)),
+    const frozenWaterCells=new Set();
+    const T=DMap.TILE;
+    for(const z of state.iceZones||[]){
+      if(z&&z.life>0&&z.frozenFromWater)frozenWaterCells.add(`${Math.floor(z.x/T)},${Math.floor(z.y/T)}`);
+    }
+    const zones=[...(state.wetZones||[]).filter(w=>w.life>0&&w.electricTime>0&&!frozenWaterCells.has(`${Math.floor(w.x/T)},${Math.floor(w.y/T)}`)),
       ...(state.iceZones||[]).filter(z=>z.life>0&&z.frozenFromWater&&z.electricTime>0&&!iceExcludedFloor(state,z.x,z.y))];
     if(!zones.length)return;
     const liveTraps=(state.traps||[]).filter(t=>isShockTrapLive(t)||t.shockEnergized&&t.powered!==false&&t.integrity!==0);
@@ -11494,8 +11558,15 @@
   function capturePitMotion(actors){
     return new Map(actors.map(a=>[a.id,{x:a.x,y:a.y,pit:!!a.pitState,airborne:!!a.conveyorLeap,impulse:Math.hypot(a.vx||0,a.vy||0)>8||Math.hypot(a.walkIceVx||0,a.walkIceVy||0)>8||!!a.maidenTether||!!a.wheelRush}]));
   }
+  function cancelPitWindup(tr){
+    if(tr.pitStage!=="windup")return false;
+    tr.pitStage=null;tr.pitTimer=0;tr.flash=0;tr.manualActive=false;
+    return true;
+  }
   function tickMechanicalPit(state,tr,dt){
     if(!IS_PIT_TRAP(tr.type)||!tr.pitStage)return;
+    // A group assignment can convert an automatic windup into an idle manual hatch.
+    if(tr.controlMode==="manual"&&!tr.manualLatched&&cancelPitWindup(tr))return;
     tr.pitTimer=Math.max(0,(tr.pitTimer||0)-dt);
     if(tr.pitStage==="windup"&&tr.pitTimer<=0){
       tr.pitStage="open";tr.pitTimer=1.15;tr.flash=.65;
@@ -11519,7 +11590,7 @@
     return (state.boulders||[]).find(b=>b.life>0&&b.radius*2>DMap.TILE-8&&!b.airborne&&!b.pitState&&!b.docked&&!b.ceilingRailId&&
       segmentCircleEntry(trap.x,trap.y,target?.x??trap.x,target?.y??trap.y,b.x,b.y,b.radius+(actor.radius||18))!==null)||null;
   }
-  function pitClimbTarget(state,h,trap,ignoreStones=false){
+  function pitClimbTarget(state,h,trap,ignoreStones=false,safeRoute=null){
     if(!ignoreStones&&(pitCoverStone(state,trap)||pitClimbStone(state,h,trap)))return null;
     const p=DMap.worldToCell(trap.x,trap.y);
     for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]]){
@@ -11531,9 +11602,31 @@
       if((!ignoreStones&&pitClimbStone(state,h,trap,q))||!groundSweepClear(state,trap.x,trap.y,q.x,q.y,h.radius))continue;
       const hazard=h.knownHazards?.[`${p.c+dx},${p.r+dy}`];
       if(hazard)continue;
+      if(safeRoute&&!DMap.findCellPath(q.x,q.y,safeRoute.goal.x,safeRoute.goal.y,state.gates,state.map,false,
+        h.knownHazards,safeRoute.blocked,h.raidFamiliarity).length)continue;
       return q;
     }
     return null;
+  }
+  function heroPitClimbTarget(state,h,trap){
+    if(state.homeLevel&&state.phase==="battle"&&
+      ((HERO_TIER_INDEX[h.tier]||0)>=2||raidFamiliarityLevel(h,"trap",trap.type)>=3)){
+      // Only use observed positions. The pit occupied by the hero is also
+      // blocked so a "safe" route cannot immediately return into it.
+      const blocked=new Set(Object.keys(h.knownHazards||{}).filter(key=>
+        ["trap:t_trapdoor","trap:t_lava_pit"].includes(h.knownHazards[key])));
+      const cell=DMap.worldToCell(trap.x,trap.y);
+      blocked.add(cell.c+","+cell.r);
+      if(blocked.size>1){
+        const goal=raidMissionGoal(state,h);
+        if(Number.isFinite(goal?.x)&&Number.isFinite(goal?.y)){
+          const target=pitClimbTarget(state,h,trap,false,{goal,blocked});
+          if(target)return target;
+        }
+      }
+    }
+    // Unknown traps or a true choke point still carry the normal risk.
+    return pitClimbTarget(state,h,trap);
   }
   function stepHeroPitState(state,h,dt){
     const pit=h.pitState;
@@ -11573,7 +11666,7 @@
       h.actionLabel=pit.floor==="lava"?"🌋熔岩灼烧 · 等待救援":"🕳 坑底待援";
       if(pitCoverStone(state,tr)||pitClimbStone(state,h,tr)){h.actionLabel="坑口被圆石堵住";pit.remaining=Math.max(.1,pit.remaining);pit.waiting=0;return true;}
       if(pit.remaining<=0){
-        const target=tr&&pitClimbTarget(state,h,tr);
+        const target=tr&&heroPitClimbTarget(state,h,tr);
         if(!target){
           if(tr&&pitClimbTarget(state,h,tr,true)){pit.waiting=0;pit.remaining=.5;h.actionLabel="坑沿被圆石堵住";return true;}
           // No exit means physical entrapment; existing scroll rules handle
@@ -11607,45 +11700,64 @@
       if(pit.remaining<=0){
         h.x=pit.target.x;h.y=pit.target.y;
         h.pitState=null;
+        // The hero is now on a different side of the trap; replan from
+        // this rim, rather than resuming a route cached before the fall.
+        h.homeBreachPlan=null;h.homeRouteKey=null;h.homeWaypointGoal=null;
+        h.homeChaseKey=null;h.retreatDirectKey=null;h.floorEscapePlan=null;h.breachRepath=0;
         h.actionLabel="攀出陷坑";
       }
       return true;
     }
     h.pitState=null;return false;
   }
+  function heroRopeRescuerReady(h){
+    return (h.charges?.rescue_rope||0)>0&&h.equippedGear?.includes("rescue_rope")&&
+      h.active&&!h.ko&&!h.escaped&&h.hp>0&&!h.retreating&&!(h.stunned>0)&&!(h.paralyzed>0)&&
+      !h.pitState&&!h.maidenCage&&!h.maidenTether&&!heroFrozen(h,"feet")&&!heroFrozen(h,"hands");
+  }
+  function canReachRopeVictim(state,h,target){
+    const pit=target?.pitState;
+    if(!h.squadId||target===h||target?.squadId!==h.squadId||
+       !target.active||target.ko||target.escaped||target.hp<=0||pit?.phase!=="trapped"||pit.ropeAssisted)return false;
+    const distance=Math.hypot(h.x-target.x,h.y-target.y);
+    if(distance<36||distance>150||!DMap.hasLineOfSight(h.x,h.y,target.x,target.y,state.gates,state.map))return false;
+    const trap=state.traps.find(t=>t.id===pit.id);
+    return !pitCoverStone(state,trap)&&!pitClimbStone(state,target,trap);
+  }
+  function activeRopeRescue(state,h,target){
+    const rope=h.ropeRescue;
+    return !!rope&&!!target&&rope.targetId===target.id&&heroRopeRescuerReady(h)&&
+      Math.hypot(h.x-rope.x,h.y-rope.y)<=14&&
+      !(h.lastDamageAt!=null&&h.lastDamageAt>rope.startedAt)&&canReachRopeVictim(state,h,target);
+  }
   function stepHeroRopeRescue(state,h,dt){
-    if(!state.homeLevel||h.ko||h.retreating||h.stunned>0)return false;
+    if(!state.homeLevel||!heroRopeRescuerReady(h)){
+      if(h.ropeRescue)h.ropeRescue=null;
+      return false;
+    }
     const rope=h.ropeRescue;
     if(rope){
       const target=state.heroes.find(a=>a.id===rope.targetId);
-      if(!target?.pitState||target.pitState.phase!=="trapped"||pitCoverStone(state,state.traps.find(t=>t.id===target.pitState.id))||pitClimbStone(state,target,state.traps.find(t=>t.id===target.pitState.id))||
-         Math.hypot(h.x-rope.x,h.y-rope.y)>14||
-         (h.lastDamageAt!=null&&h.lastDamageAt>rope.startedAt)){
-        h.ropeRescue=null;return false;
-      }
+      if(!activeRopeRescue(state,h,target)){h.ropeRescue=null;return false;}
       rope.remaining-=dt*heroDreadRate(h);h.actionLabel="🪢放绳救援";
       if(rope.remaining<=0){
         h.ropeRescue=null;
-        if((h.charges?.rescue_rope||0)>0){
-          h.charges.rescue_rope--;
-          target.pitState.remaining=Math.min(.35,target.pitState.remaining);
-          addFloatText(state,target.x,target.y-48,"🪢队友垂绳!","#9fe4ba",1.4);
-          addLog(state,"🪢 同队队员耗费一副绳索，提前让坑底伤员攀上坑沿。");
-        }
+        h.charges.rescue_rope--;
+        target.pitState.ropeAssisted=true;
+        target.pitState.remaining=Math.min(.35,target.pitState.remaining);
+        addFloatText(state,target.x,target.y-48,"🪢队友垂绳!","#9fe4ba",1.4);
+        addLog(state,"🪢 同队队员耗费一副绳索，提前让坑底伤员攀上坑沿。");
       }
       return true;
     }
-    if((h.charges?.rescue_rope||0)<=0||!h.equippedGear?.includes("rescue_rope"))return false;
-    const victim=state.heroes.find(a=>a!==h&&a.squadId===h.squadId&&
-      a.active&&!a.ko&&a.hp>0&&a.pitState?.phase==="trapped"&&!pitCoverStone(state,state.traps.find(t=>t.id===a.pitState.id))&&!pitClimbStone(state,a,state.traps.find(t=>t.id===a.pitState.id))&&
-      Math.hypot(a.x-h.x,a.y-h.y)<=150&&
-      DMap.hasLineOfSight(h.x,h.y,a.x,a.y,state.gates,state.map));
-    if(!victim||h.pendingAction||h.meleeSwing)return false;
-    // Rescue only from a stable edge, never while the rescuer stands over
-    // the open hatch or is already suffering from its own fall.
-    if(Math.hypot(h.x-victim.x,h.y-victim.y)<36||h.pitState)return false;
-    h.ropeRescue={targetId:victim.id,x:h.x,y:h.y,
-      remaining:1.25,startedAt:state.time};
+    if(!h.squadId||h.pendingAction||h.meleeSwing)return false;
+    const victim=state.heroes.find(a=>canReachRopeVictim(state,h,a)&&
+      !state.heroes.some(m=>m!==h&&m.ropeRescue?.targetId===a.id&&activeRopeRescue(state,m,a)));
+    if(!victim)return false;
+    // One rescuer per victim, not per squad. Drop stale assignments before
+    // taking over so an interrupted rescuer cannot resume alongside us.
+    for(const m of state.heroes)if(m!==h&&m.ropeRescue?.targetId===victim.id)m.ropeRescue=null;
+    h.ropeRescue={targetId:victim.id,x:h.x,y:h.y,remaining:1.25,startedAt:state.time};
     h.actionLabel="🪢准备救援绳";
     return true;
   }
@@ -11778,7 +11890,7 @@
     tr.controlMode="manual";tr.manualLatched=!!on;tr.manualPulse=false;tr.cd=0;
     if(!on){
       tr.manualActive=false;
-      if(tr.pitStage==="open"){tr.pitStage=null;tr.pitTimer=0;spawnWaterSplash(state,tr.x,tr.y,0.95);}
+      if(!cancelPitWindup(tr)&&tr.pitStage==="open"){tr.pitStage=null;tr.pitTimer=0;spawnWaterSplash(state,tr.x,tr.y,0.95);}
     }else if(!tr.pitStage){
       tr.manualActive=true;tr.triggerCount=(tr.triggerCount||0)+1;
       tr.pitStage="windup";tr.pitTimer=.45;tr.flash=.48;emitSfx(state,"gateShift");
@@ -12333,7 +12445,7 @@
     for(const [key,value] of Object.entries(h.knownHazards))if(typeof value==="string"&&value.startsWith("piston:")&&!counts[key]){delete h.knownHazards[key];changed=true;}
     for(const [key,n] of Object.entries(counts)){
       const v="piston:"+Math.min(6,n),old=h.knownHazards[key];
-      if((!old||typeof old==="string"&&old.startsWith("piston:"))&&old!==v){h.knownHazards[key]=v;changed=true;}
+      if((!old||old==="past_site"||typeof old==="string"&&old.startsWith("piston:"))&&old!==v){h.knownHazards[key]=v;changed=true;}
     }
     if(changed){h.hazardIntelVersion=(h.hazardIntelVersion||0)+1;h.homeWaypointGoal=null;h.homeChaseKey=null;h.breachRepath=0;h.nextPistonRouteCheck=0;}
   }
@@ -14353,6 +14465,53 @@
     h.guardReady=h.guardWindup>=.4;
     h.actionLabel=h.guardReady?"🛡正面架盾":"🛡举盾 "+h.guardWindup.toFixed(1)+"s";
   }
+  const guardDisarmYield=new WeakMap();
+  function stepGuardRangerYield(state,h,mate,threat,dt){
+    if(mate.cls!=="ranger"||mate.retreating||mate.stunned>0||mate.slowed>0||mate.paralyzed>0||threat){
+      guardDisarmYield.delete(h);
+      return false;
+    }
+    const aim=mate.trapDisarm,stance=guardDisarmYield.get(h);
+    const yielding=stance?.mate===mate&&stance.until>=state.time;
+    if(!aim&&(!yielding||stance.release>state.time+dt))return false;
+    const dx=(aim?.aimX??stance.x)-mate.x,dy=(aim?.aimY??stance.y)-mate.y,len=Math.hypot(dx,dy),radius=h.radius||17;
+    if(!(len>1))return false;
+    const inLane=segmentCircleEntry(mate.x,mate.y,mate.x+dx,mate.y+dy,h.x,h.y,radius+3)!==null;
+    if(!inLane&&!yielding)return false;
+    // Yield only a quiet lane. Existing urgent guard and combat keep priority.
+    for(const p of state.projectiles){
+      if(p.from!=="monster"||p.practice||p.life<=0)continue;
+      const flight=Math.min(.9,p.life),x=p.x+p.vx*flight,y=p.y+p.vy*flight;
+      if(segmentCircleEntry(p.x,p.y,x,y,h.x,h.y,radius+6+(p.aoeRadius||0))!==null||
+         segmentCircleEntry(p.x,p.y,x,y,mate.x,mate.y,(mate.radius||17)+6+(p.aoeRadius||0))!==null){
+        guardDisarmYield.delete(h);
+        return false;
+      }
+    }
+    if(yielding&&!inLane){h.guardAllyId=mate.id;return true;}
+    if(!aim)return false;
+    const speed=h.spd*heroMoveRate(h)*.75;
+    if(!(speed>0))return false;
+    const nx=-dy/len,ny=dx/len,side=(h.x-mate.x)*nx+(h.y-mate.y)*ny;
+    for(const sign of (side<0?[-1,1]:[1,-1])){
+      const shift=sign*(radius+7)-side,distance=Math.abs(shift);
+      // A knight who cannot clear the lane before the shot keeps moving
+      // normally rather than making an ineffectual step in the way.
+      if(distance>speed*(aim.remaining+dt))continue;
+      const x=h.x+nx*shift,y=h.y+ny*shift;
+      if(Math.hypot(x-mate.x,y-mate.y)<Math.min(radius+(mate.radius||17)+3,Math.hypot(h.x-mate.x,h.y-mate.y))||
+         !canMoveAlong(state,h.x,h.y,x,y,radius)||
+         heroFloorDangerAt(state,h,x,y)||heroFloorDangerAt(state,h,(h.x+x)/2,(h.y+y)/2))continue;
+      const move=Math.sign(shift)*Math.min(distance,speed*dt);
+      h.x+=nx*move;h.y+=ny*move;
+      const release=state.time+aim.remaining;
+      guardDisarmYield.set(h,{mate,x:aim.aimX,y:aim.aimY,release,until:release+len/(16*DMap.TILE)+dt});
+      h.guardAllyId=mate.id;
+      h.guardWindup=0;h.guardReady=false;h.actionLabel="护卫靠拢";
+      return true;
+    }
+    return false;
+  }
   function stepBronzeGuardAlly(state,h,dt) {
     h.guardAllyId=null;
     if(h.retreating||heroFloorDangerAt(state,h)||!hasHeroSkill(h,"guard_ally") || !h.squadId ||
@@ -14373,6 +14532,7 @@
       DMap.hasLineOfSight(mate.x,mate.y,m.x,m.y,state.gates,state.map));
     // Ordinary exploration must not keep pulling a knight back to an idle
     // caster. A real threat or an explicit local cover order can require it.
+    if(stepGuardRangerYield(state,h,mate,threat,dt))return true;
     if(!threat&&!ordered)return false;
     // Physical protective position: between threat and rear line, not a free damage-transfer buff.
     const dx=threat?(threat.x-mate.x):(h.x-mate.x);
@@ -14517,7 +14677,7 @@
     const nearby=context.route.slice(0,5);
     const tr=state.traps.find(t=>IS_PIT_TRAP(t.type)&&t.pitStage!=="open"&&
       t.powered!==false&&t.integrity!==0&&
-      !h.knownHazards?.[`${DMap.worldToCell(t.x,t.y).c},${DMap.worldToCell(t.x,t.y).r}`]&&
+      [undefined,"past_site"].includes(h.knownHazards?.[`${DMap.worldToCell(t.x,t.y).c},${DMap.worldToCell(t.x,t.y).r}`])&&
       !h.probedPits?.includes(t.id)&&!squadCounterClaimed(state,h,t)&&
       Math.hypot(h.x-t.x,h.y-t.y)>=35&&
       Math.hypot(h.x-t.x,h.y-t.y)<=DMap.TILE*1.35&&
@@ -17897,7 +18057,7 @@
     const gatherEvent=harvest?rollGatherRandomEvent(state,harvest,rng):null;
     state.expeditionAP=getExpeditionAP(state)-task.cost;
     team.forEach(m=>m.awayOnRaid=true);
-    const actors=harvest?team.map(m=>{const profile=raidProfile(m);return {...JSON.parse(JSON.stringify(m)),gatherAir:profile.air,gatherSpeed:profile.spd};}):null;
+    const actors=harvest?team.map(m=>{const profile=raidProfile(m,false);return {...JSON.parse(JSON.stringify(m)),gatherAir:profile.air,gatherSpeed:profile.spd};}):null;
     state.raid={
       ...(harvest?{groupGather:true,monsterIds:ids,actors,actor:actors[0],duration:21,gatherEvent}:{}),
       kind:taskId, status:"running", targetId:taskId, targetName:task.name,
@@ -17918,9 +18078,12 @@
     return Math.min(d.guardMax,d.guardBase+extra+(state.raidWins?.[id]||0)*d.guardStep+(id==="treasury"?Math.min(2,state.raidWins?.outpost||0):0));
   }
   const RAID_AIR_MAX_SPEED=128;
-  function raidProfile(m){
-    const air=hasAirworthyWings(m,null,true);
-    const meta=computeMonsterMeta(m.headHp>0?m.headId:null,m.bodyId,m.legHp>0?m.legId:null,m,null,air);
+  function raidProfile(m,respectFlightStance=true){
+    const grounded=respectFlightStance&&getMonsterFlightStance(m)==="ground";
+    const air=!grounded&&hasAirworthyWings(m,null,true);
+    // A sortie starts on the requested stance, not at the height of the last home frame.
+    const actor=grounded&&["air","dive","glide"].includes(m.flightState)?{...m,flightState:"ground"}:m;
+    const meta=computeMonsterMeta(m.headHp>0?m.headId:null,m.bodyId,m.legHp>0?m.legId:null,actor,null,air);
     const breath=m.headHp>0?dragonBreathProfile(m):null;
     const mods=getAmpBonuses(m);
     const baseSpd=Math.max(8,meta.spd*(air?getFlightSpeedFactor(m)*1.35:1));
@@ -18606,9 +18769,13 @@
         g.stunned=Math.max(0,(g.stunned||0)-dt);g.slowTimer=Math.max(0,(g.slowTimer||0)-dt);
         if(g.janusDreadUntil>t&&!(g.petrifiedUntil>t))g.next+=dt*(1-janusControlRate(g));
         if(g.hp>0&&Math.abs(g.iceSlide||0)>.2&&!(g.petrifiedUntil>t)){
-          const lo=fort?(g.zone===0?0:g.zone===1?wall+6:innerWall+6):0;
-          const hi=fort?(g.zone===0?wall-6:g.zone===1?innerWall-6:end+150):end+150;
-          const dest=Math.max(lo,Math.min(hi,g.x+g.iceSlide*.55));
+          // A guard's formation zone can differ from its physical side of a wall.
+          const lane=g.x<wall||(g.x===wall&&g.zone===0)?0:g.x<innerWall||(g.x===innerWall&&g.zone===1)?1:2;
+          const lo=fort?(lane===0?0:lane===1?wall+6:innerWall+6):0;
+          const hi=fort?(lane===0?wall-6:lane===1?innerWall-6:end+150):end+150;
+          // A wall may stop the slide, but never pull the guard back into bounds.
+          const step=g.iceSlide*.55;
+          const dest=step>0?Math.min(g.x+step,Math.max(g.x,hi)):Math.max(g.x+step,Math.min(g.x,lo));
           g.fx+=dest-g.x;g.x=dest;g.iceSlide*=.45;
         }
       }
@@ -20214,15 +20381,12 @@
     const path=traceDirectedEye(state,m,o.dx,o.dy),a=path.target;
     displayDirectedEye(state,m,path,.85);markMonsterVisual(state,m,"head","gaze");emitSfx(state,"petrify");
     if(practice)return;
-    if(a&&(!a.cls||eyeFacesSource(a,path.sourceX,path.sourceY)))petrifyActor(state,a,path.sourceX,path.sourceY);
+    if(a&&eyeFacesSource(a,path.sourceX,path.sourceY,state.time))petrifyActor(state,a,path.sourceX,path.sourceY);
     for(const h of state.heroes){
       const hit=medusaPath(state,m,h,{dx:o.dx,dy:o.dy});if(!hit)continue;
       const dx=h.x-m.x,dy=h.y-m.y,d=Math.hypot(dx,dy)||1;
       if(!hit.via&&(dx*o.dx+dy*o.dy)/d<.84)continue;
-      if(petrifyActor(state,hit.victim,hit.via?.x??m.x,hit.via?.y??m.y)){
-        if(hit.via)hit.via.mirror.lastReflectAt=state.time;
-        state.reflectedRays.push({x0:m.x,y0:m.y,x1:hit.via?.x??h.x,y1:hit.via?.y??h.y,...(hit.via?{x2:h.x,y2:h.y}:{}),life:.85,max:.85,gaze:true});
-      }
+      applyMedusaContact(state,m,hit);
     }
   }
   function stepDirectionalOrder(state,m,meta,dt,practice=false){
@@ -22545,10 +22709,9 @@
         const t=segmentCircleEntry(a.x,a.y,b.x,b.y,ally.x,ally.y,(ally.radius||20)*.65);
         if(t!=null&&t>0.04&&t<first){best=ally;first=t;}
       }
-      return best;
+      return best?{victim:best,source:a}:null;
     };
-    return leg({x:m.x,y:m.y},{x:path.x,y:path.y})||
-      leg({x:path.x,y:path.y},aimedHero);
+    return leg(m,path)||leg(path,aimedHero);
   }
   const TOY_STONE_COST=22,TOY_PISTON_COST=18,TOY_BELT_COST=7;
   const TOY_DIRS=["E","S","W","N","AUTO"];
@@ -27218,55 +27381,68 @@
   function evaluateEntranceDefense(state,side,observer=null){
     const map=state.map;
     if(!map?.tiles)return 0;
-    const inZone=(c,r)=>{
-      if(!(side==="front"?(c<=15&&r<=12):side==="south"?(r>=18):(c>=33)))return false;
+    const inZone=(c,r)=>side==="front"?(c<=15&&r<=12):side==="south"?r>=18:c>=33;
+    const visible=(x,y,wallFace=false)=>{
+      if(!Number.isFinite(x)||!Number.isFinite(y))return false;
+      const {c,r}=DMap.worldToCell(x,y);
+      if(!inZone(c,r))return false;
       if(!observer)return true;
-      const p=DMap.cellToWorld(c,r),dist=Math.hypot(p.x-observer.x,p.y-observer.y);
-      if(dist>3*DMap.TILE)return false;
-      if(DMap.hasLineOfSight(observer.x,observer.y,p.x,p.y,state.gates,map))return true;
-      // A wall face can be observed, but not the defenses behind it.
-      const tile=DMap.getCell(map,c,r);
-      if(!tile?.wall)return false;
-      const dx=p.x-observer.x,dy=p.y-observer.y;
+      const dx=x-observer.x,dy=y-observer.y;
+      if(Math.hypot(dx,dy)>3*DMap.TILE)return false;
+      if(DMap.hasLineOfSight(observer.x,observer.y,x,y,state.gates,map))return true;
+      // A wall or fitted piston can be identified from its visible face,
+      // but not a creature or freestanding device behind it.
+      if(!wallFace||!DMap.getCell(map,c,r)?.wall)return false;
       const t=Math.max(0,1-(DMap.TILE*.5+3)/Math.max(1,Math.abs(dx),Math.abs(dy)));
       return DMap.hasLineOfSight(observer.x,observer.y,observer.x+dx*t,observer.y+dy*t,state.gates,map);
     };
-    let score=0;
+    let score=0,waterClues=0;
     for(const m of state.monsters||[]){
-      if(!m||m.bodyHp<=0||m.awayOnRaid||m.ceilingRailId)continue;
-      const cell=DMap.worldToCell(m.x,m.y);
-      if(!inZone(cell.c,cell.r))continue;
-      const hp=(Math.max(0,m.headHp||0)+Math.max(0,m.bodyHp||0)+Math.max(0,m.legHp||0));
-      score+=hp*0.45+(m.atk||6)*2.5;
+      if(!m||!(m.bodyHp>0)||m.awayOnRaid||m.ceilingRailId||!visible(m.x,m.y))continue;
+      const hp=Math.max(0,m.headHp||0)+m.bodyHp+Math.max(0,m.legHp||0);
+      // A typical 12-attack build keeps the old 15-point attack weight;
+      // use functioning parts rather than the non-existent golem .atk field.
+      const {atk}=computeMonsterMeta(m.headHp>0?m.headId:null,m.bodyId,m.legHp>0?m.legId:null,m);
+      score+=hp*.45+Math.min(32.5,Math.max(0,Number.isFinite(atk)?atk:12)*1.25);
     }
     for(const tr of state.traps||[]){
-      if(!tr||tr.broken)continue;
-      const cell=DMap.worldToCell(tr.x,tr.y);
-      if(inZone(cell.c,cell.r))score+=22;
+      if(!tr||tr.broken||tr.spent||tr.ceilingRailId||!visible(tr.x,tr.y)||trapDurability(tr).hp<=0)continue;
+      // Plumbing hints at possible area control, not another damage trap.
+      // Don't infer current power, switches, cooldowns or unseen links.
+      if(tr.type==="t_faucet")waterClues+=2;
+      else score+=22;
     }
+    score+=Math.min(6,waterClues);
     for(const b of state.boulders||[]){
-      if(!b)continue;
-      const cell=DMap.worldToCell(b.x,b.y);
-      if(inZone(cell.c,cell.r))score+=15;
+      if(b&&!b.pitState&&visible(b.x,b.y))score+=15;
     }
     for(const p of state.toyPistons||[]){
-      if(!p)continue;
-      if(inZone(p.c,p.r))score+=15;
+      if(!p||p.broken||p.integrity===0||p.hp<=0||!DMap.getCell(map,p.c,p.r)?.wall)continue;
+      const at=DMap.cellToWorld(p.c,p.r);
+      if(visible(at.x,at.y,true))score+=15;
     }
     for(let r=0;r<map.rows;r++){
       for(let c=0;c<map.cols;c++){
-        if(!inZone(c,r))continue;
         const t=map.tiles[r]?.[c];
-        if(t?.wall&&t.playerBuilt&&!t.homePerimeterInitialized&&!t.naturalBreachWall)score+=8;
+        if(!inZone(c,r)||!t?.wall||!t.playerBuilt||t.homePerimeterInitialized||t.naturalBreachWall)continue;
+        const at=DMap.cellToWorld(c,r);
+        if(visible(at.x,at.y,true))score+=8;
       }
     }
     for(const g of state.gates||[]){
-      if(!g||g.frontDoor)continue;
-      if(inZone(g.c,g.r))score+=10;
+      if(!g||g.frontDoor||g.demolished||g.hp<=0)continue;
+      const at=DMap.cellToWorld(g.c,g.r);
+      if(visible(at.x,at.y))score+=10;
     }
     return Math.round(score);
   }
 
+  // Compare installation configuration, not temporary state such as flash,
+  // cooldown, power availability or whether the device has been triggered.
+  function scoutTrapSiteConfig(state,tr){
+    return JSON.stringify([tr.mode||null,tr.dirX||0,tr.dirY||0,tr.controlMode||null,
+      tr.faucetDirX||0,tr.faucetDirY||0,IS_PIT_TRAP(tr.type)?pitBaseFloor(state,tr):null]);
+  }
   // A scan freezes observed objects and damage categories, never live references.
   // Walls and closed gates still occlude objects. An unseen hazard is unknown.
   function capturePrepScoutIntel(state,sc){
@@ -27283,7 +27459,8 @@
       if(!t||t.broken||t.integrity===0||!visible(t.x,t.y))continue;
       const floor=IS_PIT_TRAP(t.type)?pitFloor(state,t):null;
       const chestTarget=t.type==="t_mimic"?(!t.ceilingRailId&&!t.spent&&!t.mimicAwake&&(state.chests||[]).some(ch=>ch.mimicTrapId===t.id&&!ch.looted&&!ch.ceilingRailId)):undefined;
-      traps.push({id:t.id,type:t.type,floor,x:t.x,y:t.y,...(t.type==="t_mimic"?{chestTarget}:{})});
+      traps.push({id:t.id,type:t.type,floor,x:t.x,y:t.y,siteConfig:scoutTrapSiteConfig(state,t),
+        ...(t.type==="t_mimic"?{chestTarget}:{})});
       if(["t_spikes","t_boulder","t_mimic"].includes(t.type)||floor)threats.physical+=2;
       if(t.type==="t_shock"||floor==="lava")threats.elemental+=3;
       // Water and freezing devices alone do not imply HP damage.
@@ -27449,8 +27626,14 @@
     const proximity=t=>side==="front"?Math.hypot(t.c-3.5,t.r-3):
       side==="south"?Math.abs(t.r-21):Math.abs(t.c-37);
     const starts=from?[DMap.worldToCell(from.x,from.y)]:mouths[side].map(([c,r])=>({c,r}));
+    const canTryFrontFallback=!from&&side==="front";
+    // Another tile on the same north edge is an entry candidate, not a
+    // shortcut for a scout who is already on the map.
+    if(canTryFrontFallback)for(let c=2;c<=6;c++)starts.push({c,r:1});
     let best=null;
-    for(const start of starts){
+    for(const [index,start] of starts.entries()){
+      const fallback=canTryFrontFallback&&index>0;
+      if(fallback&&index===1&&best)break;
       const queue=[],seen=new Map(),eye=from||DMap.cellToWorld(start.c,start.r);
       const visible=p=>Math.hypot(p.x-eye.x,p.y-eye.y)<=3*T&&DMap.hasLineOfSight(eye.x,eye.y,p.x,p.y,state.gates,map);
       const threats=(state.monsters||[]).filter(m=>m.bodyHp>0&&!m.awayOnRaid&&visible(m));
@@ -27478,7 +27661,9 @@
         const distance=proximity(t),at=DMap.cellToWorld(t.c,t.r);
         const facade=dirs.some(([dc,dr])=>DMap.getCell(map,t.c+dc,t.r+dr)?.wall)||side==="front"&&t.r===2;
         const visited=(from?.surveyStops||[]).some(p=>Math.hypot(at.x-p.x,at.y-p.y)<1.5*T);
-        if(distance<=3.25&&facade&&(from||t.steps>0)&&(!relocate||!visited&&t.steps>=2&&t.steps<=5)){
+        // A fallback must reach the exterior facade row, not just a
+        // neighboring tile along the boundary above a sealed approach.
+        if(distance<=3.25&&facade&&(!fallback||t.r===2)&&(from||t.steps>0)&&(!relocate||!visited&&t.steps>=2&&t.steps<=5)){
           let novelty=0;
           if(relocate)for(const p of from.surveyTargets||[]){
             if(!from.surveyCells?.[p.c+","+p.r]&&Math.hypot(at.x-p.x,at.y-p.y)<=2.5*T&&DMap.hasLineOfSight(at.x,at.y,p.x,p.y,state.gates,map))novelty++;
@@ -27569,7 +27754,8 @@
     sc.defenseIntel=sc.surveyIntel||{version:1,threats:{physical:0,elemental:0},traps:[],golems:[],mechanisms:[]};
     // This is a fallible assessment of the observed approach, not proof that
     // the unscanned interior is safe. Keep deception by later rebuilding viable.
-    sc.weakestEntry=score<PREP_SCOUT_WEAK_SCORE&&sc.surveyCoverage>0?side:null;
+    const canReroute=getActiveHomeEntrances(homeCampaignLevel(state)).length>1;
+    sc.weakestEntry=canReroute&&score<PREP_SCOUT_WEAK_SCORE&&sc.surveyCoverage>0?side:null;
     sc.strongestEntry=null;sc.status="fleeing";
     addFloatText(state,sc.x,sc.y-38,`🔮 探测${Math.round((sc.surveyCoverage||0)*100)}%·完成撤退`,"#d99bff",1.6);
   }
@@ -27631,7 +27817,9 @@
     // Rotate through unlocked, reachable exterior approaches. The caves are
     // outside the masonry: scouting never opens or breaches a house wall.
     const sides=getActiveHomeEntrances(level);
-    const preferred=Math.max(0,level-3)%sides.length;
+    // Stage two starts with an eastern flank in the default plan; the
+    // southern survey provides a genuine alternative if its report returns.
+    const preferred=level===2?sides.indexOf("south"):Math.max(0,level-3)%sides.length;
     let route=null;
     for(let i=0;i<sides.length;i++){
       route=prepScoutApproach(state,sides[(preferred+i)%sides.length]);
@@ -27658,7 +27846,7 @@
     state.prepScoutReport=null;
     state.scoutDeceptionTriggered=false;
     updatePrepScoutSurvey(state,state.prepScout,0);
-    addLog(state,level===2?"🔮 公会魔法探子正在屋外侦察。可定位探子，并查看敌方目标调整布防。":`🔮 第 ${level} 关：魔法探子出现在【${homeEntryLabel(route.side)}】！附近守军可将她打回城，也可放走她后调整布防诱敌。`);
+    addLog(state,`🔮 第 ${level} 关：魔法探子出现在【${homeEntryLabel(route.side)}】！附近守军可将她打回城，也可放走她后调整布防诱敌。`);
     return state.prepScout;
   }
 
@@ -27741,7 +27929,9 @@
       sc.bolt=null;sc.scanAfterglow=0;
       sc.returnTime=1.4;sc.returnReason="defeated";
       completePrepScoutReport(state,sc);
-      addLog(state,sc.weakestEntry?`🔮 探子撤退途中被击退，但情报已传回：【${homeEntryLabel(sc.observedEntry)}】防线较弱。`:`🔮 探子撤退途中被击退，但情报已传回：【${homeEntryLabel(sc.observedEntry)}】有防备，敌军维持分路进攻。`);
+      addLog(state,getActiveHomeEntrances(homeCampaignLevel(state)).length<=1?
+        "🔮 探子撤退途中被击退，但情报已传回。敌军仍从正门进入。":
+        sc.weakestEntry?`🔮 探子撤退途中被击退，但情报已传回：【${homeEntryLabel(sc.observedEntry)}】防线较弱。`:`🔮 探子撤退途中被击退，但情报已传回：【${homeEntryLabel(sc.observedEntry)}】有防备，敌军维持分路进攻。`);
       addFloatText(state,sc.x,sc.y-36,"🔮 情报已传回","#ffb36b",1.8);
       return;
     }
@@ -27750,7 +27940,9 @@
     sc.returnTime=1.4;sc.returnReason="defeated";
     state.gold+=15;state.prepScoutReport={level:sc.level,status:"intercepted"};
     stopPrepScoutInterceptors(state);
-    addLog(state,"⚔ 探子被打回城！获得 +15 金币，敌军失去最新情报，将分散进攻各入口。");
+    addLog(state,getActiveHomeEntrances(homeCampaignLevel(state)).length<=1?
+      "⚔ 探子被打回城！获得 +15 金币。敌军没有新情报，仍从正门进入。":
+      "⚔ 探子被打回城！获得 +15 金币，敌军失去最新情报，将分散进攻各入口。");
     addFloatText(state,sc.x,sc.y-36,"⚔ 拦截成功 +15金","#8cffb3",1.8);
   }
   function launchPrepScoutShot(state,sc,x,y,ownerId,kind,damage,source){
@@ -27934,7 +28126,9 @@
         sc.status="escaped";
         sc.returnTime=1.4;sc.returnReason="intel";
         completePrepScoutReport(state,sc);
-        addLog(state,sc.weakestEntry?`🔮 探子报告【${homeEntryLabel(sc.observedEntry)}】防线较弱。`:`🔮 探子报告【${homeEntryLabel(sc.observedEntry)}】有防备，敌军维持分路进攻。`);
+        addLog(state,getActiveHomeEntrances(homeCampaignLevel(state)).length<=1?
+          "🔮 探子已带回正门情报，敌军仍从正门进入。":
+          sc.weakestEntry?`🔮 探子报告【${homeEntryLabel(sc.observedEntry)}】防线较弱。`:`🔮 探子报告【${homeEntryLabel(sc.observedEntry)}】有防备，敌军维持分路进攻。`);
         addFloatText(state,sc.x,sc.y-36,"🔮 探子逃脱!","#ffb36b",1.8);
       }else{
         sc.exitBlockedTime=Math.hypot(sc.x-beforeX,sc.y-beforeY)<.01?(sc.exitBlockedTime||0)+dt:0;
@@ -27966,6 +28160,18 @@
   function applyRaidHazardIntel(state){
     const report=state.prepScoutReport;
     if(report?.status!=="escaped")return;
+    const sites=new Map(),byId=new Map((state.traps||[]).map(t=>[t.id,t]));
+    for(const t of report.defenseIntel?.traps||[]){
+      if(!["t_trapdoor","t_lava_pit","t_spikes","t_shock","t_boulder","t_faucet"].includes(t.type)||!Number.isFinite(t.x)||!Number.isFinite(t.y))continue;
+      const p=DMap.worldToCell(t.x,t.y),key=p.c+","+p.r;
+      if(!DMap.getCell(state.map,p.c,p.r))continue;
+      const original=t.id&&byId.get(t.id);
+      // Never look for a replacement at this site or follow a moved device
+      // to its new one. Without a matching snapshot, keep a route hint only.
+      const unchanged=original&&!original.broken&&original.integrity!==0&&original.type===t.type&&
+        original.x===t.x&&original.y===t.y&&t.siteConfig===scoutTrapSiteConfig(state,original);
+      if(!sites.has(key)||unchanged&&sites.get(key)==="past_site")sites.set(key,unchanged?"trap:"+t.type:"past_site");
+    }
     for(const h of state.heroes||[]){
       if(h.ko||h.hp<=0||h.reclaimedGolem)continue;
       const token="scout:"+String(report.level||homeCampaignLevel(state));
@@ -27974,10 +28180,9 @@
         if(m[kind])recordRaidFamiliarity(state,h,kind,m[kind],"report",token);
       h.knownHazards=h.knownHazards||{};
       let changed=false;
-      for(const t of report.defenseIntel?.traps||[]){
-        if(!["t_trapdoor","t_lava_pit","t_spikes","t_shock","t_boulder","t_faucet"].includes(t.type)||!Number.isFinite(t.x)||!Number.isFinite(t.y))continue;
-        const p=DMap.worldToCell(t.x,t.y),key=p.c+","+p.r;
-        if(!h.knownHazards[key]){h.knownHazards[key]="trap:"+t.type;changed=true;}
+      for(const [key,mark] of sites){
+        const prior=h.knownHazards[key];
+        if(prior!==mark&&(!prior||prior==="past_site")){h.knownHazards[key]=mark;changed=true;}
       }
       for(const m of report.defenseIntel?.golems||[]){
         if(!Number.isFinite(m.x)||!Number.isFinite(m.y))continue;
@@ -28185,6 +28390,9 @@
           rememberRaidObjectives(state);
           applyPrepScoutEquipment(state);
           applyPriorRaidExperience(state);
+          // The roster already exists while the player can still rebuild.
+          // Recheck only site identity, without awarding experience twice.
+          seedGuildKnowledgeFromPriorReports(state,state.heroes,state.wave,true);
           applyRaidHazardIntel(state);
           applyScoutRoutingToHeroes(state);
           applyStageWeather(state,homeCampaignLevel(state));
@@ -28198,8 +28406,9 @@
       state.phase = "battle";
       state.paused = false;
       const lvNow=homeCampaignLevel(state);
-      const activeEntrances=getActiveHomeEntrances(lvNow).map(homeEntryLabel).join("、");
-      addLog(state,`⚔ 第${lvNow}关公会小队开始突入宅邸（${activeEntrances}）！`);
+      const occupied=new Set(state.heroes.filter(h=>h.hp>0&&!h.ko&&!h.escaped).map(h=>h.entrySide||"front"));
+      const arrivals=getActiveHomeEntrances(lvNow).filter(side=>occupied.has(side)).map(homeEntryLabel).join("、");
+      addLog(state,`⚔ 第${lvNow}关公会小队开始突入宅邸（${arrivals}）！`);
     } else if (state.phase === "battle") {
       state.paused = !state.paused;
     }

@@ -2,16 +2,26 @@
 'use strict';
 const data=root.CharacterRuntimeData,clock=root.CharacterMotionClock;
 const base=typeof document!=='undefined'?document.currentScript.src:'';
-const images=new Map(),failures=new Set(),missing=new Set();
+const images=new Map(),bitmaps=new Map(),bitmapPending=new Set(),failures=new Set(),missing=new Set();
 const actors=new Map(data.expansion.map(a=>[a.id,a]));
 const owner=data.baseline.find(a=>a.id==='owner');
+function promoteBitmap(file,im){
+ if(typeof root.createImageBitmap!=='function'||bitmaps.has(file)||bitmapPending.has(file))return;
+ bitmapPending.add(file);
+ root.createImageBitmap(im).then(bmp=>{bitmaps.set(file,bmp);bitmapPending.delete(file);},()=>{bitmapPending.delete(file);});
+}
 function image(file){
+ const bmp=bitmaps.get(file);
+ if(bmp)return bmp;
  if(!images.has(file)&&typeof root.Image==='function'){
   const im=new root.Image();im.onerror=()=>failures.add(file);
+  im.onload=()=>{if(im.naturalWidth)promoteBitmap(file,im);};
   if(file===root.AldrenDirectionalData?.directions?.front?.file||file===owner.reference.file)im.fetchPriority='high';
   im.src=new URL(file,base).href;images.set(file,im);
  }
- const im=images.get(file);return im?.complete&&im.naturalWidth?im:null;
+ const im=images.get(file);
+ if(im?.complete&&im.naturalWidth){promoteBitmap(file,im);return im;}
+ return null;
 }
 // Warm the exact upcoming identities, not all 96 adventurer variants.
 const warmTasks=new Map(),warmQueue=[];let warming=0;
@@ -123,6 +133,24 @@ function frame(a,c,time,options={}){
  const sourceMirror=a.id==='assassin_female_a_iron'&&(o?.sheet||c.sheet)==='core'&&((index>=3&&index<=10)||(index>=13&&index<=22));
  return {sheet,f:sheet.frames[index],progress:sample.progress,sourceMirror};
 }
+const maskedFrames=new WeakMap();
+function getMaskedFrame(im,f){
+ if(typeof root.document?.createElement!=='function')return null;
+ let byFrame=maskedFrames.get(im);
+ if(!byFrame){byFrame=new WeakMap();maskedFrames.set(im,byFrame);}
+ let cached=byFrame.get(f);
+ if(cached)return cached;
+ const [sx,sy,sw,sh]=f.rect;
+ const c=root.document.createElement('canvas');
+ c.width=Math.max(1,Math.ceil(sw));c.height=Math.max(1,Math.ceil(sh));
+ const p=c.getContext('2d');if(!p)return null;
+ p.beginPath();
+ for(const polygon of f.sourceMask){polygon.forEach(([px,py],i)=>{i?p.lineTo(px,py):p.moveTo(px,py);});p.closePath();}
+ p.clip();
+ p.drawImage(im,sx,sy,sw,sh,0,0,sw,sh);
+ byFrame.set(f,c);
+ return c;
+}
 function paint(g,a,c,time,x,y,z,mirror,options={}){
  const q=c?frame(a,c,time,options):{f:a.reference,sheet:{file:a.reference.file},progress:0};
  const im=image(q.sheet.file);if(!im)return false;
@@ -131,8 +159,13 @@ function paint(g,a,c,time,x,y,z,mirror,options={}){
  if(ret&&p>.38){g.save();g.strokeStyle='#76dcff';g.globalAlpha*=Math.min(1,(p-.38)/.2)*Math.min(1,(1-p)/.09);g.lineWidth=2*z;g.beginPath();g.ellipse(7*z,-z,42*z,9*z,0,0,Math.PI*2);g.stroke();g.beginPath();g.ellipse(7*z,-z,34*z,6*z,0,0,Math.PI*2);g.stroke();g.restore();}
  if(ret)g.globalAlpha*=Math.max(0,Math.min(1,(.94-p)/.24));
  if(q.sourceMirror)g.scale(-1,1);
- if(f.sourceMask){g.beginPath();for(const polygon of f.sourceMask){polygon.forEach(([px,py],i)=>{const xx=(px-f.anchor[0])*k,yy=(py-f.anchor[1])*k;i?g.lineTo(xx,yy):g.moveTo(xx,yy);});g.closePath();}g.clip();}
- g.drawImage(im,...f.rect,-f.anchor[0]*k,-f.anchor[1]*k,f.rect[2]*k,f.rect[3]*k);g.restore();
+ const masked=f.sourceMask?getMaskedFrame(im,f):null;
+ if(masked){g.drawImage(masked,-f.anchor[0]*k,-f.anchor[1]*k,f.rect[2]*k,f.rect[3]*k);}
+ else{
+  if(f.sourceMask){g.beginPath();for(const polygon of f.sourceMask){polygon.forEach(([px,py],i)=>{const xx=(px-f.anchor[0])*k,yy=(py-f.anchor[1])*k;i?g.lineTo(xx,yy):g.moveTo(xx,yy);});g.closePath();}g.clip();}
+  g.drawImage(im,...f.rect,-f.anchor[0]*k,-f.anchor[1]*k,f.rect[2]*k,f.rect[3]*k);
+ }
+ g.restore();
  if(ret&&p>.73&&p<1){g.save();g.fillStyle='#a2ebff';g.globalAlpha*=Math.sin((p-.73)/.27*Math.PI);for(let i=0;i<12;i++){const angle=i*Math.PI*2/12,up=(p-.73)*160*z;g.beginPath();g.arc(x+7*z+Math.cos(angle)*28*z,y-up*(.5+i/15)-5*z,1.2*z,0,Math.PI*2);g.fill();}g.restore();}
  return true;
 }

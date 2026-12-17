@@ -1003,11 +1003,20 @@ function warmRecruitment(plan,{priority=false}={}){
    if(visible&&lastResult!==r){
     lastResult=r;rows.replaceChildren();
     for(const [i,z] of r.outcome.results.entries()){
-     const row=document.createElement('div'),m=z.initial,after=z.final,parts=[];
+     const row=document.createElement('div'),m=z.initial,after=z.final;
+     // Keep dictionary labels in separate text nodes so the live translator
+     // can resolve them individually and switch an existing report's locale.
+     const name=document.createElement('span');
+     name.textContent=m.displayName||Sim.getBody(m.bodyId).name;
+     if(m.displayName&&!m.nativeKind)name.setAttribute('data-no-localize','');
+     row.append((i+1)+'. ',name,' · ',z.dead?'战死':z.stranded?'未归':z.damaged?'受损归来':'完好归来');
+     let separator=' · ';
      for(const [key,label] of [['head','头'],['body','躯干'],['leg','腿'],['wing','翅膀']]){
-      if((m[key+'Hp']||0)>(after[key+'Hp']||0))parts.push(label+' '+m[key+'Hp']+'→'+(after[key+'Hp']||0));
+      if((m[key+'Hp']||0)<=(after[key+'Hp']||0))continue;
+      row.append(separator,label,' '+m[key+'Hp']+'→'+(after[key+'Hp']||0));
+      separator=' / ';
      }
-     row.textContent=(i+1)+'. '+(m.displayName||Sim.getBody(m.bodyId).name)+' · '+(z.dead?'战死':z.stranded?'未归':z.damaged?'受损归来':'完好归来')+(parts.length?' · '+parts.join(' / '):'')+(z.loot?' · +'+z.loot+'金':'');
+     if(z.loot)row.append(' · ','+'+z.loot+'金');
      rows.appendChild(row);
     }
    }

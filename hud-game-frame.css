@@ -2740,6 +2740,113 @@ body,
   }
 }
 
+/* Keep the enemy legend in the objective stack, rather than floating over it. */
+.home-mode .shell:has(#btnRaidTargets[aria-pressed="true"]) .home-status-strip .raid-target-legend {
+  display: flex;
+}
+@media (min-width: 861px) {
+  .home-mode .shell:has(#btnRaidTargets[aria-pressed="true"]) .home-status-strip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding-top: 10px;
+  }
+  .home-mode .shell:has(#btnRaidTargets[aria-pressed="true"]) .home-status-strip .home-goal,
+  .home-mode .home-status-strip .raid-target-legend {
+    position: static;
+    transform: none;
+  }
+}
+@media (min-width: 861px) and (max-width: 1559px) {
+  .home-mode .shell:has(#btnRaidTargets[aria-pressed="true"]) .home-status-strip {
+    padding-top: 102px;
+  }
+}
+@media (min-width: 861px) and (max-width: 1359px) {
+  /* Wrap the camera bar inside its own lane, left of the build dock. */
+  .home-mode .viewport-top {
+    max-width: calc((100vw - 540px) / 2 - 12px);
+  }
+  .home-mode .viewport-top .cam-controls {
+    flex-wrap: wrap;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .home-mode #btnRaidTargets {
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.1;
+  }
+}
 
+/* Compact expedition layout: keep all orders scrollable and reserve a
+   meaningful film viewport while a dispatch is running. The shop is separate. */
+@media (max-width: 1120px), (max-height: 700px) {
+  #intermissionModal[data-interm-view="dispatch"] .interm-view-dispatch:not([hidden]) {
+    overflow-y: auto !important;
+    scrollbar-gutter: stable;
+  }
+  #intermissionModal[data-interm-view="dispatch"] .intermission-cinema {
+    flex: none !important;
+    min-height: 0 !important;
+  }
+  #intermissionModal[data-interm-view="dispatch"] .cinema-stage-wrap {
+    flex: none !important;
+    height: clamp(60px, 12dvh, 108px) !important;
+  }
+  #intermissionModal[data-interm-view="dispatch"] .intermission-cinema:has(#cinemaSkip:not([hidden])) .cinema-stage-wrap {
+    height: clamp(138px, 31dvh, 265px) !important;
+  }
+  #intermissionModal[data-interm-view="dispatch"] .intermission-cinema:has(#raidResultDetails:not([hidden])) .cinema-stage-wrap {
+    height: clamp(92px, 20dvh, 168px) !important;
+  }
+  #intermissionModal[data-interm-view="dispatch"] .interm-command-dock {
+    height: auto !important;
+    align-items: start !important;
+    padding-bottom: 3px;
+  }
+  #intermissionModal[data-interm-view="dispatch"] .interm-action-col {
+    grid-template-rows: auto !important;
+  }
+  #intermissionModal[data-interm-view="dispatch"] .interm-roster-col .interm-col-head {
+    flex-wrap: wrap !important;
+  }
+  #intermissionModal[data-interm-view="dispatch"] .interm-monster-grid {
+    flex: none !important;
+    max-height: clamp(132px, 24dvh, 215px);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+}
+/* At two-column widths, put the gather order beside its resource preview. */
+@media (min-width: 761px) and (max-width: 1120px) {
+  #intermissionModal[data-interm-view="dispatch"] .interm-gather-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(140px, .62fr) !important;
+  }
+  #intermissionModal[data-interm-view="dispatch"] .gather-metrics > div {
+    padding-block: 4px;
+  }
+}
+@media (max-width: 760px) {
+  #intermissionModal[data-interm-view="dispatch"] .interm-command-dock {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+@media (min-width: 861px) and (max-width: 1120px) {
+  .home-mode .home-status-strip .raid-target-legend {
+    max-width: min(720px, calc(100vw - 32px));
+    line-height: 1.25;
+    padding: 4px 8px;
+    gap: 2px 10px;
+    border-width: 6px !important;
+    border-image-width: 6px 8px !important;
+  }
+}
 
-
+/* These decorative labels may redraw mid-press; the button owns the pointer. */
+#intermissionModal #btnGatherStone > *,
+#intermissionModal #btnStartRaid > * {
+  pointer-events: none;
+}

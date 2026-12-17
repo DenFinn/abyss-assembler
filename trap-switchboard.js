@@ -169,7 +169,7 @@ function notify(s,changed){
      if(!seen)continue; // Hearing through a wall does not reveal a mechanism's tile.
      const pos=D.worldToCell(d.x,d.y),key=pos.c+","+pos.r;
      h.knownHazards=h.knownHazards||{};
-     if(!h.knownHazards[key]){
+     if(!h.knownHazards[key]||h.knownHazards[key]==="past_site"){
        h.knownHazards[key]="trap:mechanism";
        h.hazardIntelVersion=(h.hazardIntelVersion||0)+1;
        h.homeWaypointGoal=null;h.homeChaseKey=null;h.breachRepath=0;
@@ -263,6 +263,10 @@ function direct(s,d){
       if(d.obj.integrity===0)return {ok:false,reason:"机关已损坏"};
       if(Object.values(ensure(s)).some(g=>g.members.some(m=>m.key===keyOf(d))))return {ok:false,reason:"已编组，请使用对应编号开关"};
       if(d.obj.type==="t_shock"){out=Sim.setShockSwitch(s,d.id,!Sim.shockSwitchOn(d.obj));if(!out.ok)return out;}
+      else if(["t_trapdoor","t_lava_pit"].includes(d.obj.type)){
+        const opening=d.obj.manualLatched||d.obj.pitStage==="open"||d.obj.pitStage==="windup";
+        out=Sim.setTrapdoorSwitch(s,d.id,!opening);if(!out.ok)return out;
+      }
       else{d.obj.controlMode="manual";d.obj.manualLatched=!d.obj.manualLatched;d.obj.manualPulse=false;if(d.obj.type==="t_spikes")Sim.setSpikeSwitch(s,d.obj,d.obj.manualLatched);}
     }
     out={ok:true};

@@ -80,10 +80,11 @@ async function download({onProgress=()=>{}}={}){
    const item=files[index++];
    try{await load(item);bytes+=item[1];count++;notify(true);}
    catch(e){failed.push(e.message);stopped=true;}
+   if(!stopped&&index<files.length)await pause(16);
   }
  }
- // Six concurrent requests also fill ordinary HTTP/1.1 per-origin slots.
- await Promise.all(Array.from({length:6},worker));
+ // Keep background preloading gentle so gameplay frames stay smooth.
+ await Promise.all(Array.from({length:2},worker));
  if(failed.length)throw Error(failed.length+' assets failed: '+failed.slice(0,3).join('; '));
  return {bytes,total,count,cacheHits,persistent};
 }

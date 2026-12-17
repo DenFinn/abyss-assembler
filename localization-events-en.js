@@ -361,6 +361,8 @@ Aldren 原以为，魔偶只是用来守家的。后来，它们走进了田野�
 敌军已根据探子情报调整部分防御装备。|Some adventurers adjusted their defensive gear using the scout report.
 ⚔ 探子已被打回城。敌军分路进攻。|⚔ Scout Driven Off. Enemies Will Split Their Attack.
 ⚔ 探子被打回城！获得 +15 金币，敌军失去最新情报，将分散进攻各入口。|⚔ Scout Driven Off! +15g. Enemies Lose Fresh Intel and Split Their Attack.
+⚔ 探子被打回城！获得 +15 金币。敌军没有新情报，仍从正门进入。|⚔ Scout driven off! +15 gold. Without a new report, the enemies will still enter at the main gate.
+🔮 探子已带回正门情报，敌军仍从正门进入。|🔮 The scout reported on the main gate. The enemies will still enter there.
 🔮 探子 {{0}}/{{1}} HP · 侦察 {{2}}%|🔮 Scout {{0}}/{{1}} HP · Scanning {{2}}%
 🔮 探子 {{0}}/{{1}}|🔮 Scout {{0}}/{{1}}
 点击「敌方目标」：查看下一波从哪里来、准备攻击什么。|Click Enemy Targets to see where the next wave enters and what it plans to attack.

@@ -1,6 +1,7 @@
 (function(){
   'use strict';
   const pairs=`
+核心玩法|Core Gameplay
 借助地板速度跃过陷坑|Leaping over pit with conveyor momentum
 借速跨坑|Momentum leap
 被同伴撞退|Knocked back by a teammate
