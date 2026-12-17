@@ -252,13 +252,13 @@
 
   function drawPolishedLeg(id, travel, effort, compression) {
     if (id === "spring") {
-      const cap = -8 + compression;
-      tracePoly([[-18,cap],[18,cap],[21,cap+5],[16,cap+11],[-16,cap+11],[-21,cap+5]],
+      const cap = -6 + compression;
+      tracePoly([[-18,cap],[18,cap],[20,cap+4],[16,cap+8.5],[-16,cap+8.5],[-20,cap+4]],
         "#8e6855", () => {
-          g.fillStyle="#dfad75"; g.fillRect(-21,cap+1,42,3);
-        }, 2.5);
+          g.fillStyle="#dfad75"; g.fillRect(-20,cap+1,40,2.5);
+        }, 2.4);
       for (const x of [-13,13]) {
-        const start = cap+10;
+        const start = cap+8;
         tracePoly([[x-2.6,start],[x+2.6,start],[x+2,29],[x-2,29]], "#9badb5", null, 1.65);
         g.beginPath(); g.moveTo(x-7,start);
         for (let n=0;n<4;n++) {
@@ -267,7 +267,7 @@
           g.bezierCurveTo(x-r,(y+next)/2,x-r,next,x-r+1,next);
         }
         g.lineCap="round";
-        for (const [color,width] of [[OUTLINE,6],["#b9793a",3.7],["#f9d38e",1.45]]) {
+        for (const [color,width] of [[OUTLINE,5.8],["#b9793a",3.6],["#f9d38e",1.45]]) {
           g.strokeStyle=color; g.lineWidth=width; g.stroke();
         }
         tracePoly([[x-6,30],[x+5,30],[x+8,34],[x-8,34]], "#594f4c", null, 2);
@@ -508,79 +508,110 @@
         drawRefinedLeg(id,t,stride,travel,effort)) return;
     const step = (offset,lift) => Math.max(0,Math.sin(travel+offset))*effort*lift;
     if (id === "brute_leg") {
-      // Centaur Four-Legged War Hooves (人马战蹄) — Muscular Heavy Warhorse Front view
-      // Hint of dark horse tail sweeping behind left hip
+      // Centaur Four-Legged War Hooves (人马战蹄) — Heroic 3/4 Warhorse Front view
+      // 1. Flowing horse tail sweeping out behind left-rear rump
+      const tailWave = Math.sin(t * 3.4) * 2.0 + Math.sin(travel) * effort * 2.5;
       drawLayeredShape(() => {
-        g.moveTo(-6, 1); g.quadraticCurveTo(-22, 7, -24, 23);
-        g.quadraticCurveTo(-18, 27, -14, 21); g.quadraticCurveTo(-11, 13, -2, 4); g.closePath();
+        g.moveTo(-25, 0);
+        g.bezierCurveTo(-35, 2 + tailWave * .3, -38, 12 + tailWave * .6, -33, 22 + tailWave);
+        g.lineTo(-29, 25 + tailWave);
+        g.quadraticCurveTo(-26, 17 + tailWave * .5, -24, 19 + tailWave * .5);
+        g.quadraticCurveTo(-25, 10, -21, 5); g.closePath();
       }, "#3b2014", () => {
-        g.fillStyle = "#21100a"; g.fillRect(-25, 9, 13, 18);
+        g.fillStyle = "#21100a"; g.fillRect(-39, 7, 15, 20);
+        g.fillStyle = "#6e412a";
+        g.beginPath(); polyPath([[-26, 2], [-33, 7], [-33, 18 + tailWave], [-29, 15 + tailWave]]); g.fill();
       }, 1.8);
-      // 2 Darker muscular hind legs peeking outside/behind
-      for (const [side, s] of [[-1, -stride], [1, stride]]) {
+      // 2. Two darker muscular hind legs in 3/4 perspective depth (left-rear & peeking right-rear)
+      for (const [side, hx, fxBase, soleBase, s] of [
+        [-1, -22, -25, 29.5, -stride],
+        [ 1,  15,  20, 30.5,  stride]
+      ]) {
         const lift = step(side < 0 ? Math.PI : 0, 5);
-        const hx = side * 14.5, fx = side * 19.5 + s * 4, sole = 31 - lift;
+        const fx = fxBase + s * 4, sole = soleBase - lift;
+        const hockX = (hx + fx) * .5 + (side < 0 ? -3.5 : 2.5), hockY = 15 - lift * .35;
         drawLayeredShape(() => {
-          g.moveTo(hx - 4.5, -2); g.quadraticCurveTo(hx + side * 7.5, 3, fx + side * 4, 13 - lift * .3);
-          g.quadraticCurveTo(fx + side * 4.5, 21 - lift * .4, fx + 4.0, sole - 5);
-          g.lineTo(fx - 4.0, sole - 5);
-          g.quadraticCurveTo(fx - side * 2.5, 18 - lift * .4, hx - side * 2.5, 4); g.closePath();
+          g.moveTo(hx - 5.5, -1); g.quadraticCurveTo(hx + 5.5, -2, hx + 6.5, 4);
+          g.quadraticCurveTo(hockX + 4.5, hockY - 2, hockX + 3.6, hockY + 2);
+          g.lineTo(fx + 3.4, sole - 5.5); g.lineTo(fx - 3.4, sole - 5.5);
+          g.quadraticCurveTo(hockX - 4.0, hockY + 2, hockX - 4.5, hockY - 2);
+          g.quadraticCurveTo(hx - 7.5, 7, hx - 5.5, -1); g.closePath();
         }, "#6e381d", () => {
-          g.fillStyle = "#452110"; g.fillRect(fx - 4.5, 10, 10, 20);
+          g.fillStyle = "#452110"; g.fillRect(fx - 4.5, 9, 9, 20);
         }, 1.7);
-        tracePoly([[fx - 4.8, sole - 5.5], [fx + 4.8, sole - 5.5], [fx + 5.8, sole], [fx - 5.8, sole]], "#342f38", null, 1.5);
+        tracePoly([[fx - 4.5, sole - 5.5], [fx + 4.5, sole - 5.5], [fx + 5.4, sole], [fx - 5.4, sole]], "#342f38", () => {
+          g.fillStyle = "#7a8694"; g.fillRect(fx - 5.4, sole - 1.8, 10.8, 1.8);
+        }, 1.5);
       }
-      // Sculpted proud warhorse chest (clean smooth bottom between forearms, no vertical seam/flap)
+      // 3. Angled 3/4 warhorse barrel/flank extending back-left with crimson-trimmed barding
       drawLayeredShape(() => {
-        g.moveTo(-18, -7); g.quadraticCurveTo(0, -10.5, 18, -7);
-        g.quadraticCurveTo(21, 1, 15, 7); g.quadraticCurveTo(0, 9.5, -15, 7);
-        g.quadraticCurveTo(-21, 1, -18, -7); g.closePath();
+        g.moveTo(-10, -4);
+        g.quadraticCurveTo(-24, -6, -30, -1);
+        g.quadraticCurveTo(-32, 5, -26, 9.5);
+        g.quadraticCurveTo(-18, 11.5, -8, 9.5);
+        g.closePath();
+      }, "#8f4e2c", () => {
+        g.fillStyle = "#542712"; g.fillRect(-32, 5.5, 24, 6);
+        g.fillStyle = "#c98150"; g.beginPath(); g.ellipse(-22, -0.5, 6.5, 2.8, 0.08, 0, TAU); g.fill();
+      }, 2.0);
+      drawLayeredShape(() => {
+        g.moveTo(-27, -3.5); g.quadraticCurveTo(-18, -4.8, -10, -3.5);
+        g.lineTo(-10, 5.5); g.quadraticCurveTo(-18, 6.8, -26, 4.5); g.closePath();
+      }, "#5c3828", () => {
+        g.fillStyle = "#8c3035"; g.fillRect(-27, 2.2, 18, 3.2);
+        g.fillStyle = "#e3b34c"; g.fillRect(-27, 4.4, 18, 1.2);
+      }, 1.5);
+      // 4. Sculpted proud warhorse chest (positioned cleanly below waist belt so breast-collar & medallion show)
+      drawLayeredShape(() => {
+        g.moveTo(-17, -4.5); g.quadraticCurveTo(0, -7, 17, -4.5);
+        g.quadraticCurveTo(21, 3, 15, 9.5); g.quadraticCurveTo(0, 12, -15, 9.5);
+        g.quadraticCurveTo(-21, 3, -17, -4.5); g.closePath();
       }, "#ab6038", () => {
-        g.fillStyle = "#70371b"; g.fillRect(-20, 4.5, 40, 6);
-        g.fillStyle = "#e09c68"; g.beginPath(); g.ellipse(-7, -2, 7.5, 4.2, -0.15, 0, TAU); g.fill();
-        g.fillStyle = "#e09c68"; g.beginPath(); g.ellipse(6.5, -2, 5.5, 3.6, 0.15, 0, TAU); g.fill();
+        g.fillStyle = "#70371b"; g.fillRect(-20, 6.5, 40, 6);
+        g.fillStyle = "#e09c68"; g.beginPath(); g.ellipse(-6.5, 0.5, 7.2, 3.8, -0.15, 0, TAU); g.fill();
+        g.fillStyle = "#e09c68"; g.beginPath(); g.ellipse(6.5, 0.5, 5.2, 3.3, 0.15, 0, TAU); g.fill();
       }, 2.2);
-      // War-leather breast-collar & crimson trim + bronze medallion
-      tracePoly([[-17, -5], [-5, 1], [5, 1], [17, -5], [16, -0.5], [5, 4.5], [-5, 4.5], [-16, -0.5]], "#5c3828", () => {
-        g.fillStyle = "#8c3035"; g.fillRect(-16, -0.5, 32, 2.0);
+      // War-leather breast-collar & crimson trim + bronze medallion (fully visible beneath torso waist)
+      tracePoly([[-16.5, -1.5], [-5, 3.5], [5, 3.5], [16.5, -1.5], [15.5, 2.5], [5, 7], [-5, 7], [-15.5, 2.5]], "#5c3828", () => {
+        g.fillStyle = "#8c3035"; g.fillRect(-15.5, 2.5, 31, 2.0);
       }, 1.6);
-      drawBearing(0, 2, 4.0, "#e3b34c", "#5c3828");
-      // 2 Foreground heavy muscular warhorse front legs
+      drawBearing(0, 5, 3.6, "#e3b34c", "#5c3828");
+      // 5. Two foreground heavy muscular warhorse front legs
       for (const [side, s] of [[-1, stride], [1, -stride]]) {
         const lift = step(side < 0 ? 0 : Math.PI, 7);
-        const hx = side * 10.5, kx = side * 11.5 + s * 3.5, fx = side * 12 + s * 5.5;
-        const ky = 16 - lift * .4, sole = 34 - lift;
+        const hx = side * 10.5, kx = side * 11.2 + s * 3.5, fx = side * 11.8 + s * 5.5;
+        const ky = 18 - lift * .4, sole = 34 - lift;
         const coat = side < 0 ? "#ab6038" : "#8f4e2c";
         const shade = side < 0 ? "#70371b" : "#542712";
         drawLayeredShape(() => {
-          g.moveTo(hx - 7.2, 2); g.quadraticCurveTo(hx, -1.5, hx + 7.2, 2);
-          g.quadraticCurveTo(kx + 6.0, ky - 4, kx + 4.8, ky);
-          g.quadraticCurveTo(fx + 3.8, sole - 12, fx + 4.0, sole - 7);
-          g.lineTo(fx - 4.0, sole - 7);
-          g.quadraticCurveTo(fx - 3.8, sole - 12, kx - 4.8, ky);
-          g.quadraticCurveTo(kx - 6.0, ky - 4, hx - 7.2, 2); g.closePath();
+          g.moveTo(hx - 6.8, 4); g.quadraticCurveTo(hx, 1, hx + 6.8, 4);
+          g.quadraticCurveTo(kx + 5.6, ky - 4, kx + 4.4, ky);
+          g.quadraticCurveTo(fx + 3.6, sole - 11, fx + 3.8, sole - 6.5);
+          g.lineTo(fx - 3.8, sole - 6.5);
+          g.quadraticCurveTo(fx - 3.6, sole - 11, kx - 4.4, ky);
+          g.quadraticCurveTo(kx - 5.6, ky - 4, hx - 6.8, 4); g.closePath();
         }, coat, () => {
-          g.fillStyle = shade; g.fillRect(fx, 0, 10, 31);
+          g.fillStyle = shade; g.fillRect(fx, 2, 10, 29);
           if (side < 0) {
-            g.fillStyle = "#e09c68"; g.beginPath(); g.ellipse(hx - 2, 8, 2.8, 6.2, 0, 0, TAU); g.fill();
+            g.fillStyle = "#e09c68"; g.beginPath(); g.ellipse(hx - 2, 10, 2.6, 5.8, 0, 0, TAU); g.fill();
           }
           g.strokeStyle = "#5e2b14"; g.lineWidth = 1.3; g.lineCap = "round";
           g.beginPath();
-          g.moveTo(hx - side * 2.5, 4); g.quadraticCurveTo(hx, 10, kx - side * 1.5, ky - 1);
-          g.moveTo(kx - 2.2, ky + 1); g.quadraticCurveTo(kx, ky + 2.5, kx + 2.2, ky + 1);
+          g.moveTo(hx - side * 2.2, 6); g.quadraticCurveTo(hx, 12, kx - side * 1.4, ky - 1);
+          g.moveTo(kx - 2.0, ky + 1); g.quadraticCurveTo(kx, ky + 2.4, kx + 2.0, ky + 1);
           g.stroke();
         }, 1.9);
         // Fuller feathered fetlock flare
         drawLayeredShape(() => {
-          g.moveTo(fx - 4.2, sole - 11); g.lineTo(fx + 4.2, sole - 11);
-          g.lineTo(fx + 6.2, sole - 5); g.lineTo(fx - 6.2, sole - 5); g.closePath();
+          g.moveTo(fx - 4.0, sole - 10); g.lineTo(fx + 4.0, sole - 10);
+          g.lineTo(fx + 5.8, sole - 4.8); g.lineTo(fx - 5.8, sole - 4.8); g.closePath();
         }, "#3b2014", null, 1.5);
         // Broader warhorse hoof + steel horseshoe rim
         drawLayeredShape(() => {
-          g.moveTo(fx - 5.2, sole - 5.5); g.lineTo(fx + 5.2, sole - 5.5);
-          g.lineTo(fx + 6.8, sole); g.lineTo(fx - 6.8, sole); g.closePath();
+          g.moveTo(fx - 5.0, sole - 5.0); g.lineTo(fx + 5.0, sole - 5.0);
+          g.lineTo(fx + 6.4, sole); g.lineTo(fx - 6.4, sole); g.closePath();
         }, "#342f38", () => {
-          g.fillStyle = "#9aa6b5"; g.fillRect(fx - 6.8, sole - 2, 13.6, 2.4);
+          g.fillStyle = "#9aa6b5"; g.fillRect(fx - 6.4, sole - 1.8, 12.8, 2.0);
         }, 1.7);
       }
     } else if (id === "dragon_leg") {
@@ -722,17 +753,17 @@
       return;
     }
     if (id === "spring") {
-      const cap = -8 + compression;
-      tracePoly([[-18, cap], [18, cap], [21, cap + 5], [16, cap + 11], [-16, cap + 11], [-21, cap + 5]],
+      const cap = -6 + compression;
+      tracePoly([[-18, cap], [18, cap], [20, cap + 4], [16, cap + 8.5], [-16, cap + 8.5], [-20, cap + 4]],
         "#735243", () => {
-          g.fillStyle = "#c9965e"; g.fillRect(-21, cap + 1, 42, 3);
-        }, 2.5);
+          g.fillStyle = "#c9965e"; g.fillRect(-20, cap + 1, 40, 2.5);
+        }, 2.4);
       // Rear stabilizer crossbar & bolted mounting plate
-      tracePoly([[-16, cap + 3], [16, cap + 3], [16, cap + 9], [-16, cap + 9]], "#5e6a75", () => {
-        g.fillStyle = "#95a5b0"; g.fillRect(-15, cap + 3.5, 30, 2);
-      }, 1.7);
+      tracePoly([[-15, cap + 2.5], [15, cap + 2.5], [15, cap + 7], [-15, cap + 7]], "#5e6a75", () => {
+        g.fillStyle = "#95a5b0"; g.fillRect(-14, cap + 3, 28, 1.8);
+      }, 1.6);
       for (const x of [-13, 13]) {
-        const start = cap + 10;
+        const start = cap + 8;
         tracePoly([[x - 2.6, start], [x + 2.6, start], [x + 2, 29], [x - 2, 29]], "#83959e", null, 1.65);
         g.beginPath(); g.moveTo(x + 7, start);
         for (let n = 0; n < 4; n++) {
@@ -741,7 +772,7 @@
           g.bezierCurveTo(x + r, (y + next) / 2, x + r, next, x + r - 1, next);
         }
         g.lineCap = "round";
-        for (const [color, width] of [[OUTLINE, 6], ["#a66932", 3.7], ["#f0c67e", 1.45]]) {
+        for (const [color, width] of [[OUTLINE, 5.8], ["#a66932", 3.6], ["#f0c67e", 1.45]]) {
           g.strokeStyle = color; g.lineWidth = width; g.stroke();
         }
         // Heel pad from behind
@@ -935,22 +966,22 @@
           g.fillStyle = "#9aa6b5"; g.fillRect(fx - 6.8, sole - 2, 13.6, 2.4);
         }, 1.7);
       }
-      // Broad rounded muscular horse croup/rump with haunch definition
+      // Broad rounded muscular horse croup/rump with haunch definition (sits cleanly below waist belt)
       drawLayeredShape(() => {
-        g.moveTo(-18.5, -7); g.quadraticCurveTo(0, -10.5, 18.5, -7);
-        g.quadraticCurveTo(22, 3, 15, 11.5); g.quadraticCurveTo(0, 13.5, -15, 11.5);
-        g.quadraticCurveTo(-22, 3, -18.5, -7); g.closePath();
+        g.moveTo(-18.5, -4.5); g.quadraticCurveTo(0, -7.5, 18.5, -4.5);
+        g.quadraticCurveTo(22, 4, 15, 11.5); g.quadraticCurveTo(0, 13.5, -15, 11.5);
+        g.quadraticCurveTo(-22, 4, -18.5, -4.5); g.closePath();
       }, "#ab6038", () => {
-        g.fillStyle = "#70371b"; g.fillRect(2, -9, 21, 24);
-        g.fillStyle = "#e09c68"; g.beginPath(); g.ellipse(-8.5, -1, 6.5, 4.8, 0.2, 0, TAU); g.fill();
+        g.fillStyle = "#70371b"; g.fillRect(2, -6.5, 21, 21.5);
+        g.fillStyle = "#e09c68"; g.beginPath(); g.ellipse(-8.5, 1, 6.5, 4.4, 0.2, 0, TAU); g.fill();
         g.strokeStyle = "#5e2b14"; g.lineWidth = 1.3; g.lineCap = "round";
         g.beginPath();
-        g.moveTo(-14, 2); g.quadraticCurveTo(-8, 8, -4, 11);
-        g.moveTo(14, 2); g.quadraticCurveTo(8, 8, 4, 11);
+        g.moveTo(-14, 3); g.quadraticCurveTo(-8, 8.5, -4, 11);
+        g.moveTo(14, 3); g.quadraticCurveTo(8, 8.5, 4, 11);
         g.stroke();
       }, 2.2);
-      tracePoly([[-16, -6], [16, -6], [15, -1], [-15, -1]], "#5c3828", () => {
-        g.fillStyle = "#8c3035"; g.fillRect(-15, -3.5, 30, 2.2);
+      tracePoly([[-16, -3.5], [16, -3.5], [15, 1], [-15, 1]], "#5c3828", () => {
+        g.fillStyle = "#8c3035"; g.fillRect(-15, -1.2, 30, 2.0);
       }, 1.6);
       if (includeTail) drawLegBackTail("brute_leg", t, travel, effort, tuck);
       return;
@@ -1075,16 +1106,16 @@
       return;
     }
     if (id === "spring") {
-      const cap = -8 + compression;
-      tracePoly([[-15, cap], [15, cap], [17, cap + 5], [13, cap + 11], [-13, cap + 11], [-17, cap + 5]],
+      const cap = -6 + compression;
+      tracePoly([[-15, cap], [15, cap], [17, cap + 4], [13, cap + 8.5], [-13, cap + 8.5], [-17, cap + 4]],
         "#8e6855", () => {
-          g.fillStyle = "#dfad75"; g.fillRect(-17, cap + 1, 34, 3);
-        }, 2.5);
+          g.fillStyle = "#dfad75"; g.fillRect(-17, cap + 1, 34, 2.5);
+        }, 2.4);
       for (const [ox, rodCol, coilMain, coilHi, footCol] of [
         [-4.5, "#6f7f87", "#7d4d23", "#c9965e", "#443c3a"],
         [4.5, "#9badb5", "#b9793a", "#f9d38e", "#594f4c"]
       ]) {
-        const start = cap + 10;
+        const start = cap + 8;
         tracePoly([[ox - 2.3, start], [ox + 2.3, start], [ox + 1.8, 29], [ox - 1.8, 29]], rodCol, null, 1.55);
         g.beginPath(); g.moveTo(ox - 6.5, start);
         for (let n = 0; n < 4; n++) {
@@ -1093,7 +1124,7 @@
           g.bezierCurveTo(ox - r, (y + next) / 2, ox - r, next, ox - r + 1, next);
         }
         g.lineCap = "round";
-        for (const [color, width] of [[OUTLINE, 5.6], [coilMain, 3.4], [coilHi, 1.35]]) {
+        for (const [color, width] of [[OUTLINE, 5.4], [coilMain, 3.3], [coilHi, 1.35]]) {
           g.strokeStyle = color; g.lineWidth = width; g.stroke();
         }
         tracePoly([[ox - 6, 30], [ox + 8, 30], [ox + 11, 34], [ox - 7, 34]], footCol, null, 1.9);
@@ -1316,39 +1347,39 @@
         drawEquineFrontLeg(14, 16 - stride * 8, 34 - lF, true);
       }
 
-      // 3. Long Muscular Warhorse Barrel (~68px long: chest +22, back/rump -46)
+      // 3. Long Muscular Warhorse Barrel (~68px long, sleek proportion for taller leg rise)
       drawLayeredShape(() => {
-        g.moveTo(-16, -7.5);
-        g.quadraticCurveTo(-34, -10.5, -44, -5);
-        g.quadraticCurveTo(-48, 2, -41, 10);
-        g.quadraticCurveTo(-26, 13, -4, 12);
-        g.quadraticCurveTo(14, 12, 20, 6);
-        g.quadraticCurveTo(24, -2, 17, -7.5);
-        g.quadraticCurveTo(6, -9.5, -16, -7.5);
+        g.moveTo(-16, -5);
+        g.quadraticCurveTo(-34, -7.5, -44, -2.5);
+        g.quadraticCurveTo(-48, 3.5, -41, 10);
+        g.quadraticCurveTo(-26, 12.2, -4, 11.2);
+        g.quadraticCurveTo(14, 11.2, 20, 6);
+        g.quadraticCurveTo(24, -0.5, 17, -5);
+        g.quadraticCurveTo(6, -6.8, -16, -5);
         g.closePath();
       }, "#ab6038", () => {
-        g.fillStyle = "#70371b"; g.fillRect(-49, 4.5, 74, 9.5);
+        g.fillStyle = "#70371b"; g.fillRect(-49, 5, 74, 8.5);
         g.fillStyle = "#e09c68";
-        g.beginPath(); g.ellipse(-28, -3, 12, 4.2, 0.04, 0, TAU); g.fill();
-        g.beginPath(); g.ellipse(9, -3, 9, 4.2, -0.1, 0, TAU); g.fill();
+        g.beginPath(); g.ellipse(-28, -1, 12, 3.6, 0.04, 0, TAU); g.fill();
+        g.beginPath(); g.ellipse(9, -1, 9, 3.6, -0.1, 0, TAU); g.fill();
         // Subtle ribcage/flank & pectoral muscle contour lines on barrel
         g.strokeStyle = "#5e2b14"; g.lineWidth = 1.3; g.lineCap = "round";
         g.beginPath();
-        g.moveTo(-26, 3); g.quadraticCurveTo(-22, 8, -16, 9);
-        g.moveTo(6, 3); g.quadraticCurveTo(12, 7, 17, 4);
+        g.moveTo(-26, 3.5); g.quadraticCurveTo(-22, 8, -16, 9);
+        g.moveTo(6, 3.5); g.quadraticCurveTo(12, 7, 17, 4.5);
         g.stroke();
       }, 2.2);
 
       // 4. War-leather & crimson-trimmed saddlecloth/barding over the horse's back
       drawLayeredShape(() => {
-        g.moveTo(-36, -8); g.quadraticCurveTo(-14, -9.5, 8, -7.5);
-        g.lineTo(7, 5.5); g.quadraticCurveTo(-14, 7.5, -35, 4.5); g.closePath();
+        g.moveTo(-36, -5.5); g.quadraticCurveTo(-14, -6.8, 8, -5);
+        g.lineTo(7, 5.5); g.quadraticCurveTo(-14, 7.2, -35, 4.5); g.closePath();
       }, "#5c3828", () => {
-        g.fillStyle = "#8c3035"; g.fillRect(-36, 1.5, 44, 4.8);
-        g.fillStyle = "#e3b34c"; g.fillRect(-36, 4.5, 44, 1.7);
+        g.fillStyle = "#8c3035"; g.fillRect(-36, 1.8, 44, 4.2);
+        g.fillStyle = "#e3b34c"; g.fillRect(-36, 4.4, 44, 1.5);
       }, 1.8);
-      tracePoly([[-1, -8], [5, -8], [5, 12], [-1, 12]], "#472d22", null, 1.5);
-      drawBearing(2, 2.5, 3.8, "#e3b34c", "#472d22");
+      tracePoly([[-1, -5.5], [5, -5.5], [5, 11.2], [-1, 11.2]], "#472d22", null, 1.5);
+      drawBearing(2, 3, 3.4, "#e3b34c", "#472d22");
 
       // 5. Near legs (near hind + near front; kick backward when tuck > 0)
       {
@@ -1460,7 +1491,7 @@
     const [chin, crown] = HEAD_BOUNDS[monster.headId] || [4, 49];
     const height = -neck.y + (monster.headHp > 0 ? 5 + chin + crown : 10);
     const baseLift = monster.legHp <= 0 ? -28 : monster.legId === "wheel" ? 24
-      : monster.legId === "spring" ? (monster.springPounce ? 23 : 15) : 2+legRise(monster.legId);
+      : monster.legId === "spring" ? (monster.springPounce ? 23 : 15) + legRise("spring") : 2+legRise(monster.legId);
     return height + baseLift + monsterFlightLift(monster) + (monster.stunned > 0 ? 17 : 0);
   }
 
@@ -1506,15 +1537,19 @@
       return;
     }
     if (leg === "brute_leg") {
-      // Sleek horizontal Centaur withers/waist belt collar so torso sits high on horse without a crotch cup
+      // Heroic Centaur withers/saddle-belt collar with bronze buckle so any torso sits cleanly on the warhorse
+      const hw = width + 2;
       drawLayeredShape(() => {
-        g.moveTo(-width, -36.5); g.quadraticCurveTo(0, -34.5, width, -36.5);
-        g.lineTo(width - 0.5, -32.5); g.quadraticCurveTo(0, -31, -width + 0.5, -32.5); g.closePath();
+        g.moveTo(-hw, -37.5); g.quadraticCurveTo(0, -35, hw, -37.5);
+        g.lineTo(hw - 0.5, -31.5); g.quadraticCurveTo(0, -29.5, -hw + 0.5, -31.5); g.closePath();
       }, "#5c3828", () => {
-        g.fillStyle = "#8c3035"; g.fillRect(-width, -34.2, width * 2, 1.8);
-        g.strokeStyle = "#e3b34c"; g.lineWidth = 1.2;
-        g.beginPath(); g.moveTo(-width + 2, -35.2); g.quadraticCurveTo(0, -33.5, width - 2, -35.2); g.stroke();
-      }, 1.6);
+        g.fillStyle = "#8c3035"; g.fillRect(-hw, -34.6, hw * 2, 2.2);
+        g.strokeStyle = "#e3b34c"; g.lineWidth = 1.3;
+        g.beginPath(); g.moveTo(-hw + 2, -35.8); g.quadraticCurveTo(0, -33.6, hw - 2, -35.8); g.stroke();
+      }, 1.7);
+      tracePoly([[-3.6, -36.5], [3.6, -36.5], [3.2, -30.5], [-3.2, -30.5]], "#e3b34c", () => {
+        g.fillStyle = "#8a5a1e"; g.fillRect(-1.8, -34.8, 3.6, 2.6);
+      }, 1.25);
       return;
     }
     const organic = leg === "slimeleg" || leg === "spider" || leg === "twig" || leg === "brute_leg" ||
@@ -7612,8 +7647,8 @@
     const springLift = spring && !springHeavy && !isAirborne
       ? pounce ? 23 * Math.sin(Math.PI * clamp(pounce.distance / 108, 0, 1))
         : 15 * springWave * effort : 0;
-    const compression = springHeavy ? 9 : spring && winding?.kind === "pounce"
-      ? 12 * clamp(1 - winding.remaining / .36, 0, 1) : spring ? 5 * (1 - springWave) * effort : 0;
+    const compression = springHeavy ? 6 : spring && winding?.kind === "pounce"
+      ? 11 * clamp(1 - winding.remaining / .36, 0, 1) : spring ? 4.5 * (1 - springWave) * effort : 0;
     const isCrawling = !hasLeg;
     const noLegDrop = hasLeg ? 0 : 28;
     const cPhase = (pose?.travel||0)/3.8;
@@ -7806,7 +7841,8 @@
       g.rotate(wheelLean * dirSign);
       g.translate(-WHEEL_AXLE_X * dirSign, -axleY - 22);
     } else if (spring) {
-      g.translate(0, compression);
+      const rise = legRise(monster.legId);
+      g.translate(0, compression * (1 + rise / 35) - rise);
     } else if (hasLeg) {
       g.translate(0,-legRise(monster.legId));
     }

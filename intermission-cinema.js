@@ -3,6 +3,51 @@
 'use strict';
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
+/* Keep the whole small battlefield on screen. Forts need at most one
+ * short establishing pan between the approach and the inner yard.
+ * Follow the middle of the actual squad, not its fastest/recovery actor.
+ * The two framing thresholds are deliberately far apart (hysteresis);
+ * local dives, kiting, changes of target and focus handoffs cannot drag
+ * the camera back and forth. Compute a causal track from the journal so
+ * replay/scrubbing and a recalculated command suffix have the same shot. */
+const raidCameraTracks=new WeakMap();
+const RAID_PAN_SECONDS=4;
+function raidCamera(outcome,target,q,viewWidth=1120){
+ const frames=outcome?.frames;
+ if(!frames?.length)return 0;
+ const width=Math.max(1,viewWidth),lootX=outcome.lootX??(target==='caravan'?440:960);
+ const pan=Math.max(0,100+lootX+320-width);
+ if(!pan)return 0;
+ let cached=raidCameraTracks.get(frames);
+ if(!cached||cached.width!==width||cached.pan!==pan||cached.count!==frames.length||cached.last!==frames.at(-1)){
+  const shots=[{t:frames[0].t,from:0,to:0}];
+  const at=(s,t)=>s.from+(s.to-s.from)*ease((t-s.t)/RAID_PAN_SECONDS);
+  const rightAt=width*.60,leftAt=Math.min(rightAt-90,pan+width*.16);
+  let shot=shots[0];
+  for(const f of frames){
+   const pos=(Array.isArray(f.actors)?f.actors.filter(a=>!a.carriedBy&&(a.hp==null||a.hp>0)).map(a=>a.x):(f.alive!==0?[f.x]:[]))
+    .filter(Number.isFinite).map(x=>100+x).sort((a,b)=>a-b);
+   if(!pos.length)continue; // Keep the last composition when the sortie ends.
+   const mid=(pos[(pos.length-1)>>1]+pos[pos.length>>1])*.5,front=pos.at(-1);
+   let dest=shot.to;
+   // An isolated fast flyer does not count as squad progress. An advanced
+   // squad may pan early if its front is about to leave the visible edge.
+   if(dest===0&&(mid>=rightAt||(front>=width-58&&mid>=width*.45)))dest=pan;
+   else if(dest===pan&&mid<=leftAt)dest=0;
+   if(dest!==shot.to){
+    shot={t:f.t,from:at(shot,f.t),to:dest};
+    shots.push(shot);
+   }
+  }
+  cached={width,pan,count:frames.length,last:frames.at(-1),shots,at};
+  raidCameraTracks.set(frames,cached);
+ }
+ const shots=cached.shots;
+ let lo=0,hi=shots.length;
+ while(lo+1<hi){const m=(lo+hi)>>1;if(shots[m].t<=q)lo=m;else hi=m;}
+ return cached.at(shots[lo],q);
+}
+
 const names={knight:'骑士',breaker:'破墙手',cleric:'牧师',ranger:'游侠',mage:'法师',assassin:'刺客'};
 const ranks={iron:'黑铁',bronze:'青铜',silver:'白银',platinum:'白金'};
 const classEn={knight:'Knight',breaker:'Breacher',cleric:'Cleric',ranger:'Ranger',mage:'Mage',assassin:'Assassin'};
@@ -315,7 +360,7 @@ function warmRecruitment(plan,{priority=false}={}){
   const q=done?frames.at(-1).t:Math.min(1,t/o.duration)*frames.at(-1).t;
   let i=0;while(i+1<frames.length&&frames[i+1].t<=q)i++;
   const f=frames[i],n=frames[Math.min(i+1,frames.length-1)],k=f.leaderId===n.leaderId?clamp((q-f.t)/Math.max(.001,n.t-f.t)):0;
-  const x=100+f.x+(n.x-f.x)*k,ret=f.phase==='return',air=f.air&&(f.phase==='march'||f.phase==='gate'||ret),camera=Math.max(0,x-350);
+  const x=100+f.x+(n.x-f.x)*k,ret=f.phase==='return',air=f.air&&(f.phase==='march'||f.phase==='gate'||ret),camera=raidCamera(o,r.targetId,q,W);
   root.CinemaWorld.draw(g,{kind:'raid',camera,target:r.targetId,time:t,gateOpen:f.gate<=0});
   g.save();g.translate(-camera,0);
   const vault=r.targetId==='caravan'?540:1060;
@@ -369,19 +414,8 @@ function warmRecruitment(plan,{priority=false}={}){
   let i=0;while(i+1<frames.length&&frames[i+1].t<=q)i++;
   const f=frames[i],n=frames[Math.min(i+1,frames.length-1)],k=clamp((q-f.t)/Math.max(.001,n.t-f.t));
   const interp=a=>{const b=n.actors.find(z=>z.id===a.id);return b? a.x+(b.x-a.x)*k:a.x;};
-  const leader=f.actors.find(a=>a.id===f.leaderId),x=100+(leader?interp(leader):f.x);
-  // Seek-safe camera easing: use the same immutable journal for playback,
-  // replay and scrub. No camera jump when focus changes to a teammate.
-  const switchAt=o.events.filter(e=>e.type==='focus'&&e.actor===f.leaderId&&e.t<=q).at(-1);
-  let cameraX=x;
-  if(switchAt?.previous){
-   const prev=f.actors.find(a=>a.id===switchAt.previous);
-   const prior=frames.slice(0,i+1).reverse().find(fr=>fr.leaderId===switchAt.previous);
-   const p=clamp((q-switchAt.t)/Math.max(.45,frames.at(-1).t/o.duration*.7));
-   const start=100+(prev?interp(prev):prior?.x??f.x);
-   cameraX=start+(x-start)*p*p*(3-2*p);
-  }
-  const camera=Math.max(0,cameraX-350);
+  const leader=f.actors.find(a=>a.id===f.leaderId),leaderX=100+(leader?interp(leader):f.x);
+  const camera=raidCamera(o,r.targetId,q,viewWidth);
   const rate=Math.max(.01,frames.at(-1).t/o.duration),age=e=>(q-e.t)/rate;
   const nearbyEvents=o.events.filter(e=>(e.type==='ballistaFire'&&e.t<=q&&q<=e.impact)||(e.t>=q-1.05*rate&&e.t<=q+.36*rate)),recent=(type,id)=>nearbyEvents.filter(e=>e.type===type&&e.t<=q&&(e.actor===id||e.guard===id)).at(-1);
   const gx=h=>100+(f.guardPositions?.[h.id]!=null?f.guardPositions[h.id]+((n.guardPositions?.[h.id]??f.guardPositions[h.id])-f.guardPositions[h.id])*k:h.x),gy=h=>h.ballista?Y-(h.platformHeight||185):(f.guardElevated?.[h.id]??h.elevated)?Y-(r.targetId==='treasury'?109:88):Y+(h.fy||0)*.23;
@@ -568,7 +602,7 @@ function warmRecruitment(plan,{priority=false}={}){
     continue;
    }
    const shot=nearbyEvents.filter(e=>(e.type==='guardAttack'||e.type==='guardFireball')&&e.guard===h.id&&age(e)>=-.35&&age(e)<.45).sort((a,b)=>Math.abs(age(a))-Math.abs(age(b)))[0],incoming=nearbyEvents.filter(e=>e.type==='attack'&&e.targets?.includes(h.id)&&e.t<=q).at(-1);
-   const px=gx(h),float=(f.guardFloating?.[h.id]||0)>q,py=gy(h)-(float?24+3*Math.sin(t*3+h.x):0),target=shot?actorAt(shot.actor):null,walking=live&&Math.abs((n.guardPositions?.[h.id]??h.x)-(f.guardPositions?.[h.id]??h.x))>.5,dir=target?100+target.x>px:walking?(n.guardPositions?.[h.id]??h.x)>(f.guardPositions?.[h.id]??h.x):f.guardFacings?.[h.id]!=null?f.guardFacings[h.id]>0:leader?x>px:false;
+   const px=gx(h),float=(f.guardFloating?.[h.id]||0)>q,py=gy(h)-(float?24+3*Math.sin(t*3+h.x):0),target=shot?actorAt(shot.actor):null,walking=live&&Math.abs((n.guardPositions?.[h.id]??h.x)-(f.guardPositions?.[h.id]??h.x))>.5,dir=target?100+target.x>px:walking?(n.guardPositions?.[h.id]??h.x)>(f.guardPositions?.[h.id]??h.x):f.guardFacings?.[h.id]!=null?f.guardFacings[h.id]>0:leader?leaderX>px:false;
    if(!live){
     const right=down.dir!=null?down.dir>0:dir,fall=clamp(age(down)/.38);
     // Keep the body on its actual defeat plane. Freeze the pose after
@@ -610,8 +644,8 @@ function warmRecruitment(plan,{priority=false}={}){
     const px=100+aim.x;g.save();g.fillStyle='rgba(237,104,51,.15)';g.strokeStyle='#ffc17a';g.lineWidth=1.8;g.setLineDash([5,4]);
     g.beginPath();g.ellipse(px,Y-2,aim.radius,10,0,0,Math.PI*2);g.fill();g.stroke();g.restore();
    }
-  // Display the lead plus only nearby actual teammates. The camera stays
-  // attached to the lead/recovery actor instead of following the enemies.
+  // Render all actual teammates in the stable battlefield composition.
+  // Focus changes still affect combat/captions but never steer the camera.
   const order=new Map(r.actors.map((m,i)=>[m.id,i]));
   const lane=a=>((order.get(a.id)||0)%3)*6;
   const mouths=new Map();
@@ -1124,5 +1158,5 @@ function warmRecruitment(plan,{priority=false}={}){
  }
  return {draw,showResult,stopAudio,pickRaidTarget};
 }
-root.IntermissionCinema={create,ready,art,warmRecruitment,get failures(){return [...failures,...root.InvestitureMotion.failures];},kingHeight:116};
+root.IntermissionCinema={create,ready,art,warmRecruitment,raidCamera,get failures(){return [...failures,...root.InvestitureMotion.failures];},kingHeight:116};
 })(window);

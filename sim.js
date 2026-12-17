@@ -6473,7 +6473,7 @@
   function dragonMuzzle(m){
     const head=DRAGON_BREATH[m.headId];
     const rise=m.legHp<=0 ? -28 : m.legId==="wheel" ? 22 : getGolemLegRise(m.legId);
-    const spring=m.legHp>0&&m.legId==="spring"&&getBody(m.bodyId).weight>=3?9:0;
+    const spring=m.legHp>0&&m.legId==="spring"&&getBody(m.bodyId).weight>=3?6:0;
     const height=(GOLEM_NECK_HEIGHT[m.bodyId]||78)+5+head.chin-head.mouthY+rise+getMonsterFlightLift(m)-spring;
     return {x:m.x+(m.facing||1)*head.mouthX*.56,y:m.y-height*.56};
   }
@@ -7002,6 +7002,8 @@
     m.flightVerticalSpeed=(m.flightLift-current)/Math.max(dt,.001);
     m.flightDescending=mode==="ground"&&m.flightLift>0;
     m.flightState=m.flightDescending&&wasAirborne?m.flightState:mode;
+    // Cut the leg current on the very first takeoff frame.
+    if(m.legId==="gold_leg")disconnectGoldLegWater(state,m);
   }
 
   // Crossbow TORSO owns its gun: three physically resolved bolts along a
@@ -7014,7 +7016,7 @@
     m.atkCd=golemVolleyInterval(meta);
     m.orderStatus='🎯胸甲连弩：固定射界 · 三连发准备';
   }
-  const GOLEM_LEG_RISE={brute_leg:10,twig:13,dragon_leg:13,gold_dragon_leg:13,gold_leg:14,royal_leg:6,spider:9};
+  const GOLEM_LEG_RISE={slimeleg:4,spring:8,brute_leg:18,twig:18,dragon_leg:18,gold_dragon_leg:18,gold_leg:19,royal_leg:14,spider:14};
   function getGolemLegRise(leg) {return GOLEM_LEG_RISE[leg]||0;}
 
   function crossbowRailY(m) {
@@ -7776,6 +7778,42 @@
     emitSfx(state, "lightning");
     return { ok: true, reason: `⚡ 攻击已附上雷电（${duration}秒）` };
   }
+  // Flight opens the leg's conductive circuit. Ground movement residue
+  // and independent trap/projectile pulses keep their existing timers.
+  const airClearedGoldWater=new WeakSet();
+  function goldLegAirDetached(m){
+    return !!m.airborne||!!m.ceilingRailId||getMonsterFlightLift(m)>6||
+      ["air","dive","glide","falling"].includes(m.flightState);
+  }
+  function disconnectGoldLegWater(state,m){
+    if(m.legId!=="gold_leg"||!goldLegAirDetached(m)||airClearedGoldWater.has(m))return;
+    airClearedGoldWater.add(m);
+    const source="monster:"+m.id;
+    const clearWet=w=>{
+      if(!w.electricSources?.[source])return;
+      delete w.electricSources[source];
+      recomputeWaterChargeStats(w);
+      if(!(w.electricTime>0)){
+        w.arcFlash=0;w.electrolysis=0;w.gasProduced=false;delete w.gasRoomCells;
+      }
+    };
+    for(const w of state.wetZones||[])clearWet(w);
+    for(const z of state.iceZones||[])clearWet(z);
+    for(const tr of state.traps||[]){
+      const b=tr.bottomFluid;
+      if(!b?.chargeSources?.[source])continue;
+      delete b.chargeSources[source];
+      b.charge=Math.max(0,...Object.values(b.chargeSources).map(s=>s.left||0));
+      if(!(b.charge>0)){
+        delete b.chargeSources;b.electrolysis=0;b.gasProduced=false;delete b.gasRoomCells;
+      }
+    }
+  }
+  function clearAirborneGoldLegWater(state){
+    // WeakSet avoids repeatedly scanning large pools during sustained hover.
+    // Re-energizing on the ground re-arms the next disconnection.
+    for(const m of state.monsters||[])if(m.legId==="gold_leg")disconnectGoldLegWater(state,m);
+  }
   function stepGoldLegElectricity(state,m,dt){
     m.goldShockCd=Math.max(0,(m.goldShockCd||0)-dt*goldPartAttackRate(m));
     if(m.legId!=="gold_leg"||m.legHp<=0){m.shockImbueUntil=0;m.shockImbueCharges=0;m.shockImbueCd=0;return;}
@@ -7783,8 +7821,11 @@
     if(state.phase==="prep"&&m.shockImbueUntil>state.time)m.shockImbueUntil=Math.max(state.time,m.shockImbueUntil-dt);
     m.shockImbueCd=Math.max(0,(m.shockImbueCd||0)-dt*goldPartAttackRate(m));
     if(!isPartFrozen(m,"leg")&&m.goldShockCd<=0){m.shockImbueUntil=Math.max(m.shockImbueUntil||0,state.time+3);m.goldShockCd=6/goldLegPowerScale(m);}
-    if(!isPartFrozen(m,"leg")&&m.shockImbueUntil>state.time&&!m.airborne&&!m.pitState&&!m.ceilingRailId&&getMonsterFlightLift(m)<=6&&!["air","dive","glide"].includes(m.flightState))
+    if(goldLegAirDetached(m))disconnectGoldLegWater(state,m);
+    else if(!isPartFrozen(m,"leg")&&m.shockImbueUntil>state.time&&!m.pitState){
+      airClearedGoldWater.delete(m);
       electrifyGoldLegWater(state,m,goldLegPowerScale(m));
+    }
   }
   // Game abstraction: conductivity follows connected liquid, not air distance.
   // A source covers its contact cell plus four further tiles.
@@ -11064,6 +11105,7 @@
     }
   }
   function stepWetElectricChemistry(state,dt){
+    clearAirborneGoldLegWater(state);
     state.wetZones=state.wetZones||[];
     state.gasClouds=state.gasClouds||[];
     if(state.waterSplashes?.length){
@@ -21797,6 +21839,8 @@
       const before=new Map(state.heroes.map(h=>[h,{x:h.x,y:h.y,cd:h.atkCd}]));
       for(const h of state.heroes)h.characterTime=state.time;
       stepSlice(state, realSlice, speed);
+      // A late rail pickup, impulse or dive may happen after chemistry.
+      if(trackLocomotion&&!state.toyPreview)clearAirborneGoldLegWater(state);
       if(combatHasEnded(state))clearEndedCombat(state);
       for(const h of state.heroes){
         h.characterTime=state.time;
