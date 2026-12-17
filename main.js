@@ -302,6 +302,7 @@
   const cam = { x: worldWidth() * 0.5, y: worldHeight() * 0.5, zoom: 0.49 };
   let dragging = false;
   let wallDraft=null;
+  let repairDraft=null;
   function wallLine(a,b){
     const dc=b.c-a.c,dr=b.r-a.r,horizontal=Math.abs(dc)>=Math.abs(dr),n=Math.abs(horizontal?dc:dr),cells=[];
     for(let i=0;i<=n;i++)cells.push({c:a.c+(horizontal?i*Math.sign(dc):0),r:a.r+(horizontal?0:i*Math.sign(dr))});
@@ -1100,6 +1101,8 @@
 
   let structureMoveSource=null;
   function structureRepairTarget(wx,wy){
+    const actor=pickVisibleActor(wx,wy,{boss:false,livingOnly:true});
+    if(actor?.kind==="monster"&&Sim.getHomeMonsterRepairQuote(state,actor.id).eligible)return ()=>Sim.repairHomeMonster(state,actor.id);
     const p=Sim.machinePosition(state);
     if(p&&!state.machineCarrierId&&(state.machineDropped?Math.abs(wx-p.x)<=42&&Math.abs(wy-p.y)<=80:window.EstateProps.hitsMachine(state.map,wx,wy)))
       return ()=>Sim.repair777Machine(state,"gold");
@@ -1107,12 +1110,74 @@
     const tr=state.traps.find(a=>{const q=DMap.worldToCell(a.x,a.y);return q.c===c&&q.r===r;});
     if(tr)return ()=>Sim.repairTrap(state,tr.id);
     if(t?.furnitureId)return ()=>Sim.rebuildHomeFurniture(state,t.furnitureId);
+    const ruined=(state.map.homeFurniture||[]).find(f=>!f.removed&&f.type!=="empty_chest"&&f.hp<f.maxHp&&c>=f.c&&c<f.c+f.w&&r>=f.r&&r<f.r+f.h);
+    if(ruined)return ()=>Sim.rebuildHomeFurniture(state,ruined.id);
     const d=state.frontDoor;
     if(d&&!d.demolished&&wx>=d.x&&wx<d.x+d.w&&wy>=d.y&&wy<d.y+d.h)return ()=>Sim.repairFrontDoor(state);
     const door=state.gates.find(a=>a.builtDoor&&wx>=a.x&&wx<a.x+a.w&&wy>=a.y&&wy<a.y+a.h);
     if(door)return ()=>Sim.controlHomeDoor(state,door.id,"repair");
     if(t?.playerBuilt||t?.destroyedWall)return ()=>Sim.repairAllHomeWalls(state,{c,r});
-    return ()=>({ok:false,reason:"请选择可修理的受损设施"});
+    return null;
+  }
+  function repairAreaBounds(a,b){
+    const T=DMap.TILE,first=DMap.worldToCell(a.x,a.y),last=DMap.worldToCell(b.x,b.y);
+    const c0=Math.max(0,Math.min(first.c,last.c)),r0=Math.max(0,Math.min(first.r,last.r));
+    const c1=Math.min(state.map.cols-1,Math.max(first.c,last.c)),r1=Math.min(state.map.rows-1,Math.max(first.r,last.r));
+    return {c0,r0,c1,r1,x:c0*T,y:r0*T,w:Math.max(0,c1-c0+1)*T,h:Math.max(0,r1-r0+1)*T};
+  }
+  function repairAreaTargets(a,b){
+    const box=repairAreaBounds(a,b),T=DMap.TILE,targets=[];
+    const inside=(x,y)=>x>=box.x&&x<box.x+box.w&&y>=box.y&&y<box.y+box.h;
+    const overlaps=(x,y,w,h)=>x<box.x+box.w&&x+w>box.x&&y<box.y+box.h&&y+h>box.y;
+    const add=(x,y,run)=>targets.push({x,y,run});
+    if(!box.w||!box.h)return targets;
+    const p=Sim.machinePosition(state);
+    if(p&&!state.machineCarrierId&&state.machineHp>0&&Sim.get777RepairCost(state).missing>0){
+      // The machine's painted footprint can span several tiles. Repair it once.
+      let hit=inside(p.x,p.y);
+      if(!hit)for(let r=box.r0;r<=box.r1&&!hit;r++)for(let c=box.c0;c<=box.c1&&!hit;c++){
+        const q=DMap.cellToWorld(c,r);
+        hit=state.machineDropped?Math.abs(q.x-p.x)<=42&&Math.abs(q.y-p.y)<=80:window.EstateProps.hitsMachine(state.map,q.x,q.y);
+      }
+      if(hit)add(p.x,p.y,()=>Sim.repair777Machine(state,"gold"));
+    }
+    for(const t of state.traps)if(inside(t.x,t.y)&&Sim.trapRepairCost(t)!==null)add(t.x,t.y,()=>Sim.repairTrap(state,t.id));
+    for(const f of state.map.homeFurniture||[])if(!f.removed&&f.type!=="empty_chest"&&f.hp<f.maxHp&&overlaps(f.c*T,f.r*T,f.w*T,f.h*T))
+      add(f.c*T,f.r*T,()=>Sim.rebuildHomeFurniture(state,f.id));
+    const front=state.gates.find(d=>d.frontDoor)||state.frontDoor;
+    if(front&&!front.demolished&&front.hp<front.maxHp&&overlaps(front.x,front.y,front.w,front.h))
+      add(front.x,front.y,()=>Sim.repairFrontDoor(state));
+    for(const d of state.gates)if(d.builtDoor&&d.hp<d.maxHp&&overlaps(d.x,d.y,d.w,d.h))
+      add(d.x,d.y,()=>Sim.controlHomeDoor(state,d.id,"repair"));
+    for(let r=box.r0;r<=box.r1;r++)for(let c=box.c0;c<=box.c1;c++){
+      const t=DMap.getCell(state.map,c,r);
+      if(t&&(t.wall&&t.playerBuilt&&!t.furnitureId&&t.wallHp<t.maxWallHp||!t.wall&&t.destroyedWall))
+        add(c*T,r*T,()=>Sim.repairAllHomeWalls(state,{c,r}));
+    }
+    for(const m of state.monsters){
+      const p=seatedVisual(m.seat)||m;
+      if(inside(p.x,p.y)&&Sim.getHomeMonsterRepairQuote(state,m).eligible)add(p.x,p.y,()=>Sim.repairHomeMonster(state,m.id));
+    }
+    // Consistent top-to-bottom, left-to-right order regardless of drag direction.
+    return targets.sort((a,b)=>a.y-b.y||a.x-b.x);
+  }
+  function applyRepairGesture(start,end,batch){
+    if(state.phase!=="prep")return;
+    const beforeGold=state.gold,beforeBricks=state.bricks||0;
+    const single=batch?null:structureRepairTarget(end.x,end.y);
+    const targets=batch?repairAreaTargets(start,end):single?[{run:single}]:[];
+    let repaired=0,skipped=0,reason="";
+    for(const t of targets){
+      const out=t.run();
+      if(out.ok)repaired++;else{skipped++;reason=out.reason||reason;}
+    }
+    const gold=beforeGold-state.gold,bricks=beforeBricks-(state.bricks||0);
+    if(repaired)saveProgress("修复设施及魔偶");
+    if(repaired){
+      showToast(tr(`已修复 ${repaired} 个目标 · ${gold}金 / ${bricks}建材${skipped?` · 跳过 ${skipped} 个`:""}`,
+        `Repaired ${repaired} ${repaired===1?"target":"targets"} · ${gold}g / ${bricks} materials${skipped?` · ${skipped} skipped`:""}`));
+    }else showToast(reason||tr("范围内没有需要修理的目标","No damaged repair targets in this area"),true);
+    syncUI();
   }
   function isBuilderMode(m) {
     return m === "move_structure" || m === "repair_structure" || m === "demolish" || m === "build_wall" || m === "build_barricade" || m === "build_gate_a" || m === "build_gate_b" || m === "build_door_h" || m === "build_door_v" || m === "build_slope" || m === "build_generator" || m === "build_facility" || m === "move_chest" || ["build_toy_stone","build_toy_piston","build_toy_belt","build_reflector"].includes(m);
@@ -1127,7 +1192,7 @@
       "place_trap","deploy"
     ].includes(mode);
     if(!suspended&&!aimingBoulder)return;
-    mode="normal";warehouseDraft=null;selectedChestId=null;wallDraft=null;structureMoveSource=null;
+    mode="normal";warehouseDraft=null;selectedChestId=null;wallDraft=null;repairDraft=null;structureMoveSource=null;
     aimingBoulder=false;boulderAnchor=null;
   }
 
@@ -1440,7 +1505,7 @@
     const reusable=sameSurface&&((layer.zoom===cam.zoom&&withinPad)||(activelyZooming&&Math.abs(layer.zoom-cam.zoom)/Math.max(0.1,layer.zoom)<0.6));
     return {map,sx,sy,fullWorld:false,margin,padX,padY,cx:reusable?layer.cx:cam.x,cy:reusable?layer.cy:cam.y,zoom:reusable?layer.zoom:cam.zoom,layer,reusable};
   }
-  function drawCachedWorldDecor(g,name,key,paint,view=decorViewport(name)){
+  function drawCachedWorldDecor(g,name,key,paint,view=decorViewport(name),partial=null){
     const {map,sx,sy,margin,padX,padY,cx,cy,zoom}=view;
     let layer=view.layer;
     if(view.fullWorld){
@@ -1453,10 +1518,27 @@
         if(surface.width!==view.fullW)surface.width=view.fullW;
         if(surface.height!==view.fullH)surface.height=view.fullH;
         const p=surface.getContext('2d');
-        p.setTransform(1,0,0,1,0,0);p.clearRect(0,0,view.fullW,view.fullH);
+        // Repaint only the affected pixels of a compatible world backdrop.
+        // Neighbours contribute cliffs, mortar, shadows and floor contact art.
+        const dirty=partial?.snapshot.dirty,T=DMap.TILE;
+        const patch=dirty&&view.reusable&&layer.globalKey===partial.globalKey;
+        const c0=patch?dirty.c0-2:0,r0=patch?dirty.r0-2:0,c1=patch?dirty.c1+2:0,r1=patch?dirty.r1+2:0;
+        const px0=Math.max(0,Math.floor((c0*T-view.worldOx)*bz*sx)),py0=Math.max(0,Math.floor((r0*T-view.worldOy)*bz*sy));
+        const px1=Math.min(view.fullW,Math.ceil((c1*T-view.worldOx)*bz*sx)),py1=Math.min(view.fullH,Math.ceil((r1*T-view.worldOy)*bz*sy));
+        const patchW=px1-px0,patchH=py1-py0;
+        const local=patch&&patchW>0&&patchH>0&&patchW*patchH<view.fullW*view.fullH*.4;
+        p.setTransform(1,0,0,1,0,0);
+        if(local){
+          p.save();p.beginPath();p.rect(px0,py0,patchW,patchH);p.clip();
+          p.clearRect(px0,py0,patchW,patchH);
+        }else p.clearRect(0,0,view.fullW,view.fullH);
         p.setTransform(bz*sx,0,0,bz*sy,-view.worldOx*bz*sx,-view.worldOy*bz*sy);
-        paint(p,0,view);
-        layer={map,key,surface,fullWorld:true,bakedZoom:bz,sx,sy,fullW:view.fullW,fullH:view.fullH,worldOx:view.worldOx,worldOy:view.worldOy};
+        // Include extra source tiles outside the clipped patch so overlapping
+        // faces and shadows at its edges retain their original draw order.
+        paint(p,0,view,local?{c0:Math.max(0,c0-2),r0:Math.max(0,r0-2),c1:Math.min(map.cols,c1+2),r1:Math.min(map.rows,r1+2)}:null);
+        if(local)p.restore();
+        if(partial)partial.snapshot.dirty=null;
+        layer={map,key,globalKey:partial?.globalKey,surface,fullWorld:true,bakedZoom:bz,sx,sy,fullW:view.fullW,fullH:view.fullH,worldOx:view.worldOx,worldOy:view.worldOy};
         decorLayers.set(name,layer);
       }
       const viewW=LOGICAL_W/zoom,viewH=LOGICAL_H/zoom;
@@ -1513,18 +1595,26 @@
   }
   // Exact primitive comparison (no hash collisions or per-frame giant strings).
   // Direct tile edits and timed frost/bridge changes still invalidate immediately.
-  function tileAppearanceRevision(name,map,bounds,write){
+  function tileAppearanceRevision(name,map,bounds,write,trackDirty=false){
     let snapshot=tileAppearanceSnapshots.get(name);
-    if(!snapshot||snapshot.map!==map){snapshot={map,values:[],revision:0};tileAppearanceSnapshots.set(name,snapshot);}
-    const values=snapshot.values;let i=0,changed=false;
-    const take=v=>{if(values[i]!==v){values[i]=v;changed=true;}i++;};
+    if(!snapshot||snapshot.map!==map){snapshot={map,values:[],revision:0,dirty:null};tileAppearanceSnapshots.set(name,snapshot);}
+    const values=snapshot.values;let i=0,changed=false,tileChanged=false;
+    const take=v=>{if(values[i]!==v){values[i]=v;changed=tileChanged=true;}i++;};
     take(bounds.c0);take(bounds.c1);take(bounds.r0);take(bounds.r1);
-    for(let r=bounds.r0;r<bounds.r1;r++)for(let c=bounds.c0;c<bounds.c1;c++)write(map.tiles[r][c],c,r,take);
+    for(let r=bounds.r0;r<bounds.r1;r++)for(let c=bounds.c0;c<bounds.c1;c++){
+      tileChanged=false;write(map.tiles[r][c],c,r,take);
+      if(trackDirty&&tileChanged){
+        // Accumulate until the surface is actually painted, including edits
+        // during camera movement or a frame when another cache is rebuilding.
+        const d=snapshot.dirty;
+        if(d){d.c0=Math.min(d.c0,c);d.r0=Math.min(d.r0,r);d.c1=Math.max(d.c1,c+1);d.r1=Math.max(d.r1,r+1);}
+        else snapshot.dirty={c0:c,r0:r,c1:c+1,r1:r+1};
+      }
+    }
     if(values.length!==i){values.length=i;changed=true;}
     if(changed)snapshot.revision++;
-    return snapshot.revision;
-  }
-  // Lab-only world-aligned cache. Neighbor padding captures geometry that
+    return trackDirty?snapshot:snapshot.revision;
+  }  // Lab-only world-aligned cache. Neighbor padding captures geometry that
   // crosses a chunk edge, while the local signature ignores unrelated HP changes.
   const worldChunkLayers=new Map();
   function drawStaticChunks(g,name,signature,paint,globalKey=''){
@@ -2456,28 +2546,28 @@
       const fd = state.frontDoor;
       const view = decorViewport("worldBackdrop");
       const bounds = view.fullWorld ? { c0: 0, c1: map.cols, r0: 0, r1: map.rows } : renderTileBounds(map, view.cx, view.cy, view.zoom, view.margin + 2);
-      const floorRev = tileAppearanceRevision("floor", map, bounds, (cell, c, r, take) => {
-        take((cell.wall ? 1 : 0) | (cell.road ? 2 : 0) | (cell.crushedByBoulder ? 4 : 0) | (movingFloor(cell, c, r) ? 8 : 0));
-        take(cell.furnitureId); take(cell.fixtureId); take(cell.zone); take(cell.homeColor); take(cell.homeRoom); take(cell.homeTerrain);
-        take(cell.generatorId); take(cell.slope);
-      });
-      const masonryRev = tileAppearanceRevision("masonry", map, { c0: 0, c1: map.cols, r0: 0, r1: map.rows }, (t, c, r, take) => {
-        if (!t.wall) { take(0); return; }
-        take(1 | (t.playerBuilt ? 2 : 0) | (t.bedrock ? 4 : 0) | (t.naturalBreachWall ? 8 : 0) | (t.sooted ? 16 : 0) | ((t.frostUntil || 0) > state.time ? 32 : 0));
-        take(t.furnitureId); take(t.fixtureId); take(t.rockWing); take(t.buildMaterial);
-      });
-      const backdropKey = `${map.cols}x${map.rows}:${fd?.c ?? 3}:${fd?.w ?? 2}:${map.wallsVersion}:${floorRev}:${masonryRev}:${state.unlockedWings?.join(",")}:${staticRooms.length}:${map.bedroomLayoutRevision || 0}:${map.residenceRevision || 0}:${bed ? `${bed.c},${bed.r},${bed.w},${bed.h}` : ""}:${gameLocale}`;
-      drawCachedWorldDecor(g, "worldBackdrop", backdropKey, p => {
-        drawOuterCavernSurround(p, map, T);
-        paintFloor(p, 1, 0, bounds);
-        paintWallDropShadows(p, bounds);
-        paintMasonryWalls(p, false, 0, bounds);
-        window.drawHomeInterior(p, { ...state, map: { ...map, homeRooms: staticRooms } }, cam.zoom, { skipStandingProps: true, skipHoard: true });
-        paintMasonryWalls(p, true, 0, bounds);
-      }, view);
-      paintFloor(g, 2);
-    } else {
-      drawMasonryWalls(false);
+      const snapshot=tileAppearanceRevision("worldBackdrop",map,bounds,(t,c,r,take)=>{
+        // Fixed-width per tile so changing one floor into a wall does not
+        // shift the comparison of every later tile in the map.
+        take((t.wall?1:0)|(t.road?2:0)|(t.crushedByBoulder?4:0)|(movingFloor(t,c,r)?8:0)|
+          (t.playerBuilt?16:0)|(t.bedrock?32:0)|(t.naturalBreachWall?64:0)|(t.sooted?128:0)|
+          ((t.frostUntil||0)>state.time?256:0)|(t.fixed?512:0));
+        take(t.furnitureId);take(t.fixtureId);take(t.zone);take(t.homeColor);take(t.homeRoom);take(t.homeTerrain);
+        take(t.generatorId);take(t.slope);take(t.rockWing);take(t.buildMaterial);
+      },true);
+      const globalKey=JSON.stringify([map.cols,map.rows,fd?.c??3,fd?.w??2,state.unlockedWings,
+        staticRooms.map(r=>[r.id,r.c,r.r,r.w,r.h]),map.bedroomLayoutRevision||0,map.residenceRevision||0,
+        bed?[bed.c,bed.r,bed.w,bed.h]:null,gameLocale]);
+      const backdropKey=globalKey+":"+snapshot.revision;
+      drawCachedWorldDecor(g,"worldBackdrop",backdropKey,(p,extra,v,patchBounds)=>{
+        const paintBounds=patchBounds||bounds;
+        drawOuterCavernSurround(p,map,T);
+        paintFloor(p,1,0,paintBounds);
+        paintWallDropShadows(p,paintBounds);
+        paintMasonryWalls(p,false,0,paintBounds);
+        window.drawHomeInterior(p,{...state,map:{...map,homeRooms:staticRooms}},cam.zoom,{skipStandingProps:true,skipHoard:true});
+        paintMasonryWalls(p,true,0,paintBounds);
+      },view,{snapshot,globalKey});      drawMasonryWalls(false);
     }
 
     // Sealed Wing Expansion Blueprint Callouts (readable across zoom levels)
@@ -2795,14 +2885,14 @@
       }
       const hc = DMap.worldToCell(hoverWorld.x, hoverWorld.y);
       const hCell = DMap.getCell(map, hc.c, hc.r);
-      if (hCell && mode!=='build_door_h' && mode!=='build_door_v') {
+      if (hCell && mode!=='build_door_h' && mode!=='build_door_v' && !(mode==='repair_structure'&&repairDraft)) {
         const hx = hc.c * T, hy = hc.r * T;
         const stoneSite=mode==="build_toy_stone"?Sim.inspectToyStoneSite(state,hoverWorld.x,hoverWorld.y):null;
         const pistonSite=mode==="build_toy_piston"?Sim.inspectToyPistonSite(state,hoverWorld.x,hoverWorld.y):null;
         const beltSite=mode==="build_toy_belt"?Sim.inspectToyConveyorSite(state,hoverWorld.x,hoverWorld.y):null;
         const wallMaterial=({demolish:"demolish",build_wall:"stone",build_barricade:"wood"})[mode];
         const wallSite=mode==="move_structure"?(structureMoveSource?Sim.structureMovePlan(state,structureMoveSource,hoverWorld.x,hoverWorld.y):Sim.structureMoveTarget(state,hoverWorld.x,hoverWorld.y)):mode==="demolish"?demolitionTarget(hoverWorld.x,hoverWorld.y):wallMaterial?Sim.inspectWallSite(state,hoverWorld.x,hoverWorld.y,wallMaterial):null;
-        const canEdit = wallSite?wallSite.ok:pistonSite?pistonSite.ok:beltSite?beltSite.ok:mode==="build_generator"?Boolean(hCell.geothermalSite||hCell.generatorId):stoneSite?stoneSite.ok:!hCell.fixed;
+        const canEdit = mode==="repair_structure"?true:wallSite?wallSite.ok:pistonSite?pistonSite.ok:beltSite?beltSite.ok:mode==="build_generator"?Boolean(hCell.geothermalSite||hCell.generatorId):stoneSite?stoneSite.ok:!hCell.fixed;
         g.strokeStyle = canEdit ? "#52d697" : "#ef665b";
         g.fillStyle = canEdit ? "rgba(82, 214, 151, 0.18)" : "rgba(239, 102, 91, 0.18)";
         g.lineWidth = 3.5;
@@ -2818,7 +2908,7 @@
           if(wallSite?.action==="furniture")label="拆除家具并回收材料";
           else if(mode==="demolish")label=wallSite.label;
           else if(mode==="move_structure")label=structureMoveSource?tr("点击放置","Place here"):tr("点击选择","Select object");
-          else if(mode==="repair_structure")label=tr("点击修理","Repair");
+          else if(mode==="repair_structure")label=tr("点击 / 拖拽修理","Click / Drag to Repair");
           else if (["build_wall","build_barricade"].includes(mode)) label = mode==="build_barricade"?`🪵 木障 · ${wallSite?.brickCost??3}建材`: `🧱 石墙 · ${wallSite?.brickCost??3}建材${wallSite?.goldCost?`+${wallSite.goldCost}金`:""}`;
           else if (mode === "build_gate_a") label = "🚪 放置/切换 A闸门";
           else if (mode === "build_gate_b") label = "🚪 放置/切换 B闸门";
@@ -3351,7 +3441,7 @@
     if(state.homeLevel&&window.drawHomeStandingProps){
       const rawGold=Number.isFinite(state.gold)?Math.max(0,Math.floor(state.gold)):0;
       const goldBucket=rawGold<=0?0:rawGold<200?Math.max(10,Math.round(rawGold/20)*20):rawGold<1000?Math.round(rawGold/60)*60:rawGold<4000?Math.round(rawGold/180)*180:Math.round(rawGold/350)*350;
-      const furnitureKey=JSON.stringify([map.wallsVersion,goldBucket,DMap.getVaultFloor(map,state.gates).key,
+      const furnitureKey=JSON.stringify([goldBucket,DMap.getVaultFloor(map,state.gates).surfaceKey,
         map.homeFurniture.map(f=>[f.id,f.type,f.c,f.r,f.w,f.h,f.facing,!!f.removed,!!f.charred,!!f.extinguished,f.hp<=0?0:f.hp<f.maxHp*.65?1:f.hp<f.maxHp?2:3])]);
       drawCachedWorldDecor(g,'furniture',furnitureKey,p=>window.drawHomeFurniture(p,state,T));
       window.drawHomeStandingProps(g,state,T,{skipFurniture:true});
@@ -4794,6 +4884,14 @@
       if(f){g.save();g.strokeStyle='#e8ce86';g.lineWidth=3/cam.zoom;g.setLineDash(f.removed?[12,8]:[]);g.strokeRect(f.c*T+4,f.r*T+4,f.w*T-8,f.h*T-8);g.setLineDash([]);g.fillStyle='#f4dca5';g.font=`bold ${14/cam.zoom}px Microsoft YaHei,sans-serif`;g.textAlign='center';g.fillText((globalThis.GameI18n?.text || (text=>text))(`${f.name} · ${furnitureCondition(f)}`), (f.c+f.w/2)*T,f.r*T-12/cam.zoom);g.restore();}
     }
     if(state.homeLevel) drawHomeAmbientLighting(g, map, T);
+    if(repairDraft&&mode==="repair_structure"&&state.phase==="prep"&&repairDraft.state===state){
+      const box=repairAreaBounds(repairDraft,hoverWorld);
+      g.save();g.fillStyle="rgba(82,214,151,.22)";g.strokeStyle="#8fffc7";g.lineWidth=3/cam.zoom;
+      g.fillRect(box.x,box.y,box.w,box.h);g.strokeRect(box.x,box.y,box.w,box.h);
+      g.font=`bold ${14/cam.zoom}px Microsoft YaHei,sans-serif`;g.textAlign="center";g.fillStyle="#d8ffec";
+      g.fillText(tr("松开左键修理范围内目标","Release to repair targets"),box.x+box.w/2,box.y-8/cam.zoom);
+      g.restore();
+    }
     drawChestLesson(g);
     drawHomeTutorialTarget(g);
     // Selection is a world-space overlay, never buried under mechanism art.
@@ -8477,7 +8575,7 @@
       showToast(tr('该单位已死亡，布防阶段可在右侧清理遗骸','This unit is dead. Clear its remains in the Unit panel during preparation.'),true);syncUI();return;
     }
     if(mode!=="normal"){
-      wallDraft=null;pendingBossStrike=null;
+      wallDraft=null;repairDraft=null;pendingBossStrike=null;
       mode="normal";structureMoveSource=null;selectedChestId=null;warehouseDraft=null;patrolDraft=[];patrolOwner=null;aimingBoulder=false;boulderAnchor=null;syncUI();return;
     }
     if(selectedUnit?.kind==='boss'&&state.phase==='battle'){
@@ -8569,6 +8667,7 @@
   canvas.addEventListener("mousedown", (evt) => {
     cachedCanvasRect = canvas.getBoundingClientRect();
     if (evt.button === 1) {
+      repairDraft=null;
       const { lx, ly } = canvasToLogical(evt);
       dragging = true;
       dragMoved = false;
@@ -8581,6 +8680,15 @@
     if (evt.button !== 0) return;
     const { lx, ly } = canvasToLogical(evt);
     if(workerLab?.active){dragging=true;dragMoved=false;dragStart={x:lx,y:ly,camX:cam.x,camY:cam.y};canvas.classList.add('dragging');return;}
+    if(mode==="repair_structure"){
+      cancelCameraDrag();
+      if(state.phase==="prep"){
+        const p=logicalToWorld(lx,ly);
+        repairDraft={x:p.wx,y:p.wy,lx,ly,state};
+        hoverWorld={x:p.wx,y:p.wy};
+      }
+      evt.preventDefault();return;
+    }
     if(!evt.shiftKey){
       const marker=window.EnemyEdgeIndicators?.hit(enemyEdgeMarkers,lx,ly);
       if(marker&&locateEnemyEdge(marker)){evt.preventDefault();return;}
@@ -8641,6 +8749,10 @@
     const { lx, ly } = canvasToLogical(evt);
     const wPos = logicalToWorld(lx, ly);
     hoverWorld = { x: wPos.wx, y: wPos.wy };
+    if(repairDraft){
+      if(!(evt.buttons&1)||mode!=="repair_structure"||state.phase!=="prep"||repairDraft.state!==state)repairDraft=null;
+      return;
+    }
     if(friendlyDrag)return;
     if(groupingDrag&&Board)Board.moveBox(wPos.wx,wPos.wy);
     if(reflectorDrag){
@@ -8680,6 +8792,14 @@
       const rect=canvas.getBoundingClientRect();if(evt.clientX<rect.left||evt.clientX>rect.right||evt.clientY<rect.top||evt.clientY>rect.bottom)return;
       const hit=pickVisibleActor(wx,wy,{livingOnly:true});const hero=state.heroes.find(h=>h.active&&Math.hypot(h.x-wx,h.y-wy)<34);
       selectedUnit=hit?{kind:hit.kind,id:hit.id}:hero?{kind:'hero',id:hero.id}:null;syncUI();return;
+    }
+    if(repairDraft){
+      const start=repairDraft;repairDraft=null;
+      if(mode!=="repair_structure"||state.phase!=="prep"||start.state!==state)return;
+      const rect=canvas.getBoundingClientRect();
+      if(evt.clientX<rect.left||evt.clientX>rect.right||evt.clientY<rect.top||evt.clientY>rect.bottom)return;
+      applyRepairGesture(start,{x:wx,y:wy},Math.hypot(lx-start.lx,ly-start.ly)>5);
+      return;
     }
     if(wallDraft){
       const start=wallDraft;wallDraft=null;
@@ -8837,11 +8957,6 @@
         const out=Sim.moveHomeStructure(state,structureMoveSource,wx,wy);
         if(out.ok){structureMoveSource=null;saveProgress("移动设施");}else showToast(out.reason,true);
       }
-      syncUI();return;
-    }
-    if(mode==="repair_structure"){
-      const out=state.phase==="prep"?structureRepairTarget(wx,wy)():{ok:false,reason:"战斗中不能修理设施"};
-      if(out.ok)saveProgress("修理设施");else showToast(out.reason,true);
       syncUI();return;
     }
     if(mode==="demolish"){
@@ -9308,7 +9423,7 @@
 
   for(const [id,tool] of [["homeMoveStructure","move_structure"],["homeRepairStructure","repair_structure"]]){
     const b=document.getElementById(id);b.textContent=tool==="move_structure"?tr("移动","Move"):tr("修理","Repair");
-    b.onclick=()=>{if(state.phase!=="prep")return;selectedUnit=null;selectedFurnitureId=null;Board?.clearSelection();boardMouseMode=null;wallDraft=null;warehouseDraft=null;structureMoveSource=null;aimingBoulder=false;boulderAnchor=null;mode=mode===tool?"normal":tool;syncUI();};
+    b.onclick=()=>{if(state.phase!=="prep")return;selectedUnit=null;selectedFurnitureId=null;Board?.clearSelection();boardMouseMode=null;wallDraft=null;repairDraft=null;warehouseDraft=null;structureMoveSource=null;aimingBoulder=false;boulderAnchor=null;mode=mode===tool?"normal":tool;if(mode==="repair_structure")showToast(tr("点击或拖拽框选维修设施与魔偶","Click or drag to repair structures and golems"));syncUI();};
   }
   document.getElementById("homeDemolish").onclick=()=>{selectedUnit=null;selectedFurnitureId=null;Board?.clearSelection();boardMouseMode=null;wallDraft=null;warehouseDraft=null;aimingBoulder=false;boulderAnchor=null;mode=mode==="demolish"?"normal":"demolish";syncUI();};
   document.getElementById("homeRepairWalls").addEventListener("click",()=>{
@@ -13606,7 +13721,7 @@
       if(mode==="aim_direction"||mode==="command_attack"){directedAim=null;mode="normal";syncUI();return;}
       if (modal.classList.contains("open")) modal.classList.remove("open");
       else if (openDrawerSlot) { openDrawerSlot = null; syncSlotReels(); }
-      else { wallDraft=null;if(selectedUnit?.kind==="mechanism_group"){Board.clearSelection();boardMouseMode=null;} inspectorPinned = false; selectedUnit = null; selectedFurnitureId = null; warehouseDraft=null; mode = "normal"; aimingBoulder = false; boulderAnchor = null; pendingLootUid = null; selectedChestId = null; syncUI(); }
+      else { wallDraft=null;repairDraft=null;if(selectedUnit?.kind==="mechanism_group"){Board.clearSelection();boardMouseMode=null;} inspectorPinned = false; selectedUnit = null; selectedFurnitureId = null; warehouseDraft=null; mode = "normal"; aimingBoulder = false; boulderAnchor = null; pendingLootUid = null; selectedChestId = null; syncUI(); }
     } else if (e.code === "Space" && !modalOpen) {
       e.preventDefault();
       if(!e.repeat)toggleTacticalPause();
@@ -13614,7 +13729,7 @@
   });
   window.addEventListener("keyup", (e) => keysDown.delete(e.code));
   function cancelCameraDrag(){dragging=false;dragMoved=false;canvas.classList.remove("dragging");}
-  function releaseCameraInput(){keysDown.clear();cancelCameraDrag();}
+  function releaseCameraInput(){keysDown.clear();repairDraft=null;cancelCameraDrag();}
   // Browser/iframe focus loss can suppress keyup and mouseup events.
   window.addEventListener("blur",releaseCameraInput);
   window.addEventListener("pointercancel",releaseCameraInput);

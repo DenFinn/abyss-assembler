@@ -29,7 +29,16 @@
 🪢坑底受困|🪢 Trapped in Pit
 🌋熔岩灼烧 · 等待救援|🌋 Burning in Lava · Awaiting Rescue
 🕳 坑底待援|🕳 Awaiting Pit Rescue
-🕳 坑边被固定岩壁围死，久候无援的冒险者失去行动能力。|🕳 Rock walls block escape. The stranded adventurer can no longer act.
+冰层封住坑口|Ice Seals Pit Exit
+活塞堵住坑口|Piston Blocks Pit Exit
+破坏活塞 · 救援队友|Breaking Piston to Rescue Ally
+从坑内撬开翻板|Opening Hatch from Below
+从外部撬开翻板|Opening Hatch from Outside
+翻板被撬开|Hatch Forced Open
+💧坑底缺氧|💧 Running Out of Air
+💧溺水|💧 Drowning
+等待坑沿通行|Waiting for a Clear Pit Rim
+🕳 久候无援的冒险者使用应急卷轴撤离。|🕳 A stranded adventurer waited in vain and used an emergency escape scroll.
 🪢攀爬坑沿|🪢 Climbing Pit Edge
 攀出陷坑|Climbing Out of Pit
 🪢放绳救援|🪢 Rope Rescue

@@ -952,7 +952,7 @@
     const gold=vaultGoldBucket(rawGold);
     const floor=window.DungeonMap.getVaultFloor(state.map,state.gates),cells=floor.surfaceCells||floor.cells,mask=floor.surfaceKeys||floor.keys;
     if(!cells.length)return null;
-    const T=state.map.tileSize,key=floor.key+':'+gold;
+    const T=state.map.tileSize,key=floor.surfaceKey+':'+gold;
     if(vaultHoardCache?.key!==key){
       const minC=Math.min(...cells.map(p=>p.c)),minR=Math.min(...cells.map(p=>p.r));
       const maxC=Math.max(...cells.map(p=>p.c)),maxR=Math.max(...cells.map(p=>p.r));

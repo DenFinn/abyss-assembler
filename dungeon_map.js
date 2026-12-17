@@ -781,7 +781,7 @@
   // of actors. Restrict collision candidates to the actual cells touched by
   // the geometry. This keeps exact rectangle collision, gate handling and
   // wall version behavior while avoiding a scan of EVERY wall per query.
-  function visitNearbyObstacles(gates,map,minX,minY,maxX,maxY,visitor,includeMachines=false){
+  function visitNearbyObstacles(gates,map,minX,minY,maxX,maxY,visitor,includeMachines=false,ignorePistons=false){
     const m=resolveMap(map);
     const left=Math.max(0,Math.floor(minX/TILE)-1);
     const top=Math.max(0,Math.floor(minY/TILE)-1);
@@ -795,7 +795,7 @@
         if(visitor({x:c*TILE,y:r*TILE,w:TILE,h:TILE,c,r,cell}))return true;
       }
     }
-    if(pistonLists.get(m)?.length)for(const ob of pistonRects(m)){
+    if(!ignorePistons&&pistonLists.get(m)?.length)for(const ob of pistonRects(m)){
       if(ob.x>maxX||ob.y>maxY||ob.x+ob.w<minX||ob.y+ob.h<minY)continue;
       if(visitor(ob))return true;
     }
@@ -806,7 +806,7 @@
     }
     return false;
   }
-  function isPointWalkable(px, py, radius = 16, gates = null, map = null) {
+  function isPointWalkable(px, py, radius = 16, gates = null, map = null, ignorePistons = false) {
     const bounds=resolveMap(map);
     if (px < TILE + radius || px > bounds.cols*TILE - TILE - radius ||
         py < TILE + radius || py > bounds.rows*TILE - TILE - radius) {
@@ -818,7 +818,7 @@
         if(radius<=0)return pointInRect(px,py,r,0);
         const dx=px-Math.max(r.x,Math.min(r.x+r.w,px)),dy=py-Math.max(r.y,Math.min(r.y+r.h,py));
         return dx*dx+dy*dy<Math.max(0,radius*radius-1e-5);
-      },true);
+      },true,ignorePistons);
   }
 
   function resolveCircleWalls(ent, radius, gates = null, map = null) {
@@ -1279,7 +1279,7 @@
   const vaultFloorCache=new WeakMap();
   function getVaultFloor(map,gates=[]){
     const room=map?.homeRooms?.find(r=>r.id==='vault');
-    if(!room||!map.tiles)return {cells:[],keys:new Set(),key:'none',exposed:true};
+    if(!room||!map.tiles)return {cells:[],keys:new Set(),key:'none',surfaceKey:'none',exposed:true};
     const T=map.tileSize||TILE;
     const signature=[map.wallsVersion,room.c,room.r,room.w,room.h,
       ...gates.filter(g=>g.hp!==0).map(g=>[g.c,g.r,g.w,g.h].join(','))].join(':');
@@ -1307,7 +1307,9 @@
     const cells=surfaceCells.filter(p=>!getCell(map,p.c,p.r).wall)
       .sort((a,b)=>a.r-b.r||a.c-b.c).map(p=>({...p,x:(p.c+.5)*T,y:(p.r+.5)*T}));
     const keys=new Set(cells.map(p=>p.c+','+p.r));
-    const floor={cells,keys,surfaceCells,surfaceKeys:new Set(surfaceCells.map(p=>p.c+','+p.r)),exposed,key:signature+':'+cells.map(p=>p.c+','+p.r).join(';')};
+    // Rendering depends on the actual treasury surface, not unrelated topology versions.
+    const surfaceIds=surfaceCells.map(p=>p.c+','+p.r);
+    const floor={cells,keys,surfaceCells,surfaceKeys:new Set(surfaceIds),surfaceKey:T+':'+surfaceIds.join(';'),exposed,key:signature+':'+cells.map(p=>p.c+','+p.r).join(';')};
     vaultFloorCache.set(map.tiles,{signature,floor});return floor;
   }
 

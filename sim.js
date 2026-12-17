@@ -219,7 +219,7 @@
     { id: "t_boulder", name: "🪨 定向滚石炮",   cost: 26, power: 2, unlockStage: 1, directional: true,  radius: 74, cd: 8.5, desc: "发射可回收的石球。冷却8.5秒。" },
     { id: "t_mimic", name: "🎁 宝箱怪陷阱", cost: 100, power: 0, unlockStage: 1, directional: false, radius: 48, cd: 0, maxHp:60, desc: "开箱触发，每1.2秒咬击12点钝伤。宝箱形态免疫电击；两种形态均受火焰和物理伤害。" },
     { id: "t_shock",   name: "⚡ 电陷阱", cost: 100, power: 4, unlockStage: 3, directional: false, radius: 92, cd: 0, desc: "每秒8点电伤并麻痹；积水导电随距离衰减，冻结积水仅弱导电。手动接通时短暂强电失能；同一目标4秒内不可重复电控。" },
-    { id: "t_trapdoor",name: "🚪 翻板陷坑",cost: 38, power: 1, unlockStage: 2, directional: false, radius: 46, cd: 0, desc: "坠落：15%最大生命钝伤；尖刺：额外25%穿刺；熔岩：每0.65秒9点火伤。" },
+    { id: "t_trapdoor",name: "🚪 翻板陷坑",cost: 38, power: 1, unlockStage: 2, directional: false, radius: 46, cd: 0, desc: "坠落：15%最大生命钝伤；尖刺：额外25%穿刺；熔岩：每0.65秒9点火伤。积水缓冲坠落；盖板或冰层封住坑口时，长期缺氧的冒险者可能溺水。受困者可打开盖板自救，同队也可使用绳索施救。" },
     { id: "t_frost_bomb",name: "❄️ 寒霜炸弹",cost: 30, power: 1, unlockStage: 2, directional: false, radius: 144, cd: 9.0, maxHp: 55, desc: "冻结1.5格内单位与积水；可被高阶近战击回。冷却9秒。" },
     { id: "t_faucet", name: "🚰 水龙头", cost: 22, power: 0, unlockStage: 1, directional: false, radius: 56, cd: 0, maxHp: 45, desc: "持续放水。" }  ];
 
@@ -11167,7 +11167,10 @@
   }
   function pitChemistry(state,tr,dt){
     const b=tr.bottomFluid||(tr.bottomFluid={water:0,ice:0,charge:0,cooled:0,meltLock:0});
-    for(const k of ["water","charge","cooled","meltLock"])b[k]=Math.max(0,(b[k]||0)-dt);
+    // A closed/ice-covered reservoir loses water more slowly than an
+    // exposed one. Charge and other elemental durations stay unchanged.
+    const sealed=tr.pitStage!=="open"||iceSupportsPit(state,tr);
+    for(const k of ["water","charge","cooled","meltLock"])b[k]=Math.max(0,(b[k]||0)-dt*(k==="water"&&sealed?.25:1));
     if(b.chargeSources){
       if(!b.charge)delete b.chargeSources;
       else if(dt>0)for(const id in b.chargeSources){const s=b.chargeSources[id];s.left-=dt;if(s.left<=0)delete b.chargeSources[id];}
@@ -11419,6 +11422,7 @@
   function stepMonsterPitState(state,m,dt){
     const pit=m.pitState;if(!pit)return false;
     m.vx=0;m.vy=0;
+    if(!(state.traps||[]).some(t=>t.id===pit.id)){m.pitState=null;return false;}
     if(tickPitElementExposure(state,m,pit,dt,true))return true;
     if(pit.phase==="fall"){
       pit.remaining-=dt;m.orderStatus="🕳魔偶下坠";
@@ -11443,14 +11447,18 @@
       pit.remaining-=dt;pit.waiting=(pit.waiting||0)+dt;
       m.orderStatus=pit.floor==="lava"?"🌋熔岩坑底灼烧":"🕳坑底受困";
       const tr=state.traps.find(t=>t.id===pit.id);
+      if(iceSupportsPit(state,tr)){m.orderStatus="冰层封住坑口";pit.remaining=Math.max(.1,pit.remaining);pit.waiting=0;return true;}
+      if(pitMouthPiston(state,tr,m)){m.orderStatus="活塞堵住坑口";pit.remaining=Math.max(.1,pit.remaining);pit.waiting=0;pit.lidWork=0;return true;}
       if(pitCoverStone(state,tr)||pitClimbStone(state,m,tr)){m.orderStatus="坑口被圆石堵住";pit.remaining=Math.max(.1,pit.remaining);pit.waiting=0;return true;}
       if(pit.remaining<=0){
         const tr=state.traps.find(t=>t.id===pit.id),target=tr&&pitClimbTarget(state,m,tr);
         if(!target){
           if(tr&&pitClimbTarget(state,m,tr,true)){pit.waiting=0;pit.remaining=.5;m.orderStatus="坑沿被圆石堵住";return true;}
+          if(pitHasPotentialRim(state,m,tr)){pit.waiting=0;pit.remaining=.5;m.orderStatus="等待坑沿通行";return true;}
           if(pit.waiting>=10){applyDamageToMonster(state,m,m.bodyHp+3,"body");m.pitState=null;}
           else pit.remaining=.5;
         }else{
+          if(!preparePitExit(state,tr,pit,dt)){m.orderStatus="从坑内撬开翻板";return true;}
           pit.phase="climb";pit.remaining=.95;pit.target=target;
           pit.startX=m.x;pit.startY=m.y;
         }
@@ -11460,8 +11468,8 @@
     if(pit.phase==="climb"){
       if(tickLavaPitExposure(state,m,pit,dt,true))return true;
       const tr=state.traps.find(t=>t.id===pit.id);
-      if(pitCoverStone(state,tr)||pitClimbStone(state,m,tr,pit.target)){
-        m.x=pit.x;m.y=pit.y;pit.phase="trapped";pit.remaining=.8;pit.waiting=0;m.orderStatus="坑口被圆石堵住";return true;
+      if(tr?.pitStage!=="open"||iceSupportsPit(state,tr)||!pitRimReachable(state,m,tr,pit.target,false,false,true)){
+        m.x=pit.x;m.y=pit.y;pit.phase="trapped";pit.remaining=.8;pit.waiting=0;m.orderStatus="等待坑沿通行";return true;
       }
       pit.remaining=Math.max(0,pit.remaining-dt);
       const f=1-pit.remaining/.95,nx=pit.startX+(pit.target.x-pit.startX)*f,
@@ -11563,6 +11571,32 @@
     tr.pitStage=null;tr.pitTimer=0;tr.flash=0;tr.manualActive=false;
     return true;
   }
+  // An intact lid is a real obstruction. A survivor can unfasten it
+  // from the inside; a rescuer can open it from the rim. Neither operation
+  // changes the player's selected automatic/manual switch mode.
+  const PIT_SELF_LID_SECONDS=.95,PIT_RESCUE_LID_SECONDS=.65;
+  function pitExitBusy(state,tr){
+    const inside=a=>a?.pitState?.id===tr.id&&a.pitState.phase==="climb";
+    if((state.heroes||[]).some(a=>a.active&&!a.ko&&a.hp>0&&inside(a))||
+       (state.monsters||[]).some(a=>a.bodyHp>0&&inside(a))||
+       state.prepScout?.hp>0&&inside(state.prepScout))return true;
+    return (state.heroes||[]).some(a=>a.active&&!a.ko&&a.hp>0&&a.ropeRescue?.phase==="lower"&&
+      (state.heroes||[]).some(v=>v.id===a.ropeRescue.targetId&&v.hp>0&&v.pitState?.id===tr.id&&v.pitState.phase==="trapped"));
+  }
+  function pushPitLidOpen(state,tr){
+    tr.pitStage="open";tr.pitTimer=Math.max(1.4,tr.pitTimer||0);
+    tr.manualActive=tr.controlMode==="manual"&&tr.manualLatched===true&&tr.powered!==false;
+    tr.flash=Math.max(.4,tr.flash||0);
+    pitChemistry(state,tr,0);spawnWaterSplash(state,tr.x,tr.y,.95);emitSfx(state,"gateShift");
+    addFloatText(state,tr.x,tr.y-52,"翻板被撬开","#edbf83",1.1);
+  }
+  function preparePitExit(state,tr,pit,dt){
+    if(tr.pitStage==="open"){pit.lidWork=0;tr.pitTimer=Math.max(1.2,tr.pitTimer||0);return true;}
+    if(tr.pitStage==="windup")return false;
+    pit.lidWork=(pit.lidWork||0)+dt;
+    if(pit.lidWork+1e-9<PIT_SELF_LID_SECONDS)return false;
+    pit.lidWork=0;pushPitLidOpen(state,tr);return true;
+  }
   function tickMechanicalPit(state,tr,dt){
     if(!IS_PIT_TRAP(tr.type)||!tr.pitStage)return;
     // A group assignment can convert an automatic windup into an idle manual hatch.
@@ -11577,7 +11611,7 @@
     }
     if(tr.pitStage==="open"){
       catchPitOccupants(state,tr,dt);
-      if(tr.pitTimer<=0&&!tr.manualActive){tr.pitStage=null;spawnWaterSplash(state,tr.x,tr.y,0.95);}
+      if(tr.pitTimer<=0&&!tr.manualActive&&!pitExitBusy(state,tr)){tr.pitStage=null;spawnWaterSplash(state,tr.x,tr.y,0.95);}
     }
   }
   function pitCoverStone(state,trap){
@@ -11590,23 +11624,56 @@
     return (state.boulders||[]).find(b=>b.life>0&&b.radius*2>DMap.TILE-8&&!b.airborne&&!b.pitState&&!b.docked&&!b.ceilingRailId&&
       segmentCircleEntry(trap.x,trap.y,target?.x??trap.x,target?.y??trap.y,b.x,b.y,b.radius+(actor.radius||18))!==null)||null;
   }
+  // An extended head can occupy the actual emergence space of a body
+  // in a pit. Use the same contact geometry as the motor's real stroke;
+  // a powered but retracted head, a partial stroke outside the body, and
+  // a destroyed base are not solid covers.
+  function pitMouthPiston(state,trap,actor,pistons=state.toyPistons||[]){
+    if(!trap)return null;
+    const at={x:trap.x,y:trap.y,radius:(actor?.radius||18)+3};
+    return pistons.find(p=>{
+      if(!livePiston(state,p)||!(p.extension>0))return false;
+      const contact=pistonContact(p,at);
+      return contact!=null&&contact<48+32*Math.min(1,p.extension)-1e-5;
+    })||null;
+  }
+  function pitRimReachable(state,h,trap,q,ignoreStones=false,ignoreTemporary=false,committedClimb=false){
+    if(!trap||!q)return false;
+    const p=DMap.worldToCell(q.x,q.y),cell=DMap.getCell(state.map,p.c,p.r),shaft=pitAt(state,q.x,q.y);
+    if(!cell||cell.wall||!ignoreTemporary&&pitMouthPiston(state,trap,h))return false;
+    // Do not choose an already-open shaft. A hatch sprung under a
+    // committed climb may still catch the actor as they reach the rim.
+    if(!ignoreTemporary&&!committedClimb&&shaft?.integrity!==0&&shaft?.pitStage==="open"&&!iceSupportsPit(state,shaft))return false;
+    const nav=ignoreTemporary?{...state,gates:[]}:state;
+    return DMap.isPointWalkable(q.x,q.y,h.radius+3,nav.gates,nav.map,ignoreTemporary)&&
+      (ignoreStones||!pitCoverStone(state,trap)&&!pitClimbStone(state,h,trap,q))&&
+      groundSweepClear(nav,trap.x,trap.y,q.x,q.y,h.radius,false,ignoreTemporary);
+  }
+  function pitHasPotentialRim(state,h,trap){
+    if(!trap)return false;
+    const p=DMap.worldToCell(trap.x,trap.y);
+    return [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>
+      pitRimReachable(state,h,trap,DMap.cellToWorld(p.c+dx,p.r+dy),true,true));
+  }
   function pitClimbTarget(state,h,trap,ignoreStones=false,safeRoute=null){
     if(!ignoreStones&&(pitCoverStone(state,trap)||pitClimbStone(state,h,trap)))return null;
     const p=DMap.worldToCell(trap.x,trap.y);
+    let best=null,bestRisk=Infinity;
     for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]]){
-      const cell=DMap.getCell(state.map,p.c+dx,p.r+dy);
-      if(!cell||cell.wall||["spikes","ember"].includes(cell.zone))continue;
-      const q=DMap.cellToWorld(p.c+dx,p.r+dy);
-      if(pitAt(state,q.x,q.y)?.pitStage==="open")continue;
-      if(!DMap.isPointWalkable(q.x,q.y,h.radius+3,state.gates,state.map))continue;
-      if((!ignoreStones&&pitClimbStone(state,h,trap,q))||!groundSweepClear(state,trap.x,trap.y,q.x,q.y,h.radius))continue;
-      const hazard=h.knownHazards?.[`${p.c+dx},${p.r+dy}`];
-      if(hazard)continue;
+      const c=p.c+dx,r=p.r+dy,cell=DMap.getCell(state.map,c,r),q=DMap.cellToWorld(c,r);
+      if(!pitRimReachable(state,h,trap,q,ignoreStones))continue;
+      // Intel is a preference, not a solid wall: a remembered CLOSED trap
+      // can be a perfectly valid rim. Prefer a clear rim to a live hazard.
+      const shaft=pitAt(state,q.x,q.y);
+      const liveFloor=!(cell.bridgeLife>0)&&!(shaft&&shaft.integrity!==0)&&["spikes","ember"].includes(cell.zone);
+      const liveSpikes=(state.traps||[]).some(t=>t.type==="t_spikes"&&!isPitBottomSpike(state,t)&&onPitTile(q,t)&&spikeIsLive(state,t));
+      const risk=(liveFloor||liveSpikes?100:0)+(h.knownHazards?.[`${c},${r}`]?1:0);
+      if(risk>=bestRisk)continue;
       if(safeRoute&&!DMap.findCellPath(q.x,q.y,safeRoute.goal.x,safeRoute.goal.y,state.gates,state.map,false,
         h.knownHazards,safeRoute.blocked,h.raidFamiliarity).length)continue;
-      return q;
+      best=q;bestRisk=risk;
     }
-    return null;
+    return best;
   }
   function heroPitClimbTarget(state,h,trap){
     if(state.homeLevel&&state.phase==="battle"&&
@@ -11628,12 +11695,67 @@
     // Unknown traps or a true choke point still carry the normal risk.
     return pitClimbTarget(state,h,trap);
   }
+  // The liquid reservoir is independent of the cover. With the lid open
+  // and no ice seal a trapped adventurer can surface. Long immersion in
+  // a sealed, flooded shaft can eventually exhaust their breath.
+  const PIT_BREATH_SECONDS=30,PIT_DROWN_INTERVAL=1;
+  function tickPitDrowning(state,h,pit,tr,dt){
+    const sealed=tr&&(tr.pitStage!=="open"||iceSupportsPit(state,tr));
+    if(!tr?.waterFilled||!sealed||h.reclaimedGolem||pit.phase==="fall"){
+      pit.submergedTime=0;pit.drownAcc=0;return false;
+    }
+    if(pit.phase!=="trapped")return false;
+    pit.submergedTime=(pit.submergedTime||0)+dt;
+    if(pit.submergedTime<PIT_BREATH_SECONDS)return false;
+    pit.drownAcc=(pit.drownAcc||0)+dt;
+    while(pit.drownAcc+1e-9>=PIT_DROWN_INTERVAL){
+      pit.drownAcc=Math.max(0,pit.drownAcc-PIT_DROWN_INTERVAL);
+      const amount=Math.max(2,Math.ceil(h.maxHp*.05));
+      damageHero(state,h,amount,pit.x,pit.y,0,true,"drown",null,{origin:"environment"});
+      addFloatText(state,h.x,h.y-47,"💧溺水","#8ad7ef",.9);
+      if(h.ko||h.hp<=0){h.pitState=null;return true;}
+    }
+    return false;
+  }
+  function pitHeroClimbDisabled(state,h){
+    return (h.frozenUntil||0)>state.time||(h.petrifiedUntil||0)>state.time||
+      (h.toppledUntil||0)>state.time||h.shortCircuit>0||h.electricLock>0||
+      h.scoutFrozen>0||h.scoutParalyzed>0||heroFrozen(h,"hands")||heroFrozen(h,"feet");
+  }
+  // A conscious adventurer gives climbing and allies a real chance first.
+  // The emergency scroll is the existing retreat mechanism, not fall damage.
+  const PIT_SCROLL_WAIT_SECONDS=40,PIT_SCROLL_RESCUE_GRACE=6;
+  function tryPitEmergencyScroll(state,h,pit,tr){
+    if((pit.scrollWait||0)+1e-9<PIT_SCROLL_WAIT_SECONDS||
+      h.stunned>0||h.paralyzed>0||h.shortCircuit>0||h.electricLock>0||
+      (h.frozenUntil||0)>state.time||(h.petrifiedUntil||0)>state.time||
+      (h.toppledUntil||0)>state.time||h.scoutFrozen>0||h.scoutParalyzed>0||heroFrozen(h,"hands"))return false;
+    if(pit.scrollWait<PIT_SCROLL_WAIT_SECONDS+PIT_SCROLL_RESCUE_GRACE&&h.squadId){
+      const blocker=pitMouthPiston(state,tr,h);
+      const help=state.heroes.some(a=>a!==h&&a.active&&!a.ko&&!a.escaped&&a.hp>0&&a.squadId===h.squadId&&
+        (activeRopeRescue(state,a,h)||(blocker&&a.pistonAttackId===blocker.id&&
+          a.actionLabel==="破坏活塞 · 救援队友"&&state.time-(a.lastBreachProgressAt??-999)<3)));
+      if(help)return false;
+    }
+    const lost=h.carryingLoot||(h.vaultGold>0?{chestName:h.vaultGold+"金财宝",gold:h.vaultGold}:null);
+    h.pitState=null;h.retreating=true;h.retreatReason="pit_entrapment";
+    h.actionLabel="受阻 · 卷轴撤离";
+    addLog(state,"🕳 久候无援的冒险者使用应急卷轴撤离。");
+    addFloatText(state,h.x,h.y-34,h.actionLabel,"#ffb86c");
+    // Report while still conscious so ordinary scroll cargo/intel rules apply.
+    reportGuildDeparture(state,h,"scroll");
+    if(state.homeLevel&&lost&&h.guildMission==="seek_treasure")loseTreasuryOnEscape(state,h,true);
+    h.escaped=true;
+    return true;
+  }
   function stepHeroPitState(state,h,dt){
     const pit=h.pitState;
     if(!pit)return false;
     h.vx=0;h.vy=0;
     if(tickPitElementExposure(state,h,pit,dt,false))return true;
     const tr=state.traps.find(t=>t.id===pit.id&&t.type===pit.type);
+    if(!tr){h.pitState=null;return false;}
+    if(tickPitDrowning(state,h,pit,tr,dt))return true;
     if(pit.phase==="fall"){
       pit.remaining-=dt;h.actionLabel="🕳 下坠中";
       if(pit.remaining<=0){
@@ -11662,20 +11784,22 @@
     }
     if(pit.phase==="trapped"){
       if(tickLavaPitExposure(state,h,pit,dt,false))return true;
+      h.actionLabel=pitFloor(state,tr)==="lava"?"🌋熔岩灼烧 · 等待救援":pit.submergedTime>=PIT_BREATH_SECONDS?"💧坑底缺氧":"🕳 坑底待援";
+      pit.scrollWait=(pit.scrollWait||0)+dt;
+      if(pitHeroClimbDisabled(state,h)){tryPitEmergencyScroll(state,h,pit,tr);return true;}
       pit.remaining-=dt;pit.waiting=(pit.waiting||0)+dt;
-      h.actionLabel=pit.floor==="lava"?"🌋熔岩灼烧 · 等待救援":"🕳 坑底待援";
-      if(pitCoverStone(state,tr)||pitClimbStone(state,h,tr)){h.actionLabel="坑口被圆石堵住";pit.remaining=Math.max(.1,pit.remaining);pit.waiting=0;return true;}
+      if(iceSupportsPit(state,tr)){h.actionLabel=pit.submergedTime>=PIT_BREATH_SECONDS?"💧坑底缺氧":"冰层封住坑口";pit.remaining=Math.max(.1,pit.remaining);pit.waiting=0;tryPitEmergencyScroll(state,h,pit,tr);return true;}
+      if(pitMouthPiston(state,tr,h)){h.actionLabel="活塞堵住坑口";pit.remaining=Math.max(.1,pit.remaining);pit.waiting=0;pit.lidWork=0;tryPitEmergencyScroll(state,h,pit,tr);return true;}
+      if(pitCoverStone(state,tr)||pitClimbStone(state,h,tr)){h.actionLabel="坑口被圆石堵住";pit.remaining=Math.max(.1,pit.remaining);pit.waiting=0;tryPitEmergencyScroll(state,h,pit,tr);return true;}
       if(pit.remaining<=0){
         const target=tr&&heroPitClimbTarget(state,h,tr);
         if(!target){
-          if(tr&&pitClimbTarget(state,h,tr,true)){pit.waiting=0;pit.remaining=.5;h.actionLabel="坑沿被圆石堵住";return true;}
-          // No exit means physical entrapment; existing scroll rules handle
-          // eventual escape, never an instant free teleport from the hole.
-          if(pit.waiting>=10){
-            h.pitState=null;damageHero(state,h,h.maxHp+3,pit.x,pit.y,0,true,"fatal");
-            addLog(state,"🕳 坑边被固定岩壁围死，久候无援的冒险者失去行动能力。");
-          }else pit.remaining=.5;
+          if(tr&&pitClimbTarget(state,h,tr,true)){pit.waiting=0;pit.remaining=.5;h.actionLabel="坑沿被圆石堵住";}
+          else if(pitHasPotentialRim(state,h,tr)){pit.waiting=0;pit.remaining=.5;h.actionLabel="等待坑沿通行";}
+          else {pit.remaining=.5;h.actionLabel="等待坑沿通行";}
+          tryPitEmergencyScroll(state,h,pit,tr);
         }else{
+          if(!preparePitExit(state,tr,pit,dt)){h.actionLabel="从坑内撬开翻板";if(tr.pitStage==="windup")tryPitEmergencyScroll(state,h,pit,tr);return true;}
           pit.phase="climb";pit.target=target;pit.remaining=.95;
           pit.startX=h.x;pit.startY=h.y;
         }
@@ -11684,8 +11808,8 @@
     }
     if(pit.phase==="climb"){
       if(tickLavaPitExposure(state,h,pit,dt,false))return true;
-      if(pitCoverStone(state,tr)||pitClimbStone(state,h,tr,pit.target)){
-        h.x=pit.x;h.y=pit.y;pit.phase="trapped";pit.remaining=.8;pit.waiting=0;h.actionLabel="坑口被圆石堵住";return true;
+      if(tr?.pitStage!=="open"||pitHeroClimbDisabled(state,h)||iceSupportsPit(state,tr)||!pitRimReachable(state,h,tr,pit.target,false,false,true)){
+        h.x=pit.x;h.y=pit.y;pit.phase="trapped";pit.remaining=.8;pit.waiting=0;h.actionLabel="等待坑沿通行";return true;
       }
       pit.remaining=Math.max(0,pit.remaining-dt);
       const f=1-pit.remaining/.95;
@@ -11722,7 +11846,7 @@
     const distance=Math.hypot(h.x-target.x,h.y-target.y);
     if(distance<36||distance>150||!DMap.hasLineOfSight(h.x,h.y,target.x,target.y,state.gates,state.map))return false;
     const trap=state.traps.find(t=>t.id===pit.id);
-    return !pitCoverStone(state,trap)&&!pitClimbStone(state,target,trap);
+    return !!trap&&!onPitTile(h,trap)&&!iceSupportsPit(state,trap)&&!pitMouthPiston(state,trap,target)&&!pitCoverStone(state,trap)&&!pitClimbStone(state,target,trap);
   }
   function activeRopeRescue(state,h,target){
     const rope=h.ropeRescue;
@@ -11739,10 +11863,20 @@
     if(rope){
       const target=state.heroes.find(a=>a.id===rope.targetId);
       if(!activeRopeRescue(state,h,target)){h.ropeRescue=null;return false;}
+      const trap=state.traps.find(t=>t.id===target.pitState.id);
+      if(trap.pitStage!=="open"){
+        if(rope.phase!=="open"){rope.phase="open";rope.remaining=PIT_RESCUE_LID_SECONDS;}
+        h.actionLabel="从外部撬开翻板";
+        rope.remaining-=dt*heroDreadRate(h);
+        if(rope.remaining<=0){pushPitLidOpen(state,trap);rope.phase="lower";rope.remaining=1.25;}
+        return true;
+      }
+      if(rope.phase!=="lower"){rope.phase="lower";rope.remaining=1.25;}
       rope.remaining-=dt*heroDreadRate(h);h.actionLabel="🪢放绳救援";
       if(rope.remaining<=0){
         h.ropeRescue=null;
         h.charges.rescue_rope--;
+        trap.pitTimer=Math.max(1.5,trap.pitTimer||0);
         target.pitState.ropeAssisted=true;
         target.pitState.remaining=Math.min(.35,target.pitState.remaining);
         addFloatText(state,target.x,target.y-48,"🪢队友垂绳!","#9fe4ba",1.4);
@@ -11757,7 +11891,8 @@
     // One rescuer per victim, not per squad. Drop stale assignments before
     // taking over so an interrupted rescuer cannot resume alongside us.
     for(const m of state.heroes)if(m!==h&&m.ropeRescue?.targetId===victim.id)m.ropeRescue=null;
-    h.ropeRescue={targetId:victim.id,x:h.x,y:h.y,remaining:1.25,startedAt:state.time};
+    const trap=state.traps.find(t=>t.id===victim.pitState.id),open=trap.pitStage==="open";
+    h.ropeRescue={targetId:victim.id,x:h.x,y:h.y,phase:open?"lower":"open",remaining:open?1.25:PIT_RESCUE_LID_SECONDS,startedAt:state.time};
     h.actionLabel="🪢准备救援绳";
     return true;
   }
@@ -11890,7 +12025,9 @@
     tr.controlMode="manual";tr.manualLatched=!!on;tr.manualPulse=false;tr.cd=0;
     if(!on){
       tr.manualActive=false;
-      if(!cancelPitWindup(tr)&&tr.pitStage==="open"){tr.pitStage=null;tr.pitTimer=0;spawnWaterSplash(state,tr.x,tr.y,0.95);}
+      if(!cancelPitWindup(tr)&&tr.pitStage==="open"&&!pitExitBusy(state,tr)){tr.pitStage=null;tr.pitTimer=0;spawnWaterSplash(state,tr.x,tr.y,0.95);}
+    }else if(tr.pitStage==="open"){
+      tr.manualActive=true;
     }else if(!tr.pitStage){
       tr.manualActive=true;tr.triggerCount=(tr.triggerCount||0)+1;
       tr.pitStage="windup";tr.pitTimer=.45;tr.flash=.48;emitSfx(state,"gateShift");
@@ -12236,7 +12373,10 @@
         }else endManualTrap(tr);
         continue;
       }
-      if(tr.manualActive&&(!latched||tr.powered===false||tr.integrity===0))endManualTrap(tr);
+      if(tr.manualActive&&(!latched||tr.powered===false||tr.integrity===0)){
+        if(IS_PIT_TRAP(tr.type)&&tr.pitStage==="open"&&pitExitBusy(state,tr))tr.manualActive=false;
+        else endManualTrap(tr);
+      }
 
 
       if(IS_PIT_TRAP(tr.type)&&tr.pitStage){
@@ -12547,12 +12687,20 @@
     // route, or the hero has just escaped a hit, attack the visible base from
     // a reachable adjacent position instead of endlessly repeating entry.
     // A safe rest does not require breaking the wall on the future mission route.
-    if(!urgent&&state.guildSquads?.some(s=>s.id===h.squadId&&s.rest)){h.pistonAttackId=null;return false;}
+    // A visible/known active head obstructing a living squadmate is a
+    // legitimate demolition target, even when the mission route bypasses
+    // it. Use ordinary approach, reach, visibility and wall damage below.
+    const rescueTarget=h.squadId&&!h.retreating&&known.find(p=>(state.heroes||[]).some(v=>{
+      if(v===h||v.squadId!==h.squadId||v.ko||v.hp<=0||v.escaped||v.pitState?.phase!=="trapped")return false;
+      const tr=(state.traps||[]).find(t=>t.id===v.pitState.id);
+      return !!pitMouthPiston(state,tr,v,[p]);
+    }));
+    if(!urgent&&!rescueTarget&&state.guildSquads?.some(s=>s.id===h.squadId&&s.rest)){h.pistonAttackId=null;return false;}
     const goal=h.retreating?heroExit(h,state):guildSearchGoal(state,h);
-    let target=urgent?known.find(p=>here.includes(p)):null;
-    if(state.time>=(h.nextPistonRouteCheck||0)){
+    let target=(urgent?known.find(p=>here.includes(p)):null)||rescueTarget||null;
+    if(!target&&state.time>=(h.nextPistonRouteCheck||0)){
       h.nextPistonRouteCheck=state.time+.8;
-      const path=DMap.findCellPath(h.x,h.y,goal.x,goal.y,state.gates,state.map,false,h.knownHazards);
+      const path=Number.isFinite(goal?.x)&&Number.isFinite(goal?.y)?DMap.findCellPath(h.x,h.y,goal.x,goal.y,state.gates,state.map,false,h.knownHazards):[];
       const threatening=known.find(p=>path.slice(1,4).some(q=>q.c===p.c+p.dirX&&q.r===p.r+p.dirY));
       // A safe detour outranks revenge against the machine that just hit us.
       // If no route exists, attack a reachable known piston to open a route.
@@ -12570,7 +12718,7 @@
     const d=Math.hypot(h.x-fx,h.y-fy)||1;
     const visible=DMap.hasLineOfSight(h.x,h.y,fx+(h.x-fx)/d*2,fy+(h.y-fy)/d*2,state.gates,state.map);
     if(near<=40&&visible&&(!here.length||urgent&&(!h.pistonEscape))){
-      h.pistonAttackId=p.id;h.actionLabel="破坏活塞";
+      h.pistonAttackId=p.id;h.actionLabel=rescueTarget===p?"破坏活塞 · 救援队友":"破坏活塞";
       if(h.atkCd<=0&&!heroFrozen(h,"hands")){
         const heavy=h.cls==="breaker"&&h.equippedGear?.includes("hammer");
         const dmg=Math.max(1,Math.round(h.atk*(heavy?1:.4)));
@@ -13113,13 +13261,13 @@
     return null;
   }
   // Continuous ground clearance: check the swept circle, not just its endpoint.
-  function groundSweepClear(state,x,y,nx,ny,radius,stones=false){
+  function groundSweepClear(state,x,y,nx,ny,radius,stones=false,ignorePistons=false){
     const n=Math.max(1,Math.ceil(Math.hypot(nx-x,ny-y)/3));
     const rocks=stones?(state.boulders||[]).filter(b=>b.toy&&b.life>0&&!b.pitState&&!b.airborne&&!b.docked):[];
     let prevX=x,prevY=y;
     for(let i=1;i<=n;i++){
       const px=x+(nx-x)*i/n,py=y+(ny-y)*i/n;
-      if(!DMap.isPointWalkable(px,py,radius,state.gates,state.map))return false;
+      if(!DMap.isPointWalkable(px,py,radius,state.gates,state.map,ignorePistons))return false;
       for(const b of rocks){
         const d=Math.hypot(px-b.x,py-b.y),old=Math.hypot(prevX-b.x,prevY-b.y);
         // A pre-existing overlap may only be resolved outward, never deepened.
@@ -16235,6 +16383,9 @@
         spawnParticles(state,h.x,h.y-20,"#bfefff",10,68);
         h.frozenWasActive=false;h.frozenAt=0;h.frozenPoseT=null;
       }
+      // A falling/trapped actor still has physical and environmental
+      // timers while frozen or hard-controlled; only climbing is inhibited.
+      if(h.pitState&&pitHeroClimbDisabled(state,h)&&stepHeroPitState(state,h,dt))continue;
       if(h._frozenNow||(h.toppledUntil||0)>state.time){
         h.actionLabel=h._frozenNow?"❄冰封冻结":"💫滑倒";
         stepHeroVelocity(state,h,dt);

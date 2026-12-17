@@ -24,7 +24,7 @@ Aldren 主动释放：2.5格内25点钝击魔法伤害并击退；受钝抗、�
 发射可回收的石球。冷却8.5秒。|Launches a retrievable boulder. 8.5s cooldown.
 开箱触发，每1.2秒造成12点钝伤。|Ambushes on opening. 12 blunt damage every 1.2s.
 每秒8点电伤并麻痹。|8 shock damage per second; causes paralysis.
-坠落：15%最大生命钝伤；尖刺：额外25%穿刺；熔岩：每0.65秒9点火伤。|Fall: 15% max HP blunt damage. Spikes: +25% piercing. Lava: 9 fire damage every 0.65s.
+坠落：15%最大生命钝伤；尖刺：额外25%穿刺；熔岩：每0.65秒9点火伤。积水缓冲坠落；盖板或冰层封住坑口时，长期缺氧的冒险者可能溺水。受困者可打开盖板自救，同队也可使用绳索施救。|Fall: 15% max HP blunt damage. Spikes: +25% piercing. Lava: 9 fire damage every 0.65s. Water cushions falls. Adventurers may drown after prolonged immersion under a sealed cover. They can open the hatch or be helped by a squadmate with a rope.
 寒霜炸弹仅冻结单位及积水，不造成伤害。冰弱点敌人冻结更久，冰封时物理攻击触发冰弱点。可被摧毁。|Frost bombs freeze units and standing water without damage. Frost-weak enemies freeze longer and take frost-weakness damage from physical hits while fully frozen. Can be destroyed.
 持续放水。|Releases water continuously.
 会赶往救起【重伤昏迷】的队友，白银起掌握范围治疗，青铜起可学习救护或护佑。|Rescues downed allies. Bronze and above may learn rescue or wards; Silver and above gain area healing.
