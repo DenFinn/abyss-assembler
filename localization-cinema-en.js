@@ -32,7 +32,9 @@
 劫掠归来 · +{{0}} 金币|Raid Complete · +{{0}}g
 归来 {{0}}只 · 战死 {{1}}只 · 未归 {{2}}只 · 守军倒下 {{3}}人|Returned {{0}} · Destroyed {{1}} · Missing {{2}} · Enemy Defenders Down {{3}}
 兵力估值 {{0}} · 估算损失 {{1}} · 估算净收益 {{2}}|Team Value {{0}} · Estimated Loss {{1}} · Estimated Net {{2}}
-夺取财物后撤离。|Withdraw after taking the loot.
+夺取财物后撤离。|Withdraw after taking the loot.龙爪抓住守军并升空，守军正在挣扎。|A clawed golem lifts a struggling defender.
+守军从空中坠落。|A defender falls from the sky.
+
 魔偶撤退。|Golems withdrawing.
 前方魔偶接近财物，迎战守备人员。|The front golem approaches the loot and engages the guards.
 飞行突袭，越过防御设施。|Flying golems bypass the defenses.

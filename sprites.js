@@ -7236,7 +7236,7 @@
   function drawTetheredHero(g,hero,owner,time) {
     const pull=Math.sign(owner.x-hero.x)||1;
     g.save();g.translate(hero.x,hero.y);g.rotate(-pull*.28+Math.sin(time*43)*.09);
-    drawAdventurer(g,0,0,.56,hero,time,pull>0);
+    drawAdventurer(g,0,0,.84,hero,time,pull>0);
     g.restore();
   }
 
@@ -7246,7 +7246,7 @@
     const x=exit.x+(hero.x-exit.x)*out;
     const y=exit.y+(hero.y-exit.y)*out-Math.sin(p*Math.PI)*6;
     g.save();g.translate(x,y);g.rotate((Math.sign(x-exit.x)||1)*.42*(1-p));
-    drawAdventurer(g,0,0,.56*(.93+.07*out),hero,time,hero.facing>=0);
+    drawAdventurer(g,0,0,.84*(.93+.07*out),hero,time,hero.facing>=0);
     if(hero.stunned>0){
       g.fillStyle="#ffe28a";
       for(let i=0;i<3;i++){
@@ -8786,11 +8786,13 @@
 
     // Right-Side Exterior Steel Lever + Glossy Ruby Knob (strictly outside cabinet)
     if (opts.hideLever) { g.restore(); return; }
-    const geom = getAlchemyLeverGeom(0, 0, w, h, pullAmt, compact);
+    const geom = getAlchemyLeverGeom(0, 0, w, h, pullAmt, compact, frontView);
     const pivX = geom.pivX;
     const pivY = geom.pivY;
     const knobX = geom.knobX;
     const knobY = geom.knobY;
+    const depthScale = geom.depthScale || 1;
+    const forwardAmt = geom.forwardAmt || 0;
 
     // Stepped brass collar connecting cabinet right wall to lever pivot
     const brH = compact ? 5 : Math.max(5, 11 * s);
@@ -8812,18 +8814,23 @@
     g.fillStyle = hubGrad; g.strokeStyle = "#24151a"; g.lineWidth = compact ? 1.2 : Math.max(1.2, 1.8 * s);
     g.beginPath(); g.arc(pivX, pivY, hubR, 0, TAU); g.fill(); g.stroke();
 
-    // Steel shaft with specular highlight
+    // Steel shaft with specular highlight (foreshortens cleanly as lever pulls forward & down)
     g.lineCap = "round";
-    g.strokeStyle = "#30232a"; g.lineWidth = compact ? 4.4 : Math.max(4.0, 7.2 * s);
+    const shaftScale = 1 + forwardAmt * 0.14;
+    g.strokeStyle = "#30232a"; g.lineWidth = (compact ? 4.4 : Math.max(4.0, 7.2 * s)) * shaftScale;
     g.beginPath(); g.moveTo(pivX, pivY); g.lineTo(knobX, knobY); g.stroke();
-    g.strokeStyle = "#a8aebc"; g.lineWidth = compact ? 2.2 : Math.max(2.0, 3.8 * s); g.stroke();
+    g.strokeStyle = "#a8aebc"; g.lineWidth = (compact ? 2.2 : Math.max(2.0, 3.8 * s)) * shaftScale; g.stroke();
     if (!compact) {
-      g.strokeStyle = "#eef3fc"; g.lineWidth = Math.max(0.9, 1.4 * s);
-      g.beginPath(); g.moveTo(pivX, pivY - 0.5); g.lineTo(knobX, knobY - 0.5); g.stroke();
+      g.strokeStyle = "#eef3fc"; g.lineWidth = Math.max(0.9, 1.4 * s) * shaftScale;
+      g.beginPath(); g.moveTo(pivX - 0.6, pivY); g.lineTo(knobX - 0.6, knobY); g.stroke();
     }
 
-    // Glossy ruby crystal knob
-    const knobR = compact ? 4.6 : Math.max(4.5, 8.6 * s);
+    // Glossy ruby crystal knob (grows slightly as it arcs toward the viewer mid-pull)
+    const knobR = (compact ? 4.6 : Math.max(4.5, 8.6 * s)) * depthScale;
+    if (!compact && forwardAmt > 0.25) {
+      g.fillStyle = `rgba(18, 10, 16, ${0.22 * forwardAmt})`;
+      g.beginPath(); g.arc(knobX + 1.5, knobY + 2.5, knobR * 0.96, 0, TAU); g.fill();
+    }
     const knobGrad = g.createRadialGradient(knobX - knobR * 0.3, knobY - knobR * 0.32, 1, knobX, knobY, knobR);
     knobGrad.addColorStop(0, "#ffc0aa");
     knobGrad.addColorStop(0.35, "#d44a4e");
@@ -8842,22 +8849,28 @@
     g.restore();
   }
 
-  function getAlchemyLeverGeom(x, y, w, h, pullAmt = 0, compact = false) {
+  function getAlchemyLeverGeom(x, y, w, h, pullAmt = 0, compact = false, frontView = false) {
     const cabW = w * 0.78;
-    const cabH = h * 0.84;
-    const cabY = h * 0.14;
-    const pivX = cabW + (compact ? 3 : 6);
-    const pivY = cabY + cabH * 0.56;
-    // Always swings strictly on the right exterior: UP-right (0.48 rad) -> DOWN-right (2.28 rad)
-    const leverAng = lerp(0.48, 2.28, clamp(pullAmt, 0, 1));
-    const leverR = Math.min(h * 0.30, w * 0.19);
-    const knobX = pivX + Math.sin(leverAng) * leverR;
-    const knobY = pivY - Math.cos(leverAng) * leverR;
+    const s = Math.max(0.28, Math.min(1.35, Math.min(cabW / 175, h / 214)));
+    const cabY = frontView ? h * 0.06 : h * 0.14;
+    const cabH = frontView ? h * 0.865 : h * 0.84;
+    const pivX = cabW + (compact ? 6 : Math.max(11, 15 * s));
+    const pivY = cabY + cabH * (frontView ? 0.44 : 0.52);
+    // Front-facing 3D pull-down: rotates forward toward the viewer from UP (0.12 rad)
+    // through horizontal-forward (pi/2) to DOWN (2.72 rad) instead of swinging sideways.
+    const pitch = lerp(0.12, 2.72, clamp(pullAmt, 0, 1));
+    const leverR = frontView ? Math.min(h * 0.25, w * 0.16) : Math.min(h * 0.28, w * 0.18);
+    const forwardAmt = Math.sin(pitch);
+    const knobX = pivX + (compact ? 1.5 : 3) + forwardAmt * (compact ? 2.2 : 5);
+    const knobY = pivY - Math.cos(pitch) * leverR;
+    const depthScale = 1 + forwardAmt * 0.26;
     return {
       pivX: x + pivX,
       pivY: y + pivY,
       knobX: x + knobX,
-      knobY: y + knobY
+      knobY: y + knobY,
+      depthScale,
+      forwardAmt
     };
   }
 

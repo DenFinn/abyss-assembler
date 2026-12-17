@@ -1213,9 +1213,38 @@
   // A flush two-leaf hatch. The long hinges stay at the left/right rim;
   // the free edges descend into the shaft, never over neighboring tiles.
   const pitDrawPose=new WeakMap();
+  function pitTargetOpenness(tr){
+    if(!tr)return 0;
+    if(tr.pitStage==="open")return 1;
+    const climbing=a=>{
+      const pit=a?.pitState;
+      if(!pit||pit.id!==tr.id||pit.phase!=="climb")return false;
+      const p=1-Math.max(0,(pit.remaining||0))/.95;
+      return p<0.72;
+    };
+    if((state.heroes||[]).some(h=>h.active&&!h.ko&&!h.escaped&&h.hp>0&&climbing(h)))return 1;
+    if((state.monsters||[]).some(m=>m.bodyHp>0&&!m.awayOnRaid&&climbing(m)))return 1;
+    if(state.prepScout&&climbing(state.prepScout))return 1;
+    return 0;
+  }
+  function pitOpenness(tr){
+    if(!tr)return 0;
+    const target=pitTargetOpenness(tr);
+    const pose=pitDrawPose.get(tr);
+    if(!pose)return target;
+    return pose.from+(pose.to-pose.from)*Math.min(1,Math.max(0,(animTime-pose.at)/.12));
+  }
+  function pitOpeningMetrics(pit, T = DMap.TILE){
+    const tr=(state.traps||[]).find(t=>t.id===pit.id);
+    const f=pitOpenness(tr);
+    const R=T/2-9;
+    const leafW=(R-1.5)*Math.cos(f*Math.PI/2)+2*f;
+    const gapHalf=Math.max(0,R-leafW);
+    return {tr,f,R,gapHalf,open:f>.08&&gapHalf>2};
+  }
   function drawFloorPit(g,tr,T,broken,unpowered,isSel){
-    const open=tr.pitStage==="open",windup=tr.pitStage==="windup";
-    const target=open?1:0;
+    const windup=tr.pitStage==="windup";
+    const target=pitTargetOpenness(tr);
     let pose=pitDrawPose.get(tr);
     if(!pose){pose={from:target,to:target,at:animTime};pitDrawPose.set(tr,pose);}
     const current=()=>pose.from+(pose.to-pose.from)*Math.min(1,Math.max(0,(animTime-pose.at)/.12));
@@ -3056,7 +3085,7 @@
 
     // Rain, charged puddles and gas are drawn at their actual world-space
     // positions. The warning is observable BEFORE a later flame causes blast.
-    const openShafts=(state.traps||[]).filter(t=>t.pitStage==="open"&&(t.type==="t_trapdoor"||t.type==="t_lava_pit"));
+    const openShafts=(state.traps||[]).filter(t=>(t.pitStage==="open"||pitOpenness(t)>.25)&&(t.type==="t_trapdoor"||t.type==="t_lava_pit"));
     const clipShaftSurface=(shafts=openShafts)=>{
       g.save();
       if(shafts.length){
@@ -3493,12 +3522,20 @@
         g.fillStyle = "rgba(10,14,24,0.4)";
         g.beginPath();g.ellipse(bx,by,b.radius*1.12,b.radius*.55,0,0,Math.PI*2);g.fill();
       }
+      if(b.pitState){
+        const pm=pitOpeningMetrics(b.pitState,T);
+        if(!pm.open){g.restore();continue;}
+        g.beginPath();
+        g.rect(b.pitState.x-pm.gapHalf,b.pitState.y-pm.R,pm.gapHalf*2,pm.R*2);
+        g.clip();
+      }
       g.translate(bx, by - (b.arcHeight || 0));
       if(b.pitState){
-        const f=b.pitState.phase==="fall"?
-          .36+.64*Math.max(0,(b.pitState.remaining||0)/.55):.36;
+        const p=b.pitState.phase==="fall"?Math.max(0,Math.min(1,1-(b.pitState.remaining||0)/.55)):1;
+        const f=1-0.36*(p*p);
+        g.translate(0,p*p*10);
         g.scale(f,f);
-        g.globalAlpha=b.pitState.phase==="fall"?.9:.65;
+        g.globalAlpha=b.pitState.phase==="fall"?.92:.76;
       }
       g.rotate(b.rot);
       g.fillStyle = b.toy?"#85827c":"#7c726d";
@@ -4183,12 +4220,14 @@
         return;
       }
       const isSel = selectedUnit && selectedUnit.kind === "hero" && selectedUnit.id === h.id;
+      const heroPit = h.pitState ? pitOpeningMetrics(h.pitState, T) : null;
+      if (h.pitState && h.pitState.phase !== "climb" && !heroPit.open) return;
       if(h.bombAim&&!h.ko){
         const a=h.bombAim;g.save();g.strokeStyle=h.cls==="mage"?"rgba(255,166,93,.65)":"rgba(174,217,246,.65)";
         g.lineWidth=1.5;g.setLineDash([5,6]);g.beginPath();g.moveTo(h.x,h.y-22);g.lineTo(a.x,a.y-12);g.stroke();g.setLineDash([]);
         g.beginPath();g.ellipse(a.x,a.y,18,9,0,0,Math.PI*2);g.moveTo(a.x-7,a.y);g.lineTo(a.x+7,a.y);g.moveTo(a.x,a.y-5);g.lineTo(a.x,a.y+5);g.stroke();g.restore();
       }
-      if (isSel || h.retreating) {
+      if ((isSel || h.retreating) && !h.pitState) {
         g.save();
         g.strokeStyle = h.retreating ? "#ffd24d" : "#ef665b";
         g.lineWidth = h.retreating ? 3.2 : 2.4;
@@ -4198,11 +4237,12 @@
       g.save();
       drawStoneHitBurst(g,h);
       applyStoneHitPose(g,h);
+      const heroScale = 0.84;
       if (h.ko) {
         g.globalAlpha = 0.62;
         g.translate(h.x, h.y);
         if(!window.CharacterRuntime)g.rotate(0.45);
-        Sprites.drawAdventurer(g, 0, 0, 0.56, h, animTime, h.facing >= 0);
+        Sprites.drawAdventurer(g, 0, 0, heroScale, h, animTime, h.facing >= 0);
         g.restore();
         g.fillStyle = "#ffb86c";
         g.font = "bold 12.5px Microsoft YaHei, sans-serif";
@@ -4231,13 +4271,65 @@
         }else if(hFrozenFull){
           g.filter="saturate(0.75) brightness(1.08) hue-rotate(-8deg)";
         }
+        let pitClimbVis = null;
         if(h.pitState){
           const pit=h.pitState;
-          const factor=pit.phase==="fall"?Math.max(.2,Math.min(1,(pit.remaining||0)/.55)):
-            pit.phase==="climb"?.35+.65*(1-Math.max(0,(pit.remaining||0))/.95):.35;
-          g.translate(h.x,h.y);
-          g.scale(factor,factor);g.globalAlpha=pit.phase==="trapped"?.6:.9;
-          Sprites.drawAdventurer(g,0,0,.56,h,hPoseT,h.facing>=0);
+          const pitHero={...h,noShadow:true,characterMoving:false,presentationWalk:false};
+          if(pit.phase==="fall"){
+            const p=Math.max(0,Math.min(1,1-(pit.remaining||0)/.55));
+            const drop=p*p;
+            const offX=Math.max(-heroPit.R*0.45,Math.min(heroPit.R*0.45,h.x-pit.x));
+            const fx=pit.x+offX*(1-p*0.45);
+            const fy=h.y+drop*90;
+            const tilt=Math.sin(p*Math.PI*1.6)*0.18*(h.facing>=0?1:-1);
+            g.beginPath();
+            g.rect(pit.x-heroPit.gapHalf,pit.y-heroPit.R-92,heroPit.gapHalf*2,heroPit.R*2+92);
+            g.clip();
+            g.translate(fx,fy);
+            g.rotate(tilt);
+            g.globalAlpha=Math.max(0,1-drop*0.45)*Math.min(1,heroPit.f*2.5);
+            Sprites.drawAdventurer(g,0,0,heroScale,pitHero,hPoseT,h.facing>=0);
+          }else if(pit.phase==="trapped"){
+            g.beginPath();
+            g.rect(pit.x-heroPit.gapHalf,pit.y-heroPit.R,heroPit.gapHalf*2,heroPit.R*2);
+            g.clip();
+            const offX=Math.max(-heroPit.R*0.42,Math.min(heroPit.R*0.42,h.x-pit.x));
+            const fx=pit.x+offX;
+            const fy=pit.y+heroPit.R+34;
+            g.translate(fx,fy);
+            g.scale(0.90,0.90);
+            g.globalAlpha=0.85*Math.min(1,heroPit.f*2);
+            Sprites.drawAdventurer(g,0,0,heroScale,pitHero,hPoseT,h.facing>=0);
+          }else{
+            const p=1-Math.max(0,(pit.remaining||0))/.95;
+            const tx=pit.target?pit.target.x:h.x,ty=pit.target?pit.target.y:h.y;
+            const dx=tx-pit.x,dy=ty-pit.y,dist=Math.hypot(dx,dy)||1;
+            const offX=Math.max(-heroPit.R*0.38,Math.min(heroPit.R*0.38,(pit.startX??pit.x)-pit.x));
+            const rimX=pit.x+offX*0.5+(dx/dist)*(heroPit.R*0.45);
+            const rimY=pit.y+(dy/dist)*(heroPit.R*0.35);
+            const climbFacing=Math.abs(dx)>2?dx>=0:h.facing>=0;
+            if(p<0.58){
+              const hoist=p/0.58;
+              const ease=1-(1-hoist)*(1-hoist);
+              const sinkY=(1-ease)*78;
+              const heave=Math.sin(hoist*Math.PI*3)*2.0*(1-hoist*0.5);
+              g.beginPath();
+              g.rect(pit.x-heroPit.gapHalf,pit.y-heroPit.R-92,heroPit.gapHalf*2,heroPit.R*2+92);
+              g.clip();
+              g.translate(rimX+heave,rimY+sinkY);
+              g.globalAlpha=Math.min(1,heroPit.f*2.5);
+              Sprites.drawAdventurer(g,0,0,heroScale,pitHero,hPoseT,climbFacing);
+            }else{
+              const step=(p-0.58)/0.42;
+              const sm=step*step*(3-2*step);
+              const vx=rimX+(tx-rimX)*sm;
+              const vy=rimY+(ty-rimY)*sm;
+              const hop=Math.sin(step*Math.PI)*9;
+              pitClimbVis={x:vx,y:vy};
+              g.save();g.fillStyle="rgba(10,8,15,.28)";g.beginPath();g.ellipse(vx,vy+2,17*(1-hop/70),5.5*(1-hop/80),0,0,Math.PI*2);g.fill();g.restore();
+              Sprites.drawAdventurer(g,vx,vy-hop,heroScale,{...h,noShadow:true},hPoseT,climbFacing);
+            }
+          }
         }else if(h.maidenTether && monsterById.has(h.maidenTether.ownerId)){
           const owner=monsterById.get(h.maidenTether.ownerId);
           Sprites.drawTetheredHero(g,h,owner,state.time);
@@ -4245,12 +4337,12 @@
           Sprites.drawReleasedHero(g,h,exit,state.time);
         }else {
           const lift=h.railRide?34:h.conveyorLeap?22*Math.sin(Math.PI*Math.min(1,h.conveyorLeap.elapsed/h.conveyorLeap.duration)):janusVisualLift(h,state.time);
-          if(lift){g.save();g.fillStyle="rgba(10,8,15,.30)";g.beginPath();g.ellipse(h.x,h.y+2,16*(1-lift/130),5*(1-lift/160),0,0,Math.PI*2);g.fill();g.restore();}
+          if(lift){g.save();g.fillStyle="rgba(10,8,15,.30)";g.beginPath();g.ellipse(h.x,h.y+2,18*(1-lift/130),6*(1-lift/160),0,0,Math.PI*2);g.fill();g.restore();}
           if(h.railRide){g.save();g.strokeStyle="#bfc6ce";g.lineWidth=2;g.beginPath();g.moveTo(h.x,h.y-22);g.lineTo(h.x,h.y-64);g.stroke();g.restore();}
           const heroDraw=(hPetrified||hFrozenFull)?{...h,characterMoving:false,presentationWalk:false}
             :(lift||h.janusDreadRate>0&&h.janusDreadRate<1)?{...h,noShadow:lift>0,janusWorldHalo:true,characterMoving:false,presentationWalk:false}:h;
           const haulFacing=h.carryingLoot?.machine?window.MachineHaul.facing(state,h):h.facing>=0;
-          Sprites.drawAdventurer(g,h.x,h.y-lift,.56,heroDraw,hPoseT,haulFacing);
+          Sprites.drawAdventurer(g,h.x,h.y-lift,heroScale,heroDraw,hPoseT,haulFacing);
           if((h.glueBurnUntil||0)>state.time)window.GlueVisuals?.burningCoat(g,h.x,h.y,lift,state.time,h.glueBurnUntil);
         }
         g.restore();
@@ -4297,18 +4389,28 @@
         if(hPetrified){
           drawPetrifiedOverlay(g,h.x+hShakeX,h.y,21,32,state.time,h.petrifiedUntil,h.petrifiedAt,!fighting||isSel,h.y-67);
         }
+        if(h.pitState){
+          if(h.pitState.phase==="trapped"&&heroPit?.open){
+            const offX=Math.max(-heroPit.R*0.42,Math.min(heroPit.R*0.42,h.x-h.pitState.x));
+            drawBar(g, h.pitState.x+offX, h.pitState.y+heroPit.R-5, 32, 4, h.hp, h.maxHp, "#ff6b6b", null);
+            return;
+          }
+          if(!pitClimbVis)return;
+          drawBar(g, pitClimbVis.x, pitClimbVis.y + 10, 46, 6, h.hp, h.maxHp, "#ff6b6b", null);
+          return;
+        }
         drawBar(g, h.x, h.y + 10, 46, 6, h.hp, h.maxHp, "#ff6b6b", null);
         if(!fighting||isSel)drawAmpIcons(g,h,h.x,h.y+22,14);
         if(h.squadIsLeader){
           g.save();g.textAlign="center";g.font="bold 15px Microsoft YaHei,sans-serif";
-          g.strokeStyle="#15233b";g.lineWidth=3;g.strokeText((globalThis.GameI18n?.text || (text=>text))("★"),h.x,h.y-85);
-          g.fillStyle="#ffd988";g.fillText((globalThis.GameI18n?.text || (text=>text))("★"),h.x,h.y-85);g.restore();
+          g.strokeStyle="#15233b";g.lineWidth=3;g.strokeText((globalThis.GameI18n?.text || (text=>text))("★"),h.x,h.y-92);
+          g.fillStyle="#ffd988";g.fillText((globalThis.GameI18n?.text || (text=>text))("★"),h.x,h.y-92);g.restore();
         }
 
         const wardAmount=(h.charges?.ward_charm||0)+(h.charges?.rune_scroll||0);
         if(wardAmount>0&&(!fighting||isSel)){
           g.fillStyle="#85d9ee";g.font="bold 13px Microsoft YaHei,sans-serif";g.textAlign="center";
-          g.fillText((globalThis.GameI18n?.text || (text=>text))(`🛡${wardAmount}`),h.x,h.y-74);
+          g.fillText((globalThis.GameI18n?.text || (text=>text))(`🛡${wardAmount}`),h.x,h.y-82);
         }
         if(h.guardReady&&(h.shieldDurability||0)>0){
           window.CombatVFX?.knightGuardArc?.(g,h.x,h.y,h.facing,animTime);
@@ -4322,7 +4424,7 @@
             g.restore();
           }
         }
-        if(h.actionLabel&&(!fighting||isSel)){g.fillStyle=h.cls==="assassin"?"#c6b1ff":"#f3ca8a";g.font=`bold ${Math.round(12/Math.max(.4,cam.zoom))}px Microsoft YaHei,sans-serif`;g.textAlign="center";g.fillText((globalThis.GameI18n?.text || (text=>text))(h.actionLabel),h.x,h.y-55);}
+        if(h.actionLabel&&(!fighting||isSel)){g.fillStyle=h.cls==="assassin"?"#c6b1ff":"#f3ca8a";g.font=`bold ${Math.round(12/Math.max(.4,cam.zoom))}px Microsoft YaHei,sans-serif`;g.textAlign="center";g.fillText((globalThis.GameI18n?.text || (text=>text))(h.actionLabel),h.x,h.y-78);}
         if(h.vaultGold>0){g.fillStyle='#b17b2b';g.strokeStyle='#ffe099';g.lineWidth=1.3;g.beginPath();g.ellipse(h.x-20,h.y-8,7,9,0,0,Math.PI*2);g.fill();g.stroke();}
         const cargo=h.carriedGroundParts||(h.carriedGroundPart?[h.carriedGroundPart]:[]);
         for(let i=0;i<cargo.length;i++){const p=cargo[i];Sprites.drawPartIcon(g,p.kind,p.id,h.x-(h.facing||1)*(18+i*15),h.y-28+i*6,.32,0);}
@@ -4330,12 +4432,12 @@
           g.fillStyle = "#ffe066";
           g.font = "bold 13px Microsoft YaHei, sans-serif";
           g.textAlign = "center";
-          g.fillText((globalThis.GameI18n?.text || (text=>text))(h.carryingLoot?.machine?"搬运摇奖机":(h.carryingLoot||h.vaultGold>0)?"💰携宝逃跑!":"撤退"), h.x, h.y - 54);
+          g.fillText((globalThis.GameI18n?.text || (text=>text))(h.carryingLoot?.machine?"搬运摇奖机":(h.carryingLoot||h.vaultGold>0)?"💰携宝逃跑!":"撤退"), h.x, h.y - 78);
         } else if (h.stunned > 0 && (!fighting||isSel)) {
           g.fillStyle = "#ffe066";
           g.font = "bold 13px Microsoft YaHei, sans-serif";
           g.textAlign = "center";
-          g.fillText((globalThis.GameI18n?.text || (text=>text))(h.shortCircuit>0?"⚡短路":h.electricLock>0?"⚡强电失能":h.weakStaggerUntil>state.time?"💥失衡":"💫晕"), h.x, h.y - 52);
+          g.fillText((globalThis.GameI18n?.text || (text=>text))(h.shortCircuit>0?"⚡短路":h.electricLock>0?"⚡强电失能":h.weakStaggerUntil>state.time?"💥失衡":"💫晕"), h.x, h.y - 76);
         }
       }
     }
@@ -4519,6 +4621,8 @@
       const sc=state.prepScout;
       window.PrepScoutArt?.drawSurvey(g,state,cam.zoom);
       if(sc&&(!["intercepted","escaped"].includes(sc.status)||sc.returnTime>0)){
+        const scPit=sc.pitState?pitOpeningMetrics(sc.pitState,T):null;
+        if(!sc.pitState||sc.pitState.phase==="climb"||scPit.open){
         g.save();
         if(sc.status==="scanning"&&!sc.pitState&&!(sc.scoutParalyzed>0)&&!(sc.scoutFrozen>0)){
           const p=Math.min(1,(sc.scanProgress||0)/Math.max(1,sc.scanDuration||6.5));
@@ -4528,7 +4632,7 @@
           g.beginPath();g.arc(sc.x,sc.y,44,0,Math.PI*2);g.fill();
         }
         if(!window.PrepScoutArt?.draw(g,sc)){
-          Sprites.drawAdventurer(g,sc.x,sc.y,.56,{cls:"mage",gender:"female",tier:"iron",hp:sc.hp,
+          Sprites.drawAdventurer(g,sc.x,sc.y,.84,{cls:"mage",gender:"female",tier:"iron",hp:sc.hp,
             presentationWalk:sc.status!=="scanning",characterTravel:sc.travel||0},sc.animationTime||0,sc.facing>=0);
         }
         if(selectedUnit?.kind==="scout"){
@@ -4537,6 +4641,7 @@
         drawBar(g,sc.x,sc.y+22,54,6,sc.hp,sc.maxHp,"#c678ff",
           sc.returnTime>0?"回城中":sc.status==="fleeing"?"💨 携情报撤退":sc.status==="scanning"?`🔮 探测 ${Math.round((sc.surveyCoverage||0)*100)}%`:`🔮 探子 ${sc.hp}/${sc.maxHp}`);
         g.restore();
+        }
       }
     }
     window.CombatVFX?.airflow?.(g,(state.airflowFx||[]).filter(f=>f.kind==="bombBlast"));
@@ -4559,7 +4664,7 @@
         const b=(mode==="command_attack"?pickAttackBomb(hoverWorld.x,hoverWorld.y):null)||(state.detachedBombs||[]).find(b=>b.id===m?.directionalOrder?.targetBombId&&b.timer>0);
         if(b)drawFocusReticle(g,{x:b.x,y:b.y+6-(b.z||0)});
       }
-      for(const h of state.heroes)if(focusIds.has(h.id)&&h.active&&!h.ko&&!h.escaped&&h.hp>0)drawFocusReticle(g,h);
+      for(const h of state.heroes)if(focusIds.has(h.id)&&h.active&&!h.ko&&!h.escaped&&h.hp>0&&!h.pitState)drawFocusReticle(g,h);
     }
     if(selectedUnit?.kind==="boss"&&state.bossArcaneOrder&&!state.bossArcaneOrder.targetHeroId&&mode!=="aim_direction"){
       const o=state.bossArcaneOrder,m={x:state.bossX,y:state.bossY,id:"boss"};
@@ -10765,7 +10870,7 @@
     if(!r.width||!r.height)return false;
     const x=(e.clientX-r.left)*600/r.width,y=(e.clientY-r.top)*192/r.height;
     const {x:mx,y:my,w:mw,h:mh}=HOME_SLOT_STAGE_RECT;
-    const g=Sprites.getAlchemyLeverGeom(mx,my,mw,mh,0,false);
+    const g=Sprites.getAlchemyLeverGeom(mx,my,mw,mh,0,false,true);
     const dx=g.knobX-g.pivX,dy=g.knobY-g.pivY;
     const t=Math.max(0,Math.min(1,((x-g.pivX)*dx+(y-g.pivY)*dy)/(dx*dx+dy*dy)));
     return Math.hypot(x-g.pivX-t*dx,y-g.pivY-t*dy)<=15;

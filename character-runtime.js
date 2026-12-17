@@ -64,8 +64,9 @@ function meleeContact(h){return h.meleeSwing.shieldBash ? .55 : h.cls==='breaker
 // motion or escape roll. Sampling is deterministic for pause and bench scrubbing.
 function restraint(h,t){
  t=h.characterTime??t??0;
- if(h.ko||h.hp<=0||h.petrifiedUntil>t||(!h.maidenCage&&!h.maidenTether))return null;
- const elapsed=h.maidenCage?Math.max(0,h.maidenCage.elapsed||0):h.maidenTether.startedAt!=null?Math.max(0,t-h.maidenTether.startedAt):Math.max(0,1.25-(h.maidenTether.life??1.25));
+ const aerial=Number.isFinite(h.airGrabStruggle);
+ if(h.ko||h.hp<=0||h.petrifiedUntil>t||(!h.maidenCage&&!h.maidenTether&&!aerial))return null;
+ const elapsed=aerial?Math.max(0,h.airGrabStruggle):h.maidenCage?Math.max(0,h.maidenCage.elapsed||0):h.maidenTether.startedAt!=null?Math.max(0,t-h.maidenTether.startedAt):Math.max(0,1.25-(h.maidenTether.life??1.25));
  const cycle=elapsed%1.12,phase=cycle<.36?'brace':cycle<.78?'push':'recoil';
  const a=actor(h),preferred=phase==='recoil'?'hit_blunt':phase==='brace'?(h.cls==='knight'?'shield_guard':'hit_blunt'):
    ({knight:'shield_bash',assassin:'dagger_basic',mage:'staff_melee',cleric:'holy_bolt',breaker:'hammer_basic',ranger:'bow_melee'})[h.cls];
@@ -83,7 +84,7 @@ function selectRaw(h,t){
   if(h.koTimer<=1.8)return {id:'return_snap',time:Math.max(0,1.8-h.koTimer),duration:1.8};
   return {id:h.characterDown||'down_back',time:Math.max(0,6-h.koTimer)};
  }
- if(h.maidenCage||h.maidenTether){
+ if(h.maidenCage||h.maidenTether||Number.isFinite(h.airGrabStruggle)){
   const bound=restraint(h,t);if(!bound)return {id:'idle',time:0};
   if(h.hitFlash>0)return {id:'hit_'+(h.characterHitChannel||'blunt'),time:Math.max(0,.28-h.hitFlash),duration:.28,bound};
   return {id:bound.id,time:bound.time,bound};
@@ -173,6 +174,10 @@ function paint(g,a,c,time,x,y,z,mirror,options={}){
 // recoil/lean. Simulation effects, bindings and world movement stay outside.
 function drawHero(g,x,y,z,h,t,right){
  const a=actor(h);if(!a)return false;
+ const refB=a.reference?.bounds,refH=refB?(refB[3]-refB[1])*a.reference.unitsPerPixel:90;
+ let heightFix=refH>0&&refH<88?Math.min(1.08,88/refH):1;
+ if(a.identity==='knight_male_a'||a.identity==='breaker_male_a')heightFix=Math.max(heightFix,1.05);
+ z*=heightFix;
  const s=select(h,t),c=a.clips[s.id];
  const idle=a.clips.idle;
  const motionImage=c&&image(frame(a,c,s.time,s).sheet.file);

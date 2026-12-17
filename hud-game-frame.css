@@ -1700,13 +1700,16 @@ body,
   display: flex !important;
   flex-direction: column !important;
   gap: 8px !important;
-  overflow: hidden !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
 }
 
 /* --- Intermission Cinema: Hand-Framed Storybook Stage --- */
 #intermissionModal .intermission-cinema {
-  flex: 1 1 0 !important;
-  min-height: 220px !important;
+  flex: none !important;
+  min-height: 0 !important;
   background: #2c1e15 !important;
   border: 3px solid #63462f !important;
   border-radius: 10px !important;
@@ -1736,10 +1739,11 @@ body,
   border-left: 4px solid #c97d28 !important;
   border-bottom: 1px solid rgba(110, 80, 56, 0.28) !important;
 }
+/* Keep the film size independent of tactic and result rows. */
 #intermissionModal .cinema-stage-wrap {
-  flex: 1 1 0 !important;
+  flex: none !important;
   min-height: 0 !important;
-  height: auto !important;
+  height: min(46dvh, max(220px, calc(100dvh - 560px))) !important;
   aspect-ratio: auto !important;
   max-height: none !important;
   background: radial-gradient(ellipse at center, #3b2a1e 0%, #241811 100%) !important;
@@ -2795,11 +2799,9 @@ body,
     flex: none !important;
     height: clamp(60px, 12dvh, 108px) !important;
   }
-  #intermissionModal[data-interm-view="dispatch"] .intermission-cinema:has(#cinemaSkip:not([hidden])) .cinema-stage-wrap {
-    height: clamp(138px, 31dvh, 265px) !important;
-  }
+  #intermissionModal[data-interm-view="dispatch"] .intermission-cinema:has(#cinemaSkip:not([hidden])) .cinema-stage-wrap,
   #intermissionModal[data-interm-view="dispatch"] .intermission-cinema:has(#raidResultDetails:not([hidden])) .cinema-stage-wrap {
-    height: clamp(92px, 20dvh, 168px) !important;
+    height: clamp(138px, 31dvh, 265px) !important;
   }
   #intermissionModal[data-interm-view="dispatch"] .interm-command-dock {
     height: auto !important;

@@ -26,15 +26,15 @@ function glow(x,y,r,inner,outer='rgba(255,190,90,0)'){
  rg.addColorStop(0,inner);rg.addColorStop(1,outer);
  g.fillStyle=rg;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
 }
-function skyGrad(stops){
- const lg=g.createLinearGradient(0,0,0,Y);
+function skyGrad(stops,width=W,top=0){
+ const lg=g.createLinearGradient(0,top,0,Y);
  for(const [p,c] of stops)lg.addColorStop(p,c);
- g.fillStyle=lg;g.fillRect(0,0,W,Y+6);
+ g.fillStyle=lg;g.fillRect(0,top,width,Y+6-top);
 }
-function vignette(strength=.28){
- const vg=g.createRadialGradient(W*.5,H*.48,W*.26,W*.5,H*.5,W*.62);
+function vignette(strength=.28,width=W,top=0){
+ const vg=g.createRadialGradient(width*.5,top+(H-top)*.48,width*.26,width*.5,top+(H-top)*.5,width*.62);
  vg.addColorStop(0,'rgba(12,14,22,0)');vg.addColorStop(1,`rgba(10,12,20,${strength})`);
- g.fillStyle=vg;g.fillRect(0,0,W,H);
+ g.fillStyle=vg;g.fillRect(0,top,width,H-top);
 }
 function post(x,y,h){shape([[x-5,y],[x-7,y-h],[x+5,y-h-2],[x+7,y]],'#79533c');line([[x-2,y-8],[x-3,y-h+7]],'#ae8052',1.5);}
 function crown(x,y,w,h,color,hi=null){
@@ -218,15 +218,15 @@ function gate(x,y=Y,royal=false,t=0){
  flag(x-42,y-175,royal?'#a23e4d':'#4b6787',t+1.2);
  torchPost(x-72,y,t);torchPost(x+74,y,t+.8);
 }
-function floor(camera,kind){
+function floor(camera,kind,width=W){
  const lg=g.createLinearGradient(0,Y,0,H);
  if(kind==='forest'){lg.addColorStop(0,'#6e6f4b');lg.addColorStop(1,'#4d523a');}
  else if(kind==='quarry'){lg.addColorStop(0,'#9d8769');lg.addColorStop(1,'#6f5e4b');}
  else{lg.addColorStop(0,'#887660');lg.addColorStop(1,'#594d42');}
- g.fillStyle=lg;g.fillRect(-10,Y-2,W+20,H-Y+8);
- line([[-10,Y],[W*.4,Y+2],[W*.7,Y-1],[W+10,Y]],'#3e3936',2.5);
+ g.fillStyle=lg;g.fillRect(-10,Y-2,width+20,H-Y+8);
+ line([[-10,Y],[width*.4,Y+2],[width*.7,Y-1],[width+10,Y]],'#3e3936',2.5);
  // Pebbles, grass tufts, wheel ruts
- for(let i=Math.floor(camera/140)-1;i<(camera+W)/140+1;i++){
+ for(let i=Math.floor(camera/140)-1;i<(camera+width)/140+1;i++){
   const x=i*140-camera+noise(i)*70,py=Y+12+noise(i+3)*34;
   line([[x,py],[x+18,py-1],[x+30,py+1]],'rgba(48,44,38,0.34)',1.5);
   if(kind==='forest'){
@@ -733,20 +733,20 @@ function treasuryFort(time,gateOpen,defense){
   }else for(let i=0;i<5;i++)line([[879+i*8,ground-3],[900+i*6,ground-12-noise(i)*8]],'#454b54',4);
  }
 }
-function raidBackdrop(camera,target,time,gateOpen,defense={}){
+function raidBackdrop(camera,target,time,gateOpen,defense={},width=W,top=0){
  const caravan=target==="caravan",royal=target==="treasury";
- skyGrad([[0,caravan?"#829ca6":"#536179"],[.55,caravan?"#b7bda3":"#ae8b79"],[1,"#d0b994"]]);
- for(let i=-2;i<8;i++){
+ skyGrad([[0,caravan?"#829ca6":"#536179"],[.55,caravan?"#b7bda3":"#ae8b79"],[1,"#d0b994"]],width,top);
+ for(let i=-2;i<Math.max(8,Math.ceil(width/245)+2);i++){
   const x=i*245-camera*.17%245;
   blob(x+80,207,176,88,caravan?"#879785":"#7d7d76",i+20,null);
  }
  if(!caravan){
-  for(let i=-2;i<9;i++){
+  for(let i=-2;i<Math.max(9,Math.ceil(width/150)+2);i++){
    const x=i*150-camera*.35%150;
    shape([[x,Y-10],[x+5,147],[x+45,121],[x+86,151],[x+120,150],[x+122,Y-10]],"#797570",null);
   }
  }
- floor(camera,"town");
+ floor(camera,"town",width);
  g.save();g.translate(-camera,0);
  if(caravan){
   fields(225,Y-12);fence(300,Y-7);
@@ -778,11 +778,11 @@ function raidBackdrop(camera,target,time,gateOpen,defense={}){
   if(royal){gate(1320,Y,true,time);torchPost(1050,Y,time);}
   else{for(const x of [1065,1120,1185]){shape([[x,Y],[x,Y-35],[x+42,Y-35],[x+42,Y]],"#936d45");line([[x,Y-35],[x+42,Y]],"#59432f",3);}}
  }
- g.restore();vignette(.15);
+ g.restore();vignette(.15,width,top);
 }
-function draw(ctx,{kind='town',camera=0,target='caravan',length=3200,authority='captain',time=0,gateOpen=false,gateHp,innerGateHp,facilities}={}){
+function draw(ctx,{kind='town',camera=0,target='caravan',length=3200,authority='captain',time=0,gateOpen=false,gateHp,innerGateHp,facilities,viewWidth=W,viewTop=0}={}){
  g=ctx;g.save();
- if(kind==='raid'){raidBackdrop(camera,target,time,gateOpen,{gateHp,innerGateHp,facilities});g.restore();return;}
+ if(kind==='raid'){raidBackdrop(camera,target,time,gateOpen,{gateHp,innerGateHp,facilities},viewWidth,viewTop);g.restore();return;}
  if(kind==='guild'||kind==='royal'){
   if(kind==='royal')royalRoom(time);else guildRoom(authority,time);
   g.restore();return;

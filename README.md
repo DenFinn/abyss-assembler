@@ -29,7 +29,7 @@ Open http://localhost:8000 in a modern desktop browser. No build step, package i
 - `localization*.js`: Chinese and English text.
 - `audio.js`, `audio-mixer.js`: synthesized effects and recorded-audio playback code.
 
-This branch contains the readable HTML, JavaScript, CSS, and permitted visual/font assets from the December 17, 2026 development checkpoint (a18032a). Development prototypes, internal documents, test saves, and private development history are excluded.
+This branch contains the readable HTML, JavaScript, CSS, and permitted visual/font assets from the December 17, 2026 development checkpoint (c19e557). Development prototypes, internal documents, test saves, and private development history are excluded.
 
 ## Audio and asset distribution
 

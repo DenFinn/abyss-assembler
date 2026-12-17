@@ -286,7 +286,8 @@ Aldren 原以为，魔偶只是用来守家的。后来，它们走进了田野�
 重拳攻击；金盾格挡55%正面非火焰投射物伤害，最多3次。|Heavy punches; gold shield blocks 55% of frontal non-fire projectile damage, up to 3 hits.
 持续喷吐龙焰，留火3秒，可伤友军。|Sustained dragonfire leaves flames for 3s and can harm allies.
 自带龙翼，近战命中释放热浪，可引燃黏胶。|Built-in dragon wings; melee hits release heat that can ignite glue.
-飞行俯冲爪击；无翼也可跃击推敌。|Flying claw dive; leap and push enemies even without wings.
+飞行俯冲爪击；无翼也可跃击推敌。|Flying claw dive; leap and push enemies even without wings.飞行俯冲爪击；无翼也可跃击推敌。劫掠专属：剩余升力足够时抓住守军升空抛落，抓取期间停止其他攻击。|Flying claw dive; leap and push enemies even without wings. Raid only: with spare lift, carry a defender aloft and drop them; other attacks stop during the grab.
+
 自带羽翼，前爪斩击；振翼击退敌人。|Built-in wings and claw slashes; wing gust knocks enemies back.
 双骨爪快速近战。|Fast melee attacks with twin bone claws.
 横扫前方多个敌人并击退。|Sweeps and knocks back multiple enemies ahead.

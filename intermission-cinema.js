@@ -201,22 +201,22 @@ function warmRecruitment(plan,{priority=false}={}){
    prop(1,x+dx,py,h,{withShadow:false});
   }
  }
- function hero(h,x,y,t,{walk=false,angle=0,scale=1.12,right=true,hit=false,attack=-99,groundY=Y,motion=null,shadowOn=true,travel=null}={}){
+ function hero(h,x,y,t,{walk=false,angle=0,scale=1.12,right=true,hit=false,attack=-99,groundY=Y,motion=null,shadowOn=true,travel=null,struggle=null}={}){
   const lift=Math.max(0,groundY-y),shScale=Math.max(.35,1-lift/175);
   if(shadowOn)shadow(x,groundY+2,24*scale*shScale,.36*shScale);
   g.save();g.translate(x,y);g.rotate(angle);
-  Sprites.drawAdventurer(g,0,0,scale,{...h,hp:100,ko:false,noShadow:true,hitFlash:hit?.2:0,characterHitChannel:'blunt',characterTime:t,meleeSwing:!motion&&t>=attack&&t-attack<.6?{remaining:Math.max(0,.27-(t-attack))}:null,characterAction:motion&&t>=attack&&t-attack<.85?{motion,at:attack,contact:.35}:null,presentationWalk:walk,characterTravel:walk?(travel??t*72):0},t,right);
+  Sprites.drawAdventurer(g,0,0,scale,{...h,hp:100,ko:false,noShadow:true,hitFlash:hit?.2:0,characterHitChannel:'blunt',characterTime:t,airGrabStruggle:struggle??undefined,meleeSwing:!motion&&t>=attack&&t-attack<.6?{remaining:Math.max(0,.27-(t-attack))}:null,characterAction:motion&&t>=attack&&t-attack<.85?{motion,at:attack,contact:.35}:null,presentationWalk:walk,characterTravel:walk?(travel??t*72):0},t,right);
   g.restore();
  }
- function actor(m,x,y,t,{walk=false,attack=-99,hit=-99,angle=0,right=true,scale=1.15,breath=false,charge=0,breathActive=false,breathPitch=0,onMouth=null,flightAmount,flightSpeed,verticalSpeed,flightDir,attackKind='melee',groundY=Y}={}){
+ function actor(m,x,y,t,{walk=false,attack=-99,hit=-99,angle=0,right=true,scale=1.15,breath=false,charge=0,breathActive=false,breathPitch=0,onMouth=null,flightAmount,flightSpeed,verticalSpeed,flightDir,attackKind='melee',groundY=Y,cageOpen,chainOut=false}={}){
   if(!m)return;
   const lift=Math.max(0,groundY-y),shScale=Math.max(.35,1-lift/175);
   shadow(x,groundY+2,28*shScale*scale/1.15,.38*shScale);
-  const f={...m,noShadow:true,facing:right?1:-1,bodyHp:Math.max(1,m.bodyHp),awayOnRaid:false,pendingStrike:breathActive?{kind:'dragon_breath',breathActive:true,remaining:0}:charge>0?{kind:'dragon_breath',remaining:charge,windup:.5}:attack>t&&attack-t<.6?{kind:'melee',remaining:attack-t}:null};
+  const f={...m,noShadow:true,facing:right?1:-1,bodyHp:Math.max(1,m.bodyHp),awayOnRaid:false,pendingStrike:breathActive?{kind:'dragon_breath',breathActive:true,remaining:0}:charge>0?{kind:'dragon_breath',remaining:charge,windup:.5}:attack>t&&attack-t<.6?{kind:attackKind==='chain'?'chain':'melee',remaining:attack-t}:null};
   g.save();g.translate(x,y);g.rotate(angle);
   if(f.nativeKind){g.rotate(t-attack<.4?Math.sin((t-attack)*8)*.3:0);Sprites.drawNaturalMonster(g,0,0,scale,f.nativeKind,t,'chill',f.facing);}
   else Sprites.drawModularMonster(g,0,0,scale,f,t,Sim.computeMonsterMeta(f.headId,f.bodyId,f.legId,f).stability,
-   {time:t,breathPitch,flightAmount,flightSpeed,verticalSpeed,flightDir,onDragonMouth:onMouth?pt=>onMouth({x:x+pt.x*Math.cos(angle)-pt.y*Math.sin(angle),y:y+pt.x*Math.sin(angle)+pt.y*Math.cos(angle)}):null,visual:{attack:attack<=t&&!breath?{at:attack,kind:attackKind,dirX:f.facing,dirY:0}:null,head:breath&&attack<=t?{at:attack,kind:'breath'}:null,hit:hit<=t?{at:hit,kind:'body'}:null},locomotion:{speed:walk?100:0,travel:walk?t*80:0,dirX:f.facing}});
+   {time:t,breathPitch,flightAmount,flightSpeed,verticalSpeed,flightDir,cageOpen,chainOut,onDragonMouth:onMouth?pt=>onMouth({x:x+pt.x*Math.cos(angle)-pt.y*Math.sin(angle),y:y+pt.x*Math.sin(angle)+pt.y*Math.cos(angle)}):null,visual:{attack:attack<=t&&!breath?{at:attack,kind:attackKind,dirX:f.facing,dirY:0}:null,head:breath&&attack<=t?{at:attack,kind:'breath'}:null,hit:hit<=t?{at:hit,kind:'body'}:null},locomotion:{speed:walk?100:0,travel:walk?t*80:0,dirX:f.facing}});
   g.restore();
  }
  function board(authority,t){
@@ -359,7 +359,12 @@ function warmRecruitment(plan,{priority=false}={}){
  function groupRaid(r,t){
   liveRaidTargets=[];
   const o=r.outcome;
-  if(!o.events||!o.frames[0]?.actors)return legacyGroupRaid(r,t);
+  if(!o.events||!o.frames[0]?.actors)return legacyGroupRaid(r,t);  // Fixed framing for the entire sortie (including completion and replay).
+  // Base it on the dispatched roster, not future events that tactics may change.
+  const canClawCarry=r.actors.some(m=>m.legId==='gold_dragon_leg'&&m.legHp>0&&m.headHp>0&&Sim.getMonsterFlightStance(m)!=='ground'&&
+   (Sim.hasBuiltInWings(m.bodyId)||m.wingHp>0)&&Sim.getFlightCapacity(m.bodyId,m.wingId)-Sim.getFlightLoad(m.bodyId,m.legId)>=.8-1e-7);
+  const zoom=canClawCarry?.78:1,viewWidth=W/zoom,viewTop=H-H/zoom;
+
   const frames=o.frames,done=t>=o.duration,q=done?frames.at(-1).t:Math.min(1,t/o.duration)*frames.at(-1).t;
   let i=0;while(i+1<frames.length&&frames[i+1].t<=q)i++;
   const f=frames[i],n=frames[Math.min(i+1,frames.length-1)],k=clamp((q-f.t)/Math.max(.001,n.t-f.t));
@@ -379,7 +384,9 @@ function warmRecruitment(plan,{priority=false}={}){
   const camera=Math.max(0,cameraX-350);
   const rate=Math.max(.01,frames.at(-1).t/o.duration),age=e=>(q-e.t)/rate;
   const nearbyEvents=o.events.filter(e=>(e.type==='ballistaFire'&&e.t<=q&&q<=e.impact)||(e.t>=q-1.05*rate&&e.t<=q+.36*rate)),recent=(type,id)=>nearbyEvents.filter(e=>e.type===type&&e.t<=q&&(e.actor===id||e.guard===id)).at(-1);
-  const gx=h=>100+(f.guardPositions?.[h.id]!=null?f.guardPositions[h.id]+((n.guardPositions?.[h.id]??f.guardPositions[h.id])-f.guardPositions[h.id])*k:h.x),gy=h=>h.ballista?Y-(h.platformHeight||185):h.elevated?Y-(r.targetId==='treasury'?109:88):Y+(h.fy||0)*.23;
+  const gx=h=>100+(f.guardPositions?.[h.id]!=null?f.guardPositions[h.id]+((n.guardPositions?.[h.id]??f.guardPositions[h.id])-f.guardPositions[h.id])*k:h.x),gy=h=>h.ballista?Y-(h.platformHeight||185):(f.guardElevated?.[h.id]??h.elevated)?Y-(r.targetId==='treasury'?109:88):Y+(h.fy||0)*.23;
+   // Authoritative per-frame aura state; old recorded sorties retain a position-based fallback.
+   const buffsAt=h=>f.guardBuffs?(f.guardBuffs[h.id]||[]):[...new Set(o.guards.filter(a=>a.altar&&f.guardIds.includes(a.id)&&Math.abs((f.guardPositions?.[h.id]??h.x)-(f.guardPositions?.[a.id]??a.x))<=a.auraRadius&&(a.altarKind==='heal'?!h.ballista:a.altarKind==='defense'?a.id!==h.id:!h.ballista&&!h.altar)).map(a=>a.altarKind))];
   const ay=(a,ax)=>{
    const following=n.actors.find(z=>z.id===a.id);
    if(Number.isFinite(a.lift)&&Number.isFinite(following?.lift))return Y-(a.lift+(following.lift-a.lift)*k);
@@ -403,18 +410,19 @@ function warmRecruitment(plan,{priority=false}={}){
    g.save();g.translate(px,py);g.scale(size,size);g.fillStyle='#b3874f';g.strokeStyle='#563c2b';g.lineWidth=2;
    g.beginPath();g.moveTo(-7,-12);g.quadraticCurveTo(-16,-2,-12,8);g.quadraticCurveTo(0,14,12,8);g.quadraticCurveTo(16,-2,7,-12);g.closePath();g.fill();g.stroke();line(-7,-10,7,-10,'#e4c18a',3);g.restore();
   }
-  root.CinemaWorld.draw(g,{kind:'raid',camera,target:r.targetId,time:t,gateOpen:f.gate<=0,gateHp:f.gate,innerGateHp:f.innerGate,facilities:o.facilities});
+  g.save();g.translate(0,-viewTop*zoom);g.scale(zoom,zoom);
+  root.CinemaWorld.draw(g,{kind:'raid',camera,target:r.targetId,time:t,gateOpen:f.gate<=0,gateHp:f.gate,innerGateHp:f.innerGate,facilities:o.facilities,viewWidth,viewTop});
   g.save();g.translate(-camera,0);
   const vault=100+(o.lootX??(r.targetId==='caravan'?440:960));
    for(const fire of f.firePatches||[]){
-    const px=100+fire.x;if(px+fire.radius<camera||px-fire.radius>camera+W)continue;
+    const px=100+fire.x;if(px+fire.radius<camera||px-fire.radius>camera+viewWidth)continue;
     const alpha=clamp((fire.until-q)/.6);
     g.save();g.globalAlpha=.65*alpha;g.fillStyle='rgba(250,107,40,.32)';g.beginPath();g.ellipse(px,Y+2,fire.radius,9,0,0,Math.PI*2);g.fill();
     for(let j=0;j<5;j++){const xx=px+(j-2)*fire.radius*.38;const yy=Y-5-Math.sin(t*12+j*2)*3;g.fillStyle=j%2?'#ffab4e':'#ff7033';g.beginPath();g.moveTo(xx-4,Y);g.quadraticCurveTo(xx-8,yy-6,xx+2,yy-14);g.quadraticCurveTo(xx+9,yy-2,xx+5,Y);g.closePath();g.fill();}
     g.restore();
    }
    for(const ice of f.icePatches||[]){
-    const px=100+ice.x;if(px+ice.radius<camera||px-ice.radius>camera+W)continue;
+    const px=100+ice.x;if(px+ice.radius<camera||px-ice.radius>camera+viewWidth)continue;
     g.save();g.globalAlpha=.63*clamp((ice.until-q)/8);g.fillStyle='#a4dce9';g.strokeStyle='#e1fbff';g.lineWidth=1.5;
     g.beginPath();g.ellipse(px,Y+2,ice.radius,11,0,0,Math.PI*2);g.fill();g.stroke();
     for(let j=0;j<4;j++){const xx=px+(j-1.5)*19;line(xx-8,Y+4,xx+5,Y-4,'#e1fbff',1);}
@@ -424,10 +432,10 @@ function warmRecruitment(plan,{priority=false}={}){
    const hp=facility.id==='outer'?f.gate:f.innerGate;
    if(!(hp>0))continue;
    const px=100+facility.x,py=facility.id==='outer'?Y-72:Y-87;
-   if(px<camera-60||px>camera+W+60)continue;
+   if(px<camera-60||px>camera+viewWidth+60)continue;
    hpBar(px,py,hp,facility.maxHp,'#d5b373');
   }
-  if(f.vaultGold>0&&vault-camera<W+70)prop(3,vault,Y-4,48);
+  if(f.vaultGold>0&&vault-camera<viewWidth+70)prop(3,vault,Y-4,48);
   // Guards occupy fixed world positions, including the outbound AND inbound
   // journey. The defeated remain on the same platform or ground plane.
   const batteries=o.guards.filter(h=>h.ballista);
@@ -475,15 +483,15 @@ function warmRecruitment(plan,{priority=false}={}){
    if(shooting){g.strokeStyle='#ffdf9a';g.lineWidth=2;g.beginPath();g.arc(27,0,9,0,Math.PI*2);g.stroke();}
    g.restore();
    const batteryHp=f.ballistaHps?.[battery.id]??f.ballistaHp;
-    if(live&&o.guards.some(a=>a.altar&&a.altarKind==='defense'&&f.guardIds.includes(a.id)&&Math.abs(battery.x-a.x)<=a.auraRadius)){
+     if(live&&buffsAt(battery).includes('defense')){
      g.save();g.fillStyle='#5fb3ff';g.strokeStyle='#142235';g.lineWidth=1.5;g.beginPath();g.moveTo(px-6,roof-72);g.lineTo(px+6,roof-72);g.lineTo(px+6,roof-65);g.lineTo(px,roof-59);g.lineTo(px-6,roof-65);g.closePath();g.fill();g.stroke();g.restore();
     }
-   if(live&&px-camera>-60&&px-camera<W+60)liveRaidTargets.push({id:battery.id,x:px-camera,y:roof-15,rx:48,ry:72,isBallista:true,label:'重弩塔'});
+   if(live&&px-camera>-60&&px-camera<viewWidth+60)liveRaidTargets.push({id:battery.id,x:px-camera,y:roof-15,rx:48,ry:72,isBallista:true,label:'重弩塔'});
     if(live&&batteryHp!=null)hpBar(px,Math.max(12,roof-55),batteryHp,battery.maxHp,'#d5b373');
    if(aiming){g.save();g.strokeStyle='rgba(255,187,114,.62)';g.lineWidth=1.5;g.setLineDash([7,6]);g.beginPath();g.moveTo(px,roof-19);g.lineTo(tx,ty);g.stroke();g.setLineDash([]);g.restore();}
   }
   const altars=o.guards.filter(h=>h.altar);
-  const liveAltars=altars.filter(a=>f.guardIds.includes(a.id));
+
   const drawBuffBadges=(cx,cy,buffs)=>{
    if(!buffs.length)return;
    g.save();
@@ -510,7 +518,7 @@ function warmRecruitment(plan,{priority=false}={}){
   };
   for(const a of altars){
    const px=gx(a),live=f.guardIds.includes(a.id),pal=altarPal[a.altarKind]||altarPal.heal;
-   if(px-camera<-a.auraRadius-40||px-camera>W+a.auraRadius+40)continue;
+   if(px-camera<-a.auraRadius-40||px-camera>viewWidth+a.auraRadius+40)continue;
    if(live){
     g.save();
     g.fillStyle=pal.fill;g.strokeStyle=pal.stroke;g.lineWidth=1.4;
@@ -532,22 +540,35 @@ function warmRecruitment(plan,{priority=false}={}){
     g.restore();
     const ahp=f.altarHps?.[a.id]??a.maxHp;
     hpBar(px,Y-66,ahp,a.maxHp,pal.main);
-    const altarBuffs=[];
-    for(const al of liveAltars){if((al.altarKind==='defense'||al.altarKind==='heal')&&Math.abs(a.x-al.x)<=al.auraRadius&&!altarBuffs.includes(al.altarKind))altarBuffs.push(al.altarKind);}
-    drawBuffBadges(px,Y-76,altarBuffs);
-    if(px-camera>-60&&px-camera<W+60)liveRaidTargets.push({id:a.id,x:px-camera,y:Y-30,rx:32,ry:46,isAltar:true,label:pal.label});
+     drawBuffBadges(px,Y-76,buffsAt(a));
+    if(px-camera>-60&&px-camera<viewWidth+60)liveRaidTargets.push({id:a.id,x:px-camera,y:Y-30,rx:32,ry:46,isAltar:true,label:pal.label});
    }else{
     g.save();g.fillStyle='#4a4d57';g.strokeStyle='#24262e';g.lineWidth=1.6;
     g.beginPath();g.moveTo(px-14,Y);g.lineTo(px-8,Y-11);g.lineTo(px+4,Y-8);g.lineTo(px+13,Y);g.closePath();g.fill();g.stroke();
     g.restore();
    }
   }
-  const guards=o.guards.filter(h=>!h.ballista&&!h.altar&&gx(h)>camera-90&&gx(h)<camera+W+90);
+  const guards=o.guards.filter(h=>!h.ballista&&!h.altar&&gx(h)>camera-90&&gx(h)<camera+viewWidth+90);
   for(const h of guards){
    const down=o.events.find(e=>e.type==='guardDown'&&e.guard===h.id&&e.t<=q),live=f.guardIds.includes(h.id);
    if(!live&&!down)continue;
-   const shot=nearbyEvents.filter(e=>e.type==='guardAttack'&&e.guard===h.id&&age(e)>=-.35&&age(e)<.45).sort((a,b)=>Math.abs(age(a))-Math.abs(age(b)))[0],incoming=nearbyEvents.filter(e=>e.type==='attack'&&e.targets?.includes(h.id)&&e.t<=q).at(-1);
-   const px=gx(h),float=(f.guardFloating?.[h.id]||0)>q,py=gy(h)-(float?24+3*Math.sin(t*3+h.x):0),target=shot?actorAt(shot.actor):null,dir=target?100+target.x>px:leader?x>px:false;
+   // Sky-captured defenders follow the recorded claw position; after release
+   // the same journal drives a separate accelerating fall down to the actual plane.
+   const sky=f.guardAir?.[h.id];
+   if(live&&sky){
+    const nextSky=n.guardAir?.[h.id],owner=sky.owner&&actorAt(sky.owner);
+    const lift=sky.lift+((nextSky?.lift??(sky.phase==='fall'?sky.landingLift:sky.lift))-sky.lift)*k;
+    const laneOffset=owner?(Math.max(0,r.actors.findIndex(m=>m.id===owner.id))%3)*6:0;
+    const px=gx(h),py=Y-lift+laneOffset,held=sky.phase==='held';
+    const caught=held&&o.events.findLast(e=>e.type==='airGrabCatch'&&e.guard===h.id&&e.actor===sky.owner&&e.t<=q);
+    const struggle=held?Math.max(0,q-(caught?.t??q)):null;
+    const swing=held?Math.sin(q*12)*(.12+.13*(1-(sky.grip??1))):Math.sin(q*9)*.45+.45;
+    hero(h,px,py,t,{scale:.66,right:owner?owner.dir>0:((n.guardPositions?.[h.id]??h.x)>=(f.guardPositions?.[h.id]??h.x)),walk:!held,struggle,travel:q*160,angle:swing,groundY:Y-(sky.landingLift||0)});
+    if(held){g.save();g.strokeStyle='rgba(245,211,166,.72)';g.lineWidth=1.5;for(const d of [-1,1]){g.beginPath();g.arc(px+d*17,py-21,8,d<0?2.3:-.8,d<0?3.65:.55);g.stroke();}g.restore();}
+    continue;
+   }
+   const shot=nearbyEvents.filter(e=>(e.type==='guardAttack'||e.type==='guardFireball')&&e.guard===h.id&&age(e)>=-.35&&age(e)<.45).sort((a,b)=>Math.abs(age(a))-Math.abs(age(b)))[0],incoming=nearbyEvents.filter(e=>e.type==='attack'&&e.targets?.includes(h.id)&&e.t<=q).at(-1);
+   const px=gx(h),float=(f.guardFloating?.[h.id]||0)>q,py=gy(h)-(float?24+3*Math.sin(t*3+h.x):0),target=shot?actorAt(shot.actor):null,walking=live&&Math.abs((n.guardPositions?.[h.id]??h.x)-(f.guardPositions?.[h.id]??h.x))>.5,dir=target?100+target.x>px:walking?(n.guardPositions?.[h.id]??h.x)>(f.guardPositions?.[h.id]??h.x):f.guardFacings?.[h.id]!=null?f.guardFacings[h.id]>0:leader?x>px:false;
    if(!live){
     const right=down.dir!=null?down.dir>0:dir,fall=clamp(age(down)/.38);
     // Keep the body on its actual defeat plane. Freeze the pose after
@@ -567,14 +588,28 @@ function warmRecruitment(plan,{priority=false}={}){
     }
     if(float){shadow(px,gy(h)+2,20,.27);g.save();g.strokeStyle='#c7c0ff';g.lineWidth=1.5;g.beginPath();g.ellipse(px,py+5,22,7,0,0,Math.PI*2);g.stroke();g.restore();}
     g.save();if(petrified)g.filter='grayscale(1) contrast(.85) brightness(1.12)';
-    hero(h,px,py,petrified?0:t,{scale:.66,right:dir,groundY:py,hit:!petrified&&!!incoming&&age(incoming)<.28,attack:!petrified&&shot?t-Math.max(0,age(shot)+.35):-99,motion});
+    hero(h,px,py,petrified?0:t,{scale:.66,right:f.guardBraces?.[h.id]?f.guardBraces[h.id].dir>0:dir,groundY:py,walk:!petrified&&walking&&!f.guardCaged?.[h.id],hit:!petrified&&!!incoming&&age(incoming)<.28,attack:!petrified&&shot?t-Math.max(0,age(shot)+.35):-99,motion});
     g.restore();
+     const brace=f.guardBraces?.[h.id],blocked=recent('guardShieldBlock',h.id);
+     if(!petrified&&(brace||blocked&&age(blocked)<.28)){
+      const dir=brace?.dir??blocked.dir,sx=px+dir*15,sy=py-27;
+      g.save();g.strokeStyle=blocked&&age(blocked)<.28?'#e0f5ff':'#88b6cd';g.lineWidth=blocked&&age(blocked)<.28?3:1.7;
+      g.beginPath();g.ellipse(sx,sy,8,18,0,0,Math.PI*2);g.stroke();g.restore();
+     }
     if(petrified){g.save();g.strokeStyle='#c5c6d8';g.lineWidth=1.3;g.beginPath();g.ellipse(px,py-24,24,32,0,0,Math.PI*2);g.stroke();g.restore();}
-   if(h.special){g.save();g.fillStyle='#d6ab63';g.strokeStyle='#493c31';g.lineWidth=1.4;g.beginPath();g.moveTo(px,py-72);g.lineTo(px+5,py-67);g.lineTo(px,py-62);g.lineTo(px-5,py-67);g.closePath();g.fill();g.stroke();g.restore();}
-   const buffs=[];
-   for(const al of liveAltars){if(Math.abs(h.x-al.x)<=al.auraRadius&&!buffs.includes(al.altarKind))buffs.push(al.altarKind);}
-   drawBuffBadges(px,py-68-(h.special?11:0),buffs);
+   if(h.special||h.royalSkill){g.save();g.fillStyle='#d6ab63';g.strokeStyle='#493c31';g.lineWidth=1.4;g.beginPath();g.moveTo(px,py-72);g.lineTo(px+5,py-67);g.lineTo(px,py-62);g.lineTo(px-5,py-67);g.closePath();g.fill();g.stroke();g.restore();}
+     const royalCast=f.guardRoyalCasts?.[h.id];
+     if(royalCast&&!petrified){
+      g.save();g.strokeStyle=royalCast==='fireball'?'#f8ac65':royalCast==='group_heal'?'#98e5b0':royalCast==='tether_arrow'?'#a7e6d8':'#b7d7f4';g.lineWidth=2;
+      g.beginPath();g.arc(px,py-32,24+2*Math.sin(t*12),-.8,Math.PI+.8);g.stroke();g.restore();
+     }
+    drawBuffBadges(px,py-68-((h.special||h.royalSkill)?11:0),buffsAt(h));
   }
+   // The warning stays at the real aimed ground point, not on a moving actor.
+   for(const aim of Object.values(f.guardRoyalFireballAim||{})){
+    const px=100+aim.x;g.save();g.fillStyle='rgba(237,104,51,.15)';g.strokeStyle='#ffc17a';g.lineWidth=1.8;g.setLineDash([5,4]);
+    g.beginPath();g.ellipse(px,Y-2,aim.radius,10,0,0,Math.PI*2);g.fill();g.stroke();g.restore();
+   }
   // Display the lead plus only nearby actual teammates. The camera stays
   // attached to the lead/recovery actor instead of following the enemies.
   const order=new Map(r.actors.map((m,i)=>[m.id,i]));
@@ -585,7 +620,7 @@ function warmRecruitment(plan,{priority=false}={}){
    const b=n.actors.find(z=>z.id===a.id),from=a.flameX??h.x,to=b?.flameX??from;
    return {x:100+from+(to-from)*k,y:gy(h)-13,h};
   };
-  const shown=f.actors.filter(a=>100+interp(a)>=camera-90&&100+interp(a)<=camera+W+90)
+  const shown=f.actors.filter(a=>100+interp(a)>=camera-90&&100+interp(a)<=camera+viewWidth+90)
    .slice().sort((a,b)=>lane(a)-lane(b)||(order.get(a.id)||0)-(order.get(b.id)||0));
   for(const a of shown){
    if(done)break;
@@ -602,11 +637,17 @@ function warmRecruitment(plan,{priority=false}={}){
    // inside the character renderer, but keep the flight pose and wing beat.
    const m={...base,headHp:a.headHp,bodyHp:Math.max(1,a.hp),legHp:a.legHp,wingHp:a.wingHp,goldBrace:a.brace==='gold'?{windup:0,active:1,dir:a.dir,hits:0}:null,gargoyleGuard:a.brace==='stone'?{windup:0,active:1,dir:a.dir,hits:0}:null,flightState:fall?'falling':a.air||hasFlightPose&&height>1?(a.dive?'dive':'air'):'ground',flightLift:hasFlightPose?0:a.air?20:0,fallTimeLeft:0};
    const strike=recent('attack',a.id)||recent('gateAttack',a.id),aim=recent('aim',a.id),hit=nearbyEvents.filter(e=>e.type==='guardAttack'&&e.actor===a.id&&e.hit&&e.t<=q).at(-1);
-   const plume=activeBreath(a.id),target=plume&&flameTarget(a,plume);
-   const angle=carrier?(carrier.dir>0?-.65:.65):fall?(1-(a.fallUntil-q)/.75)*a.dir*.85:0;
+   const chainAim=aim?.skill==='chain'&&q<aim.impact?aim:null,chainWind=chainAim&&q<chainAim.release;
+   const captiveId=base.bodyId==='maiden'?Object.keys(f.guardCaged||{}).find(id=>f.guardCaged[id]===a.id):null;
+   const captured=captiveId&&o.events.findLast(e=>e.type==='capture'&&e.actor===a.id&&e.guard===captiveId&&e.t<=q);
+   const closed=captured&&o.events.findLast(e=>e.type==='cageClose'&&e.actor===a.id&&e.guard===captiveId&&e.t>=captured.t&&e.t<=q);
+   const cageOpen=captiveId?(closed?1-clamp((q-closed.t)/.26):1):undefined;
+   const plume=a.grab?null:activeBreath(a.id),target=plume&&flameTarget(a,plume);
+   const angle=carrier?(carrier.dir>0?-.65:.65):fall?(1-(a.fallUntil-q)/.75)*a.dir*.85:a.grab&&!a.grab.rotor?(a.grab.phase==='climb'?-.14:.20)*a.dir:0;
    const pitch=target&&a.air?clamp(Math.atan2(target.y-(py-83),Math.max(16,Math.abs(target.x-px)))-.12,.12,1.04):0;
-   actor(m,px,py,t,{right:a.dir>0,scale:.72,groundY:Y+lane(a),walk:!carrier&&!a.air&&!fall&&a.moving,angle,breath:!!plume,breathActive:!!plume&&a.headHp>0&&!fall,breathPitch:pitch,flightAmount:hasFlightPose?amount:undefined,flightSpeed:speed,flightDir:a.flightDir??a.dir,verticalSpeed:vertical,attackKind:strike?.channel==='pierce'&&base.bodyId==='crossbow'?'shot':strike?.channel==='pierce'&&base.bodyId==='goblin'?'throw':'melee',onMouth:pt=>mouths.set(a.id,pt),charge:aim?.breath&&aim.release>q?Math.max(.01,aim.release-q):0,attack:strike&&age(strike)<.55?t-age(strike):-99,hit:hit&&age(hit)<.36?t-age(hit):-99});
+   actor(m,px,py,t,{right:a.dir>0,scale:.72,groundY:Y+lane(a),walk:!carrier&&!a.air&&!fall&&a.moving,angle,breath:!!plume,breathActive:!!plume&&a.headHp>0&&!fall,breathPitch:pitch,flightAmount:hasFlightPose?amount:undefined,flightSpeed:speed,flightDir:a.flightDir??a.dir,verticalSpeed:vertical,attackKind:chainAim||strike?.skill==='chain'?'chain':strike?.channel==='pierce'&&base.bodyId==='crossbow'?'shot':strike?.channel==='pierce'&&base.bodyId==='goblin'?'throw':'melee',cageOpen,chainOut:!!chainAim&&!chainWind,onMouth:pt=>mouths.set(a.id,pt),charge:!a.grab&&aim?.breath&&aim.release>q?Math.max(.01,aim.release-q):0,attack:a.grab?-99:chainWind?t+(chainAim.release-q)/rate:strike&&strike.skill!=='crush'&&age(strike)<.55?t-age(strike):-99,hit:hit&&age(hit)<.36?t-age(hit):-99});
    if(a.brace){const sx=px+a.dir*23;g.save();g.strokeStyle=a.brace==='gold'?'#f5d77b':'#b9c7d8';g.lineWidth=3;g.beginPath();g.ellipse(sx,py-39,10,26,0,0,Math.PI*2);g.stroke();g.restore();}
+    if(a.royalSlowUntil>q&&!a.air){g.save();g.strokeStyle='#a8e5ce';g.lineWidth=1.8;g.setLineDash([3,2]);g.beginPath();g.ellipse(px,py-7,20,7,0,0,Math.PI*2);g.stroke();g.restore();}
     if(a.loot)purse(px+(a.dir>0?-17:17),py-38,.9);
     for(const [j,piece] of (a.salvage||[]).entries()){
      root.DungeonSprites?.drawPartIcon(g,piece.kind,piece.id,px-a.dir*(20+j*12),py-15-j*9,.27,0);
@@ -614,7 +655,7 @@ function warmRecruitment(plan,{priority=false}={}){
    // Each number is a stable roster identity, not a level or a new unit.
    // Show a separate health bar for every visible golem. A focus change
    // cannot make one golem appear to regain another golem's HP.
-   const barY=Math.max(50,py-116)+(order.get(a.id)%3)*10;
+   const barY=Math.max(viewTop+50/zoom,py-116)+(order.get(a.id)%3)*10;
    hpBar(px,barY,a.hp,base.maxBodyHp,'#52d697');
    g.save();g.font='bold 11px sans-serif';g.textAlign='center';g.fillStyle='#241d20';g.fillRect(px-35,barY-2,12,10);
    g.fillStyle='#f7e4be';g.fillText((globalThis.GameI18n?.text || (text=>text))(String((order.get(a.id)||0)+1)),px-29,barY+7);g.restore();
@@ -623,7 +664,7 @@ function warmRecruitment(plan,{priority=false}={}){
 
   }
   for(const e of o.events){
-   if(e.type!=="partDetach"||e.t>q||100+e.x<camera-35||100+e.x>camera+W+35)continue;
+   if(e.type!=="partDetach"||e.t>q||100+e.x<camera-35||100+e.x>camera+viewWidth+35)continue;
    const fall=clamp((q-e.t)/.45),px=100+e.x+Math.sin(fall*Math.PI)*12;
    const py=Y-9-(1-fall*fall)*28;
    g.save();g.globalAlpha=.88;shadow(px,Y+2,9,.24);
@@ -650,7 +691,11 @@ function warmRecruitment(plan,{priority=false}={}){
   // Exact attack events: projectiles originate at the stationary shooter
   // and fly towards the recorded target; misses visibly pass the flyer.
   for(const e of nearbyEvents){
-   if(e.type==='ballistaFire'){
+   if(e.type==='aim'&&e.skill==='chain'&&Number.isFinite(e.impact)){
+     if(q<e.release||q>=e.impact||!actorAt(e.actor))continue;
+     const p=clamp((q-e.release)/Math.max(.001,e.impact-e.release)),sx=100+e.x,sy=Y-(e.lift??(e.air?92:0))-45,tx=100+e.to,h=o.guards.find(z=>z.id===e.guard),ty=h?gy(h)-42:Y-44;
+     g.save();g.setLineDash([4,3]);line(sx,sy,sx+(tx-sx)*p,sy+(ty-sy)*p,'#dce3ec',3);g.restore();
+    }else if(e.type==='ballistaFire'){
     if(q<e.t||q>e.impact)continue;
     const p=clamp((q-e.t)/(e.impact-e.t)),sx=100+e.from,sy=Y-(batteries.find(h=>h.id===e.guard)?.platformHeight||185)-19,tx=100+e.to,ty=Y-e.lift-30;
     const xx=sx+(tx-sx)*p,yy=sy+(ty-sy)*p,angle=Math.atan2(ty-sy,tx-sx);
@@ -662,17 +707,37 @@ function warmRecruitment(plan,{priority=false}={}){
      const target=o.guards.find(h=>h.id===e.guard),source=actorAt(e.actor);if(!target)continue;
      const sx=100+e.x,sy=(source?ay(source,sx):Y)-55,tx=gx(target),ty=gy(target)-46;
      g.save();g.globalAlpha=1-p;line(sx,sy,tx,ty,'#dcc3fa',3);sparkBurst(tx,ty,p,'#d9c6ee',false);g.restore();
+    }else if(e.type==='airGrabImpact'){
+     const p=age(e)/.5;if(p>=0&&p<=1){const px=100+e.x,py=Y-(e.lift||0);dustPuff(px,py,p,'rgba(216,197,171,.72)',e.applied>0?1.1:.55);if(e.applied>0)sparkBurst(px,py-15,p,'#e5c398',false);}
+    }else if(e.type==='guardFireball'){
+     const caster=o.guards.find(h=>h.id===e.guard),elapsed=age(e),px=100+e.to;
+     if(elapsed>=-.30&&elapsed<0&&caster){
+      const p=clamp((elapsed+.30)/.30),sx=100+e.from,sy=gy(caster)-38,xx=sx+(px-sx)*p,yy=sy+(Y-16-sy)*p-Math.sin(p*Math.PI)*16;
+      g.save();g.fillStyle='#ff9046';g.beginPath();g.arc(xx,yy,8,0,Math.PI*2);g.fill();g.fillStyle='#ffe2a0';g.beginPath();g.arc(xx,yy,4,0,Math.PI*2);g.fill();g.restore();
+     }else if(elapsed>=0&&elapsed<.55){
+      const p=elapsed/.55;g.save();g.globalAlpha=1-p;g.fillStyle='rgba(247,126,54,.28)';g.strokeStyle='#ffb56c';g.lineWidth=2.4;
+      g.beginPath();g.ellipse(px,Y-10,Math.max(3,e.radius*Math.min(1,.25+p*2)),10+14*p,0,0,Math.PI*2);g.fill();g.stroke();g.restore();
+      for(const u of e.targets||[])sparkBurst(100+u.x,Y-(u.lift||0)-32,p,'#ffbc70',false);
+     }
+    }else if(e.type==='guardGroupHeal'){
+     const p=age(e)/.75;if(p<0||p>1)continue;
+     for(const h of e.healed||[]){
+      const target=o.guards.find(z=>z.id===h.id);if(!target)continue;
+      const px=gx(target),py=gy(target)-37;
+      g.save();g.globalAlpha=1-p;g.strokeStyle='#89e3a3';g.lineWidth=2;g.beginPath();g.arc(px,py,12+20*p,0,Math.PI*2);g.stroke();
+      g.fillStyle='#9aefb6';g.font='bold 13px sans-serif';g.textAlign='center';g.fillText('+'+Math.round(h.amount*10)/10,px,py-16-16*p);g.restore();
+     }
     }else if(e.type==='guardAttack'){
     const h=o.guards.find(z=>z.id===e.guard);if(!h)continue;
     const px=gx(h),py=gy(h)-38,tx=100+e.to,ty=Y-(e.lift??(e.dive?16:e.air?(r.targetId!=='caravan'&&Math.abs(tx-500)<120?128:92):0))-37;
     const ranged=['ranger','mage','cleric'].includes(h.cls);
     if(ranged&&age(e)>=-.35&&age(e)<=.10){
      const p=clamp((age(e)+.35)/.35),xx=px+(tx-px)*p,yy=py+(ty-py)*p-Math.sin(p*Math.PI)*19+(e.hit?0:p*28);
-     if(h.cls==='ranger'){const ang=Math.atan2(ty-py,tx-px);g.save();g.translate(xx,yy);g.rotate(ang);line(-14,0,6,0,'#d9c39c',2);g.fillStyle='#b7c5ca';g.beginPath();g.moveTo(8,0);g.lineTo(1,-4);g.lineTo(1,4);g.fill();g.restore();}
+     if(h.cls==='ranger'){const ang=Math.atan2(ty-py,tx-px);g.save();g.translate(xx,yy);g.rotate(ang);line(-14,0,6,0,e.skill==='tether_arrow'?'#99e6cf':'#d9c39c',2);g.fillStyle=e.skill==='tether_arrow'?'#99e6cf':'#b7c5ca';g.beginPath();g.moveTo(8,0);g.lineTo(1,-4);g.lineTo(1,4);g.fill();g.restore();}
      else{g.fillStyle=h.cls==='mage'?'#ff925f':'#b5d6a0';g.beginPath();g.arc(xx,yy,5,0,Math.PI*2);g.fill();}
     }
-    if(!ranged&&age(e)>=0&&age(e)<.38)slashArc(tx,ty,age(e)/.38,tx>px,'#ffb89e');
-    if(e.hit&&age(e)>=0&&age(e)<.42)sparkBurst(tx,ty,age(e)/.42,'#ffb48e',true);
+    if(!ranged&&age(e)>=0&&age(e)<.38)slashArc(tx,ty,age(e)/.38,tx>px,e.skill==='shield_bash'?'#bad8f5':'#ffb89e');
+    if(e.hit&&age(e)>=0&&age(e)<.42)sparkBurst(tx,ty,age(e)/.42,e.skill==='shield_bash'?'#bad8f5':e.skill==='tether_arrow'?'#99e6cf':'#ffb48e',true);
    }else if(e.type==='attack'||e.type==='gateAttack'){
     const p=age(e)/.48;if(p<0||p>1)continue;
     const tx=100+e.to,ax=100+e.x,h=e.guard?o.guards.find(z=>z.id===e.guard):null,ty=h?gy(h)-42:Y-44;
@@ -697,6 +762,9 @@ function warmRecruitment(plan,{priority=false}={}){
      const source=actorAt(e.actor),sy=(source?ay(source,ax):Y-(e.air?92:0))-48;
      const sx=ax+(tx>=ax?20:-20);
      root.CombatVFX?.dragonFlame(g,sx,sy,sx+(tx-sx)*clamp(p*2.3),sy+(ty-sy)*clamp(p*2.3),t,17,1-p);
+    }else if(e.skill==='chain'){
+     const sy=Y-(e.lift??(e.air?92:0))-45,reach=1-p*.7;
+     g.save();g.globalAlpha=1-p;g.setLineDash([4,3]);line(ax,sy,ax+(tx-ax)*reach,sy+(ty-sy)*reach,'#dce3ec',3);g.restore();
     }else if(e.channel==='fire'||e.channel==='pierce'){
      const sy=Y-(e.lift??(e.dive?16:e.air?92:0))-45;
      const xx=ax+(tx-ax)*p,yy=sy+(ty-sy)*p;
@@ -712,15 +780,16 @@ function warmRecruitment(plan,{priority=false}={}){
   }
   if(!done){
    const drawId=(id,color,dashed)=>{
-    if(!id||!f.guardIds.includes(id))return;
+    if(!id||!f.guardIds.includes(id)||f.guardAir?.[id])return;
     const h=o.guards.find(z=>z.id===id);if(!h)return;
     drawTargetReticle(gx(h),h.ballista?Y-(h.platformHeight||185)-18:h.altar?Y-30:gy(h)-36,h.ballista?34:h.altar?26:24,t,color,dashed);
    };
    drawId(f.focusGuardId,'#ff3b3b',false);
    if(lastHoverGuardId&&lastHoverGuardId!==f.focusGuardId)drawId(lastHoverGuardId,'#ff7f7f',true);
   }
-  g.restore();
-  g.save();g.fillStyle='rgba(24,22,28,.82)';const towerXs=batteries.map(h=>gx(h)-camera); const avoid=(preferred,width,other)=>{const candidates=[preferred,12,W-width-12,...towerXs.flatMap(x=>[x+55,x-55-width])].filter(x=>x>=12&&x+width<=W-12&&towerXs.every(t=>t+52<x||t-52>x+width)&&(!other||x+width+8<=other[0]||x>=other[0]+other[1]+8));return candidates.sort((a,b)=>Math.abs(a-preferred)-Math.abs(b-preferred))[0];};const leftHud=avoid(12,302)??12,rightHud=avoid(W-290,278,[leftHud,302])??W-290; g.fillRect(leftHud,12,302,32);g.fillRect(rightHud,12,278,32);
+  g.restore();g.restore();
+  if(zoom!==1)liveRaidTargets=liveRaidTargets.map(it=>({...it,x:it.x*zoom,y:(it.y-viewTop)*zoom,rx:it.rx*zoom,ry:it.ry*zoom}));
+  g.save();g.fillStyle='rgba(24,22,28,.82)';const towerXs=batteries.map(h=>(gx(h)-camera)*zoom); const avoid=(preferred,width,other)=>{const candidates=[preferred,12,W-width-12,...towerXs.flatMap(x=>[x+55,x-55-width])].filter(x=>x>=12&&x+width<=W-12&&towerXs.every(t=>t+52<x||t-52>x+width)&&(!other||x+width+8<=other[0]||x>=other[0]+other[1]+8));return candidates.sort((a,b)=>Math.abs(a-preferred)-Math.abs(b-preferred))[0];};const leftHud=avoid(12,302)??12,rightHud=avoid(W-290,278,[leftHud,302])??W-290; g.fillRect(leftHud,12,302,32);g.fillRect(rightHud,12,278,32);
   g.fillStyle='#f4e5c5';g.font='bold 17px sans-serif';g.textBaseline='middle';
   g.fillText((globalThis.GameI18n?.text || (text=>text))('出征 '+r.actors.length+'只 · '+(f.alive+f.escaped)+'只尚存'),leftHud+10,28);
   g.fillText((globalThis.GameI18n?.text || (text=>text))('守军 '+f.enemies+'/'+o.guardCount+' · 金币 '+f.secured),rightHud+10,28);
@@ -741,7 +810,7 @@ function warmRecruitment(plan,{priority=false}={}){
   }
   g.restore();
   const tacticHint=activeTactic==='retreat'?'已下令全员撤退！':activeTactic==='focus_fire'?'【优先集火】':activeTactic==='harass'?'【远程骚扰】':'';
-  say(done?r.summary:(tacticHint?tacticHint+' ':'')+(f.phase==='fall'?'魔偶被击落，携带的财物掉落。':f.actors.some(a=>a.passenger)?'魔偶分别运送财物与受损同伴。':f.phase==='recover'?'其他魔偶前往拾取掉落的财物。':f.phase==='return'?(f.secured>0?'携带财物撤退，仍需经过守军火力。':'魔偶撤退。'):f.phase==='fight'||f.phase==='vault'?(leader?.air?'空中远程攻击或俯冲，清除守军。':'魔偶与守军交战。'):f.phase==='gate'?(r.targetId==='treasury'&&f.gate<=0&&f.innerGate>0?'地面魔偶攻打内侧铁栅，承受守军射击。':'地面魔偶攻打城门。'):leader?.air?'飞行魔偶越过防御，守军远程射击。':'魔偶队伍接近目标。'));
+  say(done?r.summary:(tacticHint?tacticHint+' ':'')+(f.phase==='fall'?'魔偶被击落，携带的财物掉落。':f.actors.some(a=>a.grab?.phase==='climb')?'龙爪抓住守军并升空，守军正在挣扎。':Object.values(f.guardAir||{}).some(a=>a.phase==='fall')?'守军从空中坠落。':f.actors.some(a=>a.passenger)?'魔偶分别运送财物与受损同伴。':f.phase==='recover'?'其他魔偶前往拾取掉落的财物。':f.phase==='return'?(f.secured>0?'携带财物撤退，仍需经过守军火力。':'魔偶撤退。'):f.phase==='fight'||f.phase==='vault'?(leader?.air?'空中远程攻击或俯冲，清除守军。':'魔偶与守军交战。'):f.phase==='gate'?(r.targetId==='treasury'&&f.gate<=0&&f.innerGate>0?'地面魔偶攻打内侧铁栅，承受守军射击。':'地面魔偶攻打城门。'):leader?.air?'飞行魔偶越过防御，守军远程射击。':'魔偶队伍接近目标。'));
  }
  function gatherTeam(r,t){
   const team=r.actors||[r.actor].filter(Boolean),end=r.duration||21,states=root.DispatchFilm.gatherActors(r,t);

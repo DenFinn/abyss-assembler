@@ -71,7 +71,7 @@
     { id: "brute_leg",  name: "🐴 人马战蹄", support: 3, hp: 54, spd: 78, mana: 0, mechanical: false, flammable: false, fragile: false, tag: "稳3·战马", desc: "可重装冲锋践踏，自动反踢身后敌人；驻守时抗击退50%。" },
     { id: "dragon_leg", name: "❄️ 雪怪冰足",  support: 3, hp: 62,  spd: 74,  mana: 0, mechanical: false, flammable: false, fragile: false, tag: "稳3·冰足", desc: "腿部免疫冻结，移动和近战留下冰面，使被击退的敌人滑得更远。" },
     { id: "gold_leg",   name: "⚙ 黄金精密履", support: 3, hp: 60, spd: 68,  mana: 0, mechanical: true,  flammable: false, fragile: false, jackpot: true, tag: "黄金·稳3·附电", desc: "周期放电并为攻击附电；无黄金躯体供电时，放电强度、频率及麻痹时长降低。腿部免疫电伤。" },
-    { id:"gold_dragon_leg",name:"👑🐉 日冕龙爪",support:3,hp:90,spd:91,mana:0,mechanical:false,flammable:false,fragile:false,rareGoldenDragon:true,tag:"传说·稳3·冲锋",desc:"飞行俯冲爪击；无翼也可跃击推敌。"},
+    { id:"gold_dragon_leg",name:"👑🐉 日冕龙爪",support:3,hp:90,spd:91,mana:0,mechanical:false,flammable:false,fragile:false,rareGoldenDragon:true,tag:"传说·稳3·冲锋",desc:"飞行俯冲爪击；无翼也可跃击推敌。劫掠专属：剩余升力足够时抓住守军升空抛落，抓取期间停止其他攻击。"},
   ];
 
   const WINGS=[
@@ -977,7 +977,7 @@
       brute_leg:"自动反踢身后敌人；重装冲锋践踏；驻守抗击退50%。",
       dragon_leg:"腿部免冻；移动和近战留冰，增加敌人滑行与击退距离。",
       gold_leg:"周期放电并为攻击附电；无黄金躯体供电时，放电强度、频率及麻痹时长降低。腿部免疫电伤。",
-      gold_dragon_leg:"飞行俯冲爪击；无翼也可跃击推敌。"
+      gold_dragon_leg:"飞行俯冲爪击；无翼也可跃击推敌。劫掠专属：剩余升力足够时抓住守军升空抛落，抓取期间停止其他攻击。"
     }),
     wing:Object.freeze({
       bat_wings:"适合轻型魔偶，超重无法起飞。",
@@ -18088,7 +18088,7 @@
     const mods=getAmpBonuses(m);
     const baseSpd=Math.max(8,meta.spd*(air?getFlightSpeedFactor(m)*1.35:1));
     return {meta,breath,air,spd:Math.max(8,(air?Math.min(RAID_AIR_MAX_SPEED,baseSpd):baseSpd)*cargoSpeedFactor(m)),
-      ranged:meta.effectiveRange>=110||!!breath,mods};
+      bodyRanged:meta.effectiveRange>=110,ranged:meta.effectiveRange>=110||!!breath,mods};
   }
   function raidUnitValue(m){
     const val=id=>!id?0:id.startsWith("gold_dragon_")?800:id.startsWith("gold_")?250:50;
@@ -18141,6 +18141,17 @@
     const treasuryWins=state.raidWins?.treasury||0;
     const batteryHp=120+Math.min(60,Math.max(0,treasuryWins-1)*6),batteryDamage=65+Math.min(35,Math.max(0,treasuryWins-1)*4);
     for(const [i,g] of batteries.entries())Object.assign(g,{ballista:true,platformHeight:185,cls:"ranger",hp:batteryHp,maxHp:batteryHp,atk:0,cd:6.5,next:i?2:0,fx:i?235:0,fy:0});
+    // Four trained royal soldiers in the original garrison carry one
+    // specialist action each. Reinforcements do not multiply these abilities.
+    // Test-only opt-outs replay the previous combat rules on identical seeds.
+    if(d.id==="treasury"&&options.royalSkills!==false){
+      const specialists=[["guard-0","ranger","tether_arrow"],["guard-5","knight","shield_bash"],["guard-9","cleric","group_heal"]];
+      if(options.royalFireball!==false)specialists.push(["guard-1","mage","fireball"]);
+      for(const [id,cls,skill] of specialists){
+        const g=guards.find(h=>h.id===id&&h.cls===cls&&!h.ballista);
+        if(g){g.royalSkill=skill;g.royalCharges=1;}
+      }
+    }
     const batteryState=new Map(batteries.map(g=>[g.id,{aim:null,bolt:null}]));
     const altars=d.id==="caravan"
       ?[{id:"altar-0",altar:true,altarKind:"heal",zone:0,fx:72,fy:-18,hp:45,maxHp:45,auraRadius:170,cd:4.0,healAmount:3,next:3.5,atk:0,control:0,cls:"altar",tier:"iron"}]
@@ -18176,15 +18187,63 @@
     const visibleAt=(g,x)=>!fort||gate<=0||g.zone===0||x>=wall;
     const airHeight=92;
     const guardPlatform=g=>g.ballista?(g.platformHeight||185):g.elevated?(d.id==="treasury"?109:88):0;
-    const rangeDistance=(g,x,air,lift)=>Math.hypot(gx(g)-x,(air?(lift??airHeight):0)-guardPlatform(g));
-    const guardCanReach=(g,x,air,dive=false,lift)=>(g.ballista||visibleAt(g,x))&&
-      (guardRanged(g)?rangeDistance(g,x,air,lift??(dive?16:undefined))<=guardRange(g):
-        (!air||dive&&(lift??16)<=30)&&!g.elevated&&Math.abs(gx(g)-x)<=guardRange(g));
+    const rangeDistance=(g,x,air,lift)=>Math.hypot(gx(g)-x,(lift??(air?airHeight:0))-guardPlatform(g));
+    const guardCanReach=(g,x,air,dive=false,lift)=>{
+      const z=lift??(air?(dive?16:airHeight):0);
+      if(guardSuspended(g)||!g.ballista&&!visibleAt(g,x))return false;
+      if(!g.elevated&&z<=30&&(innerCross(g.x,x)||fort&&gate>0&&((g.zone===0)!==(x<wall))))return false;
+      return guardRanged(g)?rangeDistance(g,x,air,z)<=guardRange(g):
+        (!air||dive)&&z<=30&&!g.elevated&&Math.abs(gx(g)-x)<=guardRange(g);
+    };
+    // A single modest battlefield fireball: fixed ground impact, at most
+    // three nearby golems, no lingering fire or damage beyond solid gates.
+    const royalFireball={radius:80,maxTargets:3,damageScale:.70,cast:HERO_SKILLS.fireball.cast};
+    const fireballGround=u=>!u.airborne&&(u.flightAltitude??u.breathLift??0)<=6&&!u.carriedBy;
+    const fireballTargets=(g,center,initial=false)=>!guardCanReach(g,center,false,false,0)||innerCross(g.x,center)?[]:
+      units.filter(u=>(initial?active(u):alive(u))&&fireballGround(u)&&Math.abs(u.x-center)<=royalFireball.radius&&
+        !innerCross(center,u.x)&&!(fort&&gate>0&&(center<wall)!==(u.x<wall))&&guardCanReach(g,u.x,false,false,u.flightAltitude??u.breathLift??0))
+        .sort((a,b)=>Math.abs(a.x-center)-Math.abs(b.x-center)).slice(0,royalFireball.maxTargets);
     const fireRange=p=>Math.max(p.meta.effectiveRange,p.breath?.range||0,55);
     const targetPriority=g=>g.ballista?0:g.altar?1:g.cls==="ranger"||g.cls==="mage"?1:g.cls==="cleric"?2:3;
-    for(const g of guards){g.x=gx(g);g.y=g.fy||0;g.elevated=!g.altar&&(!!g.ballista||fort&&g.zone===0&&["ranger","mage"].includes(g.cls));}
-    const hasAltarBuff=(g,kind)=>altars.some(a=>a!==g&&a.hp>0&&a.altarKind===kind&&(kind==="defense"||!g.ballista)&&Math.abs(g.x-a.x)<=a.auraRadius);
+    // Raid-only talon carry. Mass is in the same units as the wing lift limit.
+    const grabRules=Object.freeze({height:195,reach:225,focusedReach:320,cooldown:12,maxAttempts:2,gravity:320});
+    const guardSuspended=g=>!!(g.raidGrab||g.raidDrop);
+    const guardMass=g=>({mage:.80,ranger:1.00,assassin:.90,cleric:1.12,breaker:1.75,knight:1.90}[g.cls]??1.30)+({iron:0,bronze:.05,silver:.12,platinum:.22}[g.tier]||0);
+    for(const g of guards){
+      g.x=gx(g);g.postX=g.x;g.y=g.fy||0;g.elevated=!g.altar&&(!!g.ballista||fort&&g.zone===0&&["ranger","mage"].includes(g.cls));
+      if(g.cls==="knight"&&!g.ballista){g.shieldDurability=heroSkillPower(g,"brace").durability;g.guardReady=false;}
+    }
+    const altarCovers=(a,g,kind=a.altarKind)=>a.hp>0&&g.hp>0&&!guardSuspended(g)&&a.altarKind===kind&&Math.abs(g.x-a.x)<=a.auraRadius&&
+      (kind==="heal"?!g.ballista:kind==="defense"?a!==g:!g.ballista&&!g.altar);
+    const hasAltarBuff=(g,kind)=>altars.some(a=>altarCovers(a,g,kind));
+    const altarBuffsFor=g=>[...new Set(altars.filter(a=>altarCovers(a,g)).map(a=>a.altarKind))];
+    const audit=options.auditCombat?{hits:[]}:null;
     const log=(type,data={})=>events.push({t,type,...data});
+    const lowerRaidShield=g=>{g.guardReady=false;g.guardRaiseAt=null;g.guardIncoming=false;};
+    const shieldUsable=g=>g.cls==="knight"&&g.hp>0&&g.shieldDurability>0&&!(g.control>t)&&!(g.stunned>0)&&!(g.slowTimer>0)&&!(g.petrifiedUntil>t)&&!(g.guardBlockedUntil>t)&&!g.raidCage&&!guardSuspended(g)&&!g.raidRescue&&!g.pendingAction;
+    const shieldFaces=(g,x)=>shieldUsable(g)&&g.guardReady&&(x-g.x)*g.guardDir>0;
+    const shieldBlock=(g,u,kind,cost,sourceX=u.x)=>{
+      const before=g.shieldDurability,blocked=Math.min(before,cost);
+      g.shieldDurability=before-blocked;
+      log("guardShieldBlock",{guard:g.id,actor:u.m.id,x:g.x,from:sourceX,dir:g.guardDir,kind,blocked,before,after:g.shieldDurability,raisedAt:g.guardRaiseAt});
+      if(kind!=="damage"||g.shieldDurability<=0)lowerRaidShield(g);
+      return blocked;
+    };
+    const updateRaidShield=g=>{
+      if(g.cls!=="knight")return;
+      if(!shieldUsable(g)){lowerRaidShield(g);return;}
+      const visible=units.filter(u=>alive(u)&&!u.carriedBy&&visibleAt(g,u.x)&&!innerCross(g.x,u.x)&&!(fort&&gate>0&&(g.x<wall)!==(u.x<wall)));
+      const incoming=visible.filter(u=>!u.retreat&&(u.chainCast?.chain&&u.chainCast.guard===g.id&&u.chainCast.impact>=t||
+        u.charge?.kind==="wheel"&&(g.x-u.x)*u.charge.dir>0&&Math.abs(g.x-u.x)<=u.charge.remaining+25)).sort((a,b)=>Math.abs(a.x-g.x)-Math.abs(b.x-g.x))[0];
+      const near=visible.filter(u=>rangeDistance(g,u.x,u.airborne,u.flightAltitude)<=125).sort((a,b)=>Math.abs(a.x-g.x)-Math.abs(b.x-g.x))[0];
+      const target=incoming||near;
+      if(!target){lowerRaidShield(g);return;}
+      const dir=Math.sign(target.x-g.x)||g.guardDir||-1;
+      if(g.guardDir!==dir||g.guardRaiseAt==null||Math.abs((g.guardAnchor??g.x)-g.x)>6){
+        g.guardRaiseAt=t+.4;g.guardAnchor=g.x;g.guardDir=dir;
+      }
+      g.facing=dir;g.guardIncoming=!!incoming;g.guardReady=t>=g.guardRaiseAt;
+    };
     // Visible rarity and stolen treasure are worth protecting the city against.
     const batteryTargetValue=u=>raidUnitValue(u.start)*(u.airborne?1.5:1)+(u.loot>0?RAID_GOLD_PER_CARGO:0)+(u.breathCast?200:0);
     const batteryThreat=(g,u)=>g.ballista&&guardCanReach(g,u.x,true,false,u.flightAltitude)&&
@@ -18197,24 +18256,35 @@
       drops.push(pile);secured-=u.loot;u.loot=0;log("drop",{...pile,actor:u.m.id});
     }
     function fall(u){
+      if(u.raidGrab)releaseAirGrab(u,"flyer_fall");
       if(!u.airborne)return;
       u.airborne=false;u.fallUntil=t+.75;u.action="fall";u.moving=false;
       log("fall",{actor:u.m.id,x:u.x});dropLoot(u);
     }
     const hitGuard=(g,damage,channel,u=null,contact=null)=>{
-      if(g.hp<=0)return;
+      if(g.hp<=0||guardSuspended(g))return;
+      const source=altars.find(a=>altarCovers(a,g,"defense"));
+      const defMult=source ? 0.85 : 1;
+      const before=g.hp;
+      const recordHit=(unprotected,adjusted)=>{
+        if(audit)audit.hits.push({t,guard:g.id,altar:source?.id??null,x:g.x,sourceHp:source?.hp??0,before,after:g.hp,unprotected,adjusted,channel});
+      };
       if(g.altar){
-        const defMult=hasAltarBuff(g,"defense")?0.85:1;
         const actual=Math.max(1,Math.round(damage*defMult));
-        g.hp=Math.max(0,g.hp-actual);damageEvents++;return;
+        g.hp=Math.max(0,g.hp-actual);recordHit(Math.max(1,Math.round(damage)),actual);damageEvents++;return;
       }
-      // All physical and elemental HP damage uses the same destructible aura.
       // A siege engine is a structure, not a ranger with inherited weaknesses.
-      const defMult=hasAltarBuff(g,"defense")?0.85:1;
-      const resisted=Math.max(1,Math.round(damage*(1-(g.ballista?0:getHeroResistance(g,channel))/100)));
+      let resisted=Math.max(1,Math.round(damage*(1-(g.ballista?0:getHeroResistance(g,channel))/100)));
+      if(u&&["slash","pierce","blunt","crush"].includes(channel)&&shieldFaces(g,u.x)){
+        const block=Math.round(resisted*.45);
+        if(block>0)resisted=Math.max(1,resisted-shieldBlock(g,u,"damage",block));
+      }
       const hitContact=u?{...contact,hitDistance:rangeDistance(g,u.x,u.airborne,u.flightAltitude)}:contact;
-      const weak=applyHeroWeakness(t,g,resisted,u?.x??g.x-1000,0,contact?.knock||0,channel,hitContact);
-      g.hp=Math.max(0,g.hp-weak.damage*defMult*(g.petrifiedUntil>t?.5:1));damageEvents++;g.raidRescue=null;
+      const weak=g.ballista?{damage:resisted,knockSpeed:0,kind:null}:applyHeroWeakness(t,g,resisted,u?.x??g.x-1000,0,contact?.knock||0,channel,hitContact);
+      if(weak.kind==="weak_shock_break")lowerRaidShield(g);
+      const unprotected=weak.damage*(g.petrifiedUntil>t?.5:1);
+      g.hp=Math.max(0,g.hp-unprotected*defMult);recordHit(unprotected,unprotected*defMult);damageEvents++;g.raidRescue=null;
+      if(u&&weak.damage>0){g.lastAttacker=u.m.id;g.lastAttackedUntil=t+4;}
       // The side-view battlefield has a one-dimensional ground lane. Preserve
       // solid barriers and only slide grounded defenders after a physical hit.
       if(g.hp>0&&!g.ballista&&!g.elevated&&u&&contact?.knock>0&&onRaidIce(g.x)){
@@ -18272,27 +18342,31 @@
       u.repairNextAt=t+3;
       log("heal",{actor:m.id,x:u.x,amount:healed,source:"repairKit",remaining:m.repairKits.length});
     }
-    function harm(u,g,p,heavy=null){
+    function harm(u,g,p,heavy=null,specialSkill=null){
       const m=u.m,spell=g.cls==="mage"||g.cls==="cleric";
-      const channel=g.cls==="mage"?"fire":g.cls==="ranger"?"pierce":g.cls==="breaker"||g.cls==="cleric"?"blunt":"slash";
+      const channel=specialSkill==="shield_bash"?"blunt":g.cls==="mage"?"fire":g.cls==="ranger"?"pierce":g.cls==="breaker"||g.cls==="cleric"?"blunt":"slash";
       const ranged=g.cls==="ranger"||spell;
       const movingAir=u.airborne&&u.moving, speed=movingAir?(u.moveSpeed||0):0;
       // Arrows travel faster than direct spells; movement reduces both hit rates.
       // Hovering has no speed-based dodge bonus. These are raid-specific aim parameters.
       // Treasury marksmen carry dedicated anti-air weapons; ground targets retain normal damage.
       const antiAir=u.airborne&&(!!heavy||treasuryAirGuard(g)||g.special==="hunter");
-      const accuracy=antiAir?(movingAir?raidAirAim(g,speed,spell):.82):movingAir?(ranged?airAim(speed,spell):Math.max(.18,.96*Math.exp(-speed/100))):
+      const accuracy=specialSkill==="fireball"?1:antiAir?(movingAir?raidAirAim(g,speed,spell):.82):movingAir?(ranged?airAim(speed,spell):Math.max(.18,.96*Math.exp(-speed/100))):
         ranged?.82:.96;
-      const hit=heavy?true:random()<=accuracy;
-      const e={guard:g.id,actor:u.m.id,from:g.x,to:u.x,antiAir,air:u.airborne,dive:!!u.diving,lift:u.flightAltitude??u.breathLift,dir:u.dir,channel,origin:spell?"spell":"weapon",hit,accuracy,speed,loot:u.loot};
-      if(!heavy)log("guardAttack",e);
+      const hit=heavy||specialSkill==="fireball"?true:random()<=accuracy;
+      const e={guard:g.id,actor:u.m.id,from:g.x,to:u.x,antiAir,air:u.airborne,dive:!!u.diving,lift:u.flightAltitude??u.breathLift,dir:u.dir,channel,origin:spell?"spell":"weapon",skill:specialSkill||(g.ballista?"ballista":g.cls==="mage"?"ember":g.cls==="cleric"?"holy_bolt":g.cls==="ranger"?"arrow":g.cls==="breaker"?"hammer":"sword"),hit,accuracy,speed,loot:u.loot};
+      if(!heavy&&specialSkill!=="fireball")log("guardAttack",e);
       if(!hit)return;
       if(channel==="fire"&&m.headId==="bomb"&&m.headHp>0&&!u.bombAt&&!m.bombDetonated){u.bombAt=t+.65;log("bombFuse",{actor:m.id,x:u.x,until:u.bombAt});}
       const tacticDmgMult=activeTactic==="retreat"?0.75:activeTactic==="harass"?0.78:activeTactic==="focus_fire"?1.15:1;
-      let raw=heavy?heavy.damage:raidGuardDamage(g,u.airborne)*(g.special==="sapper"&&m.legHp>0&&!u.airborne?2:1);
+      let raw=heavy?heavy.damage:raidGuardDamage(g,u.airborne)*(g.special==="sapper"&&m.legHp>0?2:1);
+      // Specialist attacks replace a normal strike (not additional damage).
+      if(specialSkill==="shield_bash")raw*=.65;
+      else if(specialSkill==="tether_arrow")raw*=.55;
+      else if(specialSkill==="fireball")raw*=royalFireball.damageScale;
       if(raw>0)raw=Math.max(1,Math.round(raw*tacticDmgMult));
       const armor=channelArmor(p.mods,channel);
-      const choosePart=roll=>m.nativeKind==="slime"?"body":g.special==="sapper"&&m.legHp>0&&!u.airborne?"leg":p.air&&m.wingId&&m.wingHp>0&&roll<.16?"wing":roll<.25&&m.headHp>0?"head":roll<.48&&m.legHp>0?"leg":"body";
+      const choosePart=roll=>m.nativeKind==="slime"?"body":g.cls==="breaker"&&m.legHp>0?"leg":p.air&&m.wingId&&m.wingHp>0&&roll<.16?"wing":roll<.25&&m.headHp>0?"head":roll<.48&&m.legHp>0?"leg":"body";
       const immunityPossible=["fire","shock"].includes(channel)&&["head","body","leg"].some(k=>m[k+"Hp"]>0&&getPartResistance(k,m[k+"Id"],channel,m)>=100);
       let part=immunityPossible?choosePart(random()):null;
       if(part&&part!=="wing"&&getPartResistance(part,m[part+"Id"],channel,m)>=100){
@@ -18312,16 +18386,31 @@
       let amount=mitigateAmpDamage(afterResistance,p.mods,channel);
       if(part==="body"&&channel==="blunt"&&m.legHp>0&&m.legId==="slimeleg"&&amount>0)
         amount=Math.max(1,amount-Math.max(1,Math.floor(amount*GOLEM_DEFENSE.gelBuffer)));
+      if(part==="leg"&&g.cls==="breaker"&&g.special!=="sapper")amount=Math.round(amount*1.85);
       if(part==="leg"&&p.meta.fragileOverload&&channel==="blunt")amount=Math.round(amount*1.3);
       const before=hpPart(m,part);
       m[part+"Hp"]=Math.max(0,before-amount);damageEvents++;
       log("guardDamage",{...e,part,raw,afterResistance,armor,amount,applied:before-m[part+"Hp"]});
+      if(u.raidGrab?.phase==="climb"&&before>m[part+"Hp"]){
+        const applied=before-m[part+"Hp"];
+        u.raidGrab.grip-=applied*(part==="leg"?.035:part==="body"?.012:.02);
+        if(u.raidGrab.grip<=0||m.legHp<=0||m.headHp<=0||m.bodyHp<=0||!hasAirworthyWings(m,null,true))releaseAirGrab(u,"hit");
+      }
       if(!m.nativeKind&&id&&before>0&&m[part+"Hp"]===0&&part!=="body"){
         const record={kind:part,id,uid:m.partUids?.[part]||null,x:u.x,t,reason:"detached"};
         u.detached[part]=record;log("partDetach",{...record,actor:m.id,partId:id});
       }
       if(m.headId==="bomb"&&m.headHp<=0&&part==="head"&&before>0&&!m.bombDetonated){raidBombBlast(u);return;}
       if(m.bodyHp<=0){releaseRescue(u);if(u.airborne)fall(u);else dropLoot(u);u.action="dead";log("death",{actor:m.id,x:u.x});return;}
+      if(specialSkill&&before>m[part+"Hp"]&&!u.airborne&&(u.flightAltitude??u.breathLift??0)<=30){
+        if(specialSkill==="shield_bash"){
+          u.stunUntil=Math.max(u.stunUntil||0,t+.65);
+          log("royalControl",{...e,kind:"stagger",until:t+.65});
+        }else if(specialSkill==="tether_arrow"&&m.legHp>0){
+          u.royalSlowUntil=Math.max(u.royalSlowUntil||0,t+1.5);
+          log("royalControl",{...e,kind:"tether",until:t+1.5});
+        }
+      }
       stepRaidRepair(u);
       if(u.airborne&&!loadedAir(u)){fall(u);u.retreat=true;}
       // A damaged high-value actor is permitted to disengage, not forced to die.
@@ -18333,7 +18422,7 @@
     }
     let recovery=null,focusId=null;
     const recoveries=new Map(),rescues=new Map();
-    const mobile=u=>alive(u)&&u.m.legHp>0&&u.fallUntil<=t&&!u.carriedBy;
+    const mobile=u=>alive(u)&&u.m.legHp>0&&u.fallUntil<=t&&!u.carriedBy&&!u.raidGrab;
     const rescueWeight=u=>Math.max(2,Math.ceil(getBody(u.m.bodyId).weight*2));
     const salvageWeight=u=>(u.salvageCargo||[]).reduce((n,p)=>n+p.weight,0);
     const freeCargo=u=>reserve(u.m)-u.loot/RAID_GOLD_PER_CARGO-salvageWeight(u)-(u.passenger?rescueWeight(u.passenger):0);
@@ -18395,15 +18484,21 @@
       const eligible=previous&&(withdraw||!marchers.length||active(previous));
       const lead=falling||recovery?.u||carrier||(eligible?previous:null)||(withdraw||!marchers.length?a.slice().sort((a,b)=>a.x-b.x):marchers.slice().sort((a,b)=>b.x-a.x))[0]||units.find(u=>u.m.id===focusId)||units[0];
       if(focusId!==lead.m.id){log("focus",{actor:lead.m.id,previous:focusId,x:lead.x});focusId=lead.m.id;}
-      const phase=lead.fallUntil>t?"fall":recovery?"recover":withdraw||lead.retreat?"return":lead.action==="gate"?"gate":lead.action==="fight"?"fight":lead.x>=end-35?"vault":"march";
+      const phase=lead.fallUntil>t?"fall":recovery?"recover":withdraw||lead.retreat?"return":lead.action==="gate"?"gate":(lead.action==="fight"||lead.action.startsWith("grab"))?"fight":lead.x>=end-35?"vault":"march";
       frames.push({t,phase,tactic:activeTactic,focusGuardId,gate,innerGate,secured,vaultGold,leaderId:lead.m.id,x:lead.x,air:lead.airborne,alive:a.length,escaped:units.filter(u=>u.escaped).length,
-        ballistaHp:batteries[0]?.hp??null,ballistaHps:Object.fromEntries(batteries.map(g=>[g.id,g.hp])),altarHps:Object.fromEntries(altars.map(a=>[a.id,a.hp])),guardPositions:Object.fromEntries(guards.map(g=>[g.id,g.x])),guardPetrified:Object.fromEntries(guards.filter(g=>g.petrifiedUntil>t).map(g=>[g.id,g.petrifiedUntil])),guardFloating:Object.fromEntries(guards.filter(g=>g.janusDreadUntil>t&&!(g.petrifiedUntil>t)).map(g=>[g.id,g.janusDreadUntil])),guardCaged:Object.fromEntries(guards.filter(g=>g.raidCage).map(g=>[g.id,g.raidCage.owner])),firePatches:raidFires.filter(z=>t<z.until).map(z=>({...z})),icePatches:icePatches.filter(z=>t<z.until).map(z=>({...z})),enemies:guards.filter(g=>!g.altar&&g.hp>0).length,guardIds:guards.filter(g=>g.hp>0).map(g=>g.id),
-        actors:units.filter(u=>!u.escaped&&(alive(u)||u.fallUntil>t)).map(u=>({id:u.m.id,x:u.x,air:u.airborne,dive:!!u.diving,lift:u.flightAltitude??u.breathLift,verticalSpeed:u.verticalSpeed??0,flightSpeed:u.moveSpeed||0,flightDir:u.flightDir??u.dir,flameX:u.breathCast?.center,flameGuard:u.breathCast?.guard,dir:u.dir,action:u.action,brace:u.raidBrace&&u.raidBrace.activeAt<=t?u.raidBrace.kind:null,carriedBy:u.carriedBy?.m.id??null,passenger:u.passenger?.m.id??null,salvage:(u.salvageCargo||[]).map(p=>({id:p.id,kind:p.kind})),moving:u.moving,hp:u.m.bodyHp,headHp:u.m.headHp,legHp:u.m.legHp,wingHp:u.m.wingHp,loot:u.loot,fallUntil:u.fallUntil})),
+        ballistaHp:batteries[0]?.hp??null,ballistaHps:Object.fromEntries(batteries.map(g=>[g.id,g.hp])),altarHps:Object.fromEntries(altars.map(a=>[a.id,a.hp])),guardRoyalFireballAim:Object.fromEntries(guards.filter(g=>g.hp>0&&g.pendingAction?.royal&&g.pendingAction.id==="fireball"&&!(g.control>t)&&!(g.stunned>0)&&!g.raidCage).map(g=>[g.id,{x:g.pendingAction.center,radius:royalFireball.radius}])),guardRoyalCasts:Object.fromEntries(guards.filter(g=>g.hp>0&&g.pendingAction?.royal&&!(g.control>t)&&!(g.stunned>0)&&!g.raidCage).map(g=>[g.id,g.pendingAction.id])),guardBraces:Object.fromEntries(guards.filter(g=>shieldUsable(g)&&g.guardReady).map(g=>[g.id,{dir:g.guardDir,durability:g.shieldDurability}])),guardBuffs:Object.fromEntries(guards.filter(g=>g.hp>0).map(g=>[g.id,altarBuffsFor(g)])),guardPositions:Object.fromEntries(guards.map(g=>[g.id,g.x])),guardElevated:Object.fromEntries(guards.map(g=>[g.id,g.elevated])),guardFacings:Object.fromEntries(guards.filter(g=>g.facing).map(g=>[g.id,g.facing])),guardPetrified:Object.fromEntries(guards.filter(g=>g.petrifiedUntil>t).map(g=>[g.id,g.petrifiedUntil])),guardFloating:Object.fromEntries(guards.filter(g=>g.janusDreadUntil>t&&!(g.petrifiedUntil>t)).map(g=>[g.id,g.janusDreadUntil])),guardCaged:Object.fromEntries(guards.filter(g=>g.raidCage).map(g=>[g.id,g.raidCage.owner])),guardAir:Object.fromEntries(guards.filter(guardSuspended).map(g=>[g.id,g.raidGrab?{phase:"held",owner:g.raidGrab.owner,lift:g.raidGrab.height,grip:g.raidGrab.grip}:{phase:"fall",lift:g.raidDrop.height,landingLift:g.raidDrop.landingLift}])),firePatches:raidFires.filter(z=>t<z.until).map(z=>({...z})),icePatches:icePatches.filter(z=>t<z.until).map(z=>({...z})),enemies:guards.filter(g=>!g.altar&&g.hp>0).length,guardIds:guards.filter(g=>g.hp>0).map(g=>g.id),
+        actors:units.filter(u=>!u.escaped&&(alive(u)||u.fallUntil>t)).map(u=>({id:u.m.id,x:u.x,air:u.airborne,dive:!!u.diving,lift:u.flightAltitude??u.breathLift,verticalSpeed:u.verticalSpeed??0,flightSpeed:u.moveSpeed||0,flightDir:u.flightDir??u.dir,flameX:u.breathCast?.center,flameGuard:u.breathCast?.guard,dir:u.dir,royalSlowUntil:u.royalSlowUntil,grab:u.raidGrab?{phase:u.raidGrab.phase,guard:u.raidGrab.guard,rotor:u.raidGrab.rotor}:null,action:u.action,brace:u.raidBrace&&u.raidBrace.activeAt<=t?u.raidBrace.kind:null,carriedBy:u.carriedBy?.m.id??null,passenger:u.passenger?.m.id??null,salvage:(u.salvageCargo||[]).map(p=>({id:p.id,kind:p.kind})),moving:u.moving,hp:u.m.bodyHp,headHp:u.m.headHp,legHp:u.m.legHp,wingHp:u.m.wingHp,loot:u.loot,fallUntil:u.fallUntil})),
         drops:drops.filter(p=>p.gold>0).map(p=>({id:p.id,x:p.x,gold:p.gold,ready:p.ready})),
         hp:lead.m.bodyHp,headHp:lead.m.headHp,legHp:lead.m.legHp,wingHp:lead.m.wingHp,damageEvents});
     }
-    const accessible=(u,g,p)=>g.hp>0&&rangeDistance(g,u.x,u.airborne,u.flightAltitude??u.breathLift??(u.diving?16:undefined))<=fireRange(p)&&
-      (g.ballista?(p.ranged&&(u.airborne||visibleAt(g,u.x))||p.air&&u.airborne&&(u.flightAltitude??0)>=guardPlatform(g)-40):visibleAt(g,u.x)&&(!innerCross(u.x,g.x)||u.airborne||g.elevated)&&(!g.elevated||p.ranged||(u.airborne&&!u.diving)));
+    const weaponAccessible=(u,g,p,range,ranged)=>g.hp>0&&!guardSuspended(g)&&rangeDistance(g,u.x,u.airborne,u.flightAltitude??u.breathLift??(u.diving?16:undefined))<=range&&
+      (g.ballista?(ranged&&(u.airborne||visibleAt(g,u.x))||p.air&&u.airborne&&(u.flightAltitude??0)>=guardPlatform(g)-40):visibleAt(g,u.x)&&(!innerCross(u.x,g.x)||u.airborne||g.elevated)&&(!g.elevated||ranged||(u.airborne&&!u.diving)));
+    const bodyAccessible=(u,g,p)=>weaponAccessible(u,g,p,Math.max(p.meta.effectiveRange,55),p.bodyRanged);
+    const breathAccessible=(u,g,p)=>!!p.breath&&weaponAccessible(u,g,p,p.breath.range,true);
+    const accessible=(u,g,p)=>bodyAccessible(u,g,p)||breathAccessible(u,g,p);
+    const bodyReady=(u,p)=>t>=u.next||p.meta.b.id==="goblin"&&t>=(u.glueNext||0);
+    const readyMode=(u,g,p)=>p.breath&&!withdraw&&!u.retreat&&t>=(u.breathNext||0)&&breathAccessible(u,g,p)?"breath":
+      bodyReady(u,p)&&bodyAccessible(u,g,p)?"body":null;
     const reserve=m=>Math.max(0,cargoCapacity(m)*.8-cargoLoad(m));
     function fillLoot(u,p){
       if(Math.abs(u.x-end)>24||u.retreat||u.loot||vaultGold<=0)return;
@@ -18416,10 +18511,10 @@
       if(amount>0){u.loot=amount;secured+=amount;vaultGold-=amount;log("take",{actor:u.m.id,x:u.x,gold:amount});}
     }
     const focusPriority=g=>g.ballista?0:g.altar?1:g.cls==="cleric"?2:(g.cls==="mage"||g.cls==="ranger")?3:4;
-    function attack(u,p){
-      if(t<u.next)return false;
-      const m=u.m,breath=p.breath;
-      const candidates=guards.filter(g=>accessible(u,g,p)&&(!(p.air&&u.entered&&!p.ranged&&!withdraw&&!u.retreat)||g.zone===(fort?2:0)||g.ballista)).sort((a,b)=>{
+    function attack(u,p,forcedMode=null){
+      if(u.chainCast||u.captive||u.breathCast||u.raidGrab)return false;
+      const m=u.m;
+      const candidates=guards.filter(g=>(forcedMode?readyMode(u,g,p)===forcedMode||forcedMode==="body"&&bodyReady(u,p)&&bodyAccessible(u,g,p):readyMode(u,g,p))&&(!(p.air&&u.entered&&!p.ranged&&!withdraw&&!u.retreat)||g.zone===(fort?2:0)||g.ballista)).sort((a,b)=>{
         const gap=Math.abs(gx(a)-u.x)-Math.abs(gx(b)-u.x);
         const focus=u.diveTarget||u.aimTarget;
         return (focusGuardId?(Number(b.id===focusGuardId)-Number(a.id===focusGuardId)):0)||
@@ -18428,16 +18523,17 @@
           (p.air&&p.ranged?flyerThreat(a,u)-flyerThreat(b,u):0)||gap||targetPriority(a)-targetPriority(b)||a.hp-b.hp;
       });
       if(!candidates.length)return false;
-      const g=candidates[0],channel=breath?"fire":p.ranged?"pierce":["ogre","bone","dragon_body","gold_dragon_body"].includes(m.bodyId)?"slash":"blunt";
+      const g=candidates[0],mode=forcedMode||readyMode(u,g,p),breath=mode==="breath"?p.breath:null,ranged=!!breath||p.bodyRanged;
+      const channel=breath?"fire":ranged?"pierce":["ogre","bone","dragon_body","gold_dragon_body"].includes(m.bodyId)?"slash":"blunt";
       const orc=orcMeleeMultiplier(m),precision=goldPartAttackRate(m);
       const eye=m.headHp>0&&m.headId==="cyclops"?1.1:1;
-      let damage=breath?golemBreathTotal(p.meta.atk,breath):p.ranged?p.meta.atk:golemMeleeRaw(p.meta.atk,orc,p.meta.stability==="overload"&&m.legHp>0);
-      if(!breath&&p.ranged&&["crossbow","goblin","maiden"].includes(m.bodyId))damage*=eye;
-      if(m.headHp>0&&m.headId==="bomb"&&p.meta.stability==="overload"&&!p.ranged)damage+=5;
+      let damage=breath?golemBreathTotal(p.meta.atk,breath):ranged?p.meta.atk:golemMeleeRaw(p.meta.atk,orc,p.meta.stability==="overload"&&m.legHp>0);
+      if(!breath&&ranged&&["crossbow","goblin","maiden"].includes(m.bodyId))damage*=eye;
+      const overloaded=p.meta.stability==="overload"&&m.legHp>0;
       if(activeTactic==="focus_fire")damage*=1.22;
-      else if(activeTactic==="harass"&&!p.ranged)damage*=0.90;
+      else if(activeTactic==="harass"&&!ranged)damage*=0.90;
       const radius=breath?breath.radius:p.meta.b.id==="ogre"?48:p.meta.b.id==="goblin"?36:0;
-      const group=radius?candidates.filter(h=>h.zone===g.zone&&Math.hypot(h.fx-g.fx,h.fy-g.fy,(h.ballista||g.ballista)?guardPlatform(h)-guardPlatform(g):0)<=radius):[g];
+      const group=radius?candidates.filter(h=>(breath?breathAccessible(u,h,p):bodyAccessible(u,h,p))&&h.zone===g.zone&&Math.hypot(h.fx-g.fx,h.fy-g.fy,(h.ballista||g.ballista)?guardPlatform(h)-guardPlatform(g):0)<=radius):[g];
       if(breath){
         // Airborne casting has already completed its windup; ground casters
         // wind up here. No damage is applied at the start of the flame.
@@ -18449,17 +18545,22 @@
         u.dir=g.x<u.x?-1:1;
         if(windup)log("aim",{actor:m.id,x:u.x,guard:g.id,to:g.x,air:u.airborne,breath:true,release:t+windup});
         else {u.breathCast.started=true;log("breathStart",{actor:m.id,x:u.x,guard:g.id,to:g.x,air:u.airborne,radius,end:u.breathCast.end});}
-        u.next=t+windup+Math.max(breath.cooldown,breath.duration+.25);
+        u.breathNext=t+windup+Math.max(breath.cooldown*skillCooldownFactor(m),breath.duration+.25);
         return true;
       }
-      const tacticScale=activeTactic==="focus_fire"?1.22:activeTactic==="harass"&&!p.ranged?.90:1;
-      if(m.bodyId==="maiden"&&m.headHp>0&&m.legHp>0&&!g.altar&&!g.ballista&&!g.elevated&&!(g.petrifiedUntil>t)&&!g.raidCage&&!u.captive){
-        raidHit(u,g,damage,"blunt","chain");
-        if(g.hp>0){
-          u.captive=g.id;g.raidCage={owner:m.id,entered:null,next:0,strikes:0};
-          g.pendingAction=null;log("capture",{actor:m.id,guard:g.id,x:u.x,to:g.x});
-        }
-        u.next=t+Math.max(.32,p.meta.cd/precision);return true;
+      const tacticScale=activeTactic==="focus_fire"?1.22:activeTactic==="harass"&&!ranged?.90:1;
+      if(m.bodyId==="maiden"){
+        if(withdraw||u.retreat||recoveries.has(u)||rescues.has(u))return false;
+        // The long-range attack is a chain, not an ordinary piercing projectile.
+        // Close targets get a physical strike; a captive or structure cannot be caged.
+        const distance=rangeDistance(g,u.x,u.airborne,u.flightAltitude),chain=distance>68;
+        u.dir=g.x>=u.x?1:-1;
+        const release=t+(chain?.42:.30),impact=release+(chain?distance/485:0);
+        const meleeScale=activeTactic==="harass"?.90:tacticScale;
+        u.chainCast={guard:g.id,dir:u.dir,chain,release,impact,overloaded:!chain&&overloaded,damage:chain?damage:golemMeleeRaw(p.meta.atk,orc,overloaded)*meleeScale};
+        u.next=t+Math.max(.32,p.meta.cd/(precision*(chain?1:orc))*(activeTactic==="harass"&&!chain?1.12:1));
+        log("aim",{actor:m.id,x:u.x,to:g.x,guard:g.id,skill:chain?"chain":"maiden_melee",release,impact,lift:u.flightAltitude,air:u.airborne});
+        return true;
       }
       if(m.bodyId==="crossbow"&&m.legHp>0){
         u.volley={guard:g.id,dir:g.x>=u.x?1:-1,shots:3,next:t,damage:golemScaledHit(p.meta.atk,"volley")*eye*tacticScale};
@@ -18474,37 +18575,194 @@
             raidHit(u,g,(5+Math.round(ampAttackBonus(m,"ranged")*.2))*eye*tacticScale,"blunt","glue");
           }
         }
-        for(let j=0;j<2&&g.hp>0;j++)raidHit(u,g,(7+Math.round(ampAttackBonus(m,"ranged")*.5))*eye*tacticScale,"pierce","dagger");
-        u.next=t+Math.max(.32,p.meta.cd/precision);return true;
+        if(t>=u.next){
+          for(let j=0;j<2&&g.hp>0;j++)raidHit(u,g,(7+Math.round(ampAttackBonus(m,"ranged")*.5))*eye*tacticScale,"pierce","dagger");
+          u.next=t+Math.max(.32,p.meta.cd/precision);
+        }
+        return true;
       }
       const prior=g.hp;
-      if(!p.ranged&&!u.airborne&&(u.flightAltitude||0)<.15&&m.legId==="dragon_leg"&&m.legHp>0){
+      if(!ranged&&!u.airborne&&(u.flightAltitude||0)<.15&&m.legId==="dragon_leg"&&m.legHp>0){
         const existing=icePatches.find(z=>Math.abs(z.x-u.x)<24&&z.until>t);
         if(existing)existing.until=t+180;else {icePatches.push({x:u.x,radius:52,until:t+180});log("iceTrail",{actor:m.id,x:u.x});}
       }
-      if(p.air&&!p.ranged&&u.diving){
+      if(p.air&&!ranged&&u.diving){
         const kind=m.legId==="gold_dragon_leg"&&m.legHp>0?"goldClaw":m.bodyId==="dragon_body"||m.bodyId==="gold_dragon_body"?"claw":m.headId==="bat"&&m.headHp>0?"bat":"wing";
         damage=golemScaledHit(p.meta.atk,kind,orc,2)*tacticScale;
       }
+      if(!ranged&&!u.diving&&overloaded)raidOverloadStun(u);
       log("attack",{actor:m.id,x:u.x,air:u.airborne,dive:!!u.diving,lift:u.flightAltitude,guard:g.id,to:g.x,channel,breath:false,radius,targets:group.map(h=>h.id)});
       for(const h of group){
         if(m.bodyId==="goblin"){h.slowTimer=Math.max(h.slowTimer||0,2);log("glue",{actor:m.id,guard:h.id,x:u.x,to:h.x});}
-        hitGuard(h,m.bodyId==="ogre"&&h!==g?Math.max(1,Math.round(damage*.72)):damage,channel,u,{knock:p.ranged?0:m.bodyId==="slime"?270:150});
+        hitGuard(h,m.bodyId==="ogre"&&h!==g?Math.max(1,Math.round(damage*.72)):damage,channel,u,{knock:ranged?0:m.bodyId==="slime"?270:150});
+        if(!ranged&&!u.diving&&overloaded&&m.headHp>0&&m.headId==="bomb"&&h.hp>0){
+          log("attack",{actor:m.id,x:u.x,air:u.airborne,lift:u.flightAltitude,guard:h.id,to:h.x,channel:"fire",skill:"bomb_overload",targets:[h.id]});
+          hitGuard(h,5,"fire",u,{knock:190});
+        }
         if(h.hp<=0)log("guardDown",{guard:h.id,x:h.x,elevated:h.elevated,dir:u.x>=h.x?1:-1});
       }
-      if(!p.ranged&&m.bodyId==="gold_dragon_body"&&g.hp<prior)addRaidFire(u.x,DMap.TILE,2,m.id,"heat");
-      if(!m.nativeKind&&m.headHp>0&&m.headId==="bat"&&!p.ranged){const before=m.bodyHp;m.bodyHp=Math.min(m.maxBodyHp,m.bodyHp+Math.min(2,Math.max(0,prior-g.hp)));if(m.bodyHp>before)log("heal",{actor:m.id,x:u.x,amount:m.bodyHp-before});}
+      if(!ranged&&m.bodyId==="gold_dragon_body"&&g.hp<prior)addRaidFire(u.x,DMap.TILE,2,m.id,"heat");
+      if(!m.nativeKind&&m.headHp>0&&m.headId==="bat"&&!ranged){const before=m.bodyHp;m.bodyHp=Math.min(m.maxBodyHp,m.bodyHp+Math.min(2,Math.max(0,prior-g.hp)));if(m.bodyHp>before)log("heal",{actor:m.id,x:u.x,amount:m.bodyHp-before});}
 
 
-      const tacticCdMult=activeTactic==="harass"&&!p.ranged?1.12:1;
-      u.next=t+Math.max(.32,p.meta.cd/((p.ranged?1:orc)*precision)*tacticCdMult);
+      const tacticCdMult=activeTactic==="harass"&&!ranged?1.12:1;
+      u.next=t+Math.max(.32,p.meta.cd/((ranged?1:orc)*precision)*tacticCdMult);
       return true;
     }
+    function raidOverloadStun(u){
+      u.stunUntil=Math.max(u.stunUntil||0,t+1.2);
+      log("overloadStun",{actor:u.m.id,x:u.x,until:u.stunUntil});
+    }
     function raidHit(u,g,damage,channel,skill,knock=0){
-      if(!g||g.hp<=0)return;
+      if(!g||g.hp<=0||guardSuspended(g))return;
       log("attack",{actor:u.m.id,x:u.x,air:u.airborne,lift:u.flightAltitude,guard:g.id,to:g.x,channel,skill,targets:[g.id]});
       hitGuard(g,damage,channel,u,{knock});
       if(g.hp<=0)log("guardDown",{guard:g.id,x:g.x,elevated:g.elevated,dir:u.dir});
+    }
+    // Guard position is always the real carried/falling position, and a
+    // suspended guard cannot be treated as a ground target or attack.
+    const grabSpare=u=>Math.max(0,(getFlightWing(u.m)?.weightLimit||0)-loadedFlightMass(u.m)-
+      (u.loot/RAID_GOLD_PER_CARGO+salvageWeight(u)+(u.passenger?rescueWeight(u.passenger):0))*.5);
+    const grabLane=x=>!fort?[0,end+100]:gate>0&&x<wall?[0,wall-8]:
+      innerGate>0&&x<innerWall?[gate>0?wall+8:0,innerWall-8]:[innerGate>0?innerWall+8:gate>0?wall+8:0,end+100];
+    const clampGrabX=(x,lane)=>Math.max(lane[0],Math.min(lane[1],x));
+    const setGuardX=(g,x)=>{g.fx+=x-g.x;g.x=x;};
+    const grabHeight=(u,a)=>Math.max(a.platform,Math.max(0,(u.flightAltitude||0)-38));
+    function setGrabAltitude(u,wanted,speed){
+      const prev=u.flightAltitude||0,delta=wanted-prev;
+      u.flightAltitude=Math.max(0,prev+Math.sign(delta)*Math.min(Math.abs(delta),speed*dt));
+      u.verticalSpeed=(u.flightAltitude-prev)/dt;u.grabAltitudeStep=true;
+    }
+    function releaseAirGrab(u,reason){
+      const a=u.raidGrab;if(!a)return;
+      const g=guards.find(h=>h.id===a.guard);
+      u.raidGrab=null;u.grabNext=t+grabRules.cooldown;
+      u.next=Math.max(u.next,t+.75);
+      if(!g||g.raidGrabClaim!==u.m.id)return;
+      delete g.raidGrabClaim;
+      if(!g.raidGrab){log("airGrabCancel",{actor:u.m.id,guard:g.id,x:u.x,reason});return;}
+      const height=g.raidGrab.height, landingLift=g.elevated&&Math.abs(g.x-a.originX)<=35?a.platform:0;
+      delete g.raidGrab;
+      // A vertical rotor above a rampart drops back onto that rampart.
+      // A flier which carried its target off the platform drops to ground.
+      if(!landingLift)g.elevated=false;
+      g.raidDrop={actor:u.m.id,height,fromHeight:height,landingLift,velocity:0,
+        vx:a.rotor?0:(u.flightDir||u.dir||1)*Math.min(48,u.moveSpeed||0)*.45,lane:a.lane,reason};
+      g.pendingAction=null;g.iceSlide=0;
+      log("airGrabRelease",{actor:u.m.id,guard:g.id,x:g.x,lift:height,landingLift,reason});
+    }
+    function stepFallingGuard(g){
+      const d=g.raidDrop;if(!d)return;
+      const old=d.velocity;d.velocity+=grabRules.gravity*dt;
+      d.height=Math.max(d.landingLift,d.height-(old+d.velocity)*.5*dt);
+      setGuardX(g,clampGrabX(g.x+d.vx*dt,d.lane));
+      if(d.height>d.landingLift+.001)return;
+      delete g.raidDrop;g.postX=g.x;g.grabImmuneUntil=t+8;
+      const distance=Math.max(0,d.fromHeight-d.landingLift);
+      const damage=Math.max(0,Math.min(40,Math.round((distance-24)*.26)));
+      const before=g.hp;
+      if(damage>0&&g.hp>0)hitGuard(g,damage,"blunt");
+      g.control=Math.max(g.control||0,t+(damage>0?.65:.2));g.next=Math.max(g.next,t+.65);
+      log("airGrabImpact",{actor:d.actor,guard:g.id,x:g.x,lift:d.landingLift,height:distance,damage,before,after:g.hp,applied:before-g.hp,reason:d.reason});
+      if(before>0&&g.hp<=0)log("guardDown",{guard:g.id,x:g.x,elevated:g.elevated,dir:d.vx<0?-1:1});
+    }
+    function stepRaidAirGrab(u,p){
+      const m=u.m;
+      let a=u.raidGrab;
+      const capable=options.raidAirGrab!==false&&hasAttackClaws(m)&&p.air&&loadedAir(u,p)&&
+        m.headHp>0&&!u.carriedBy&&!u.passenger&&!u.bombAt&&!withdraw&&!u.retreat&&u.fallUntil<=t&&
+        !(u.stunUntil>t)&&!recoveries.has(u)&&!rescues.has(u);
+      if(a&&!capable){releaseAirGrab(u,"interrupted");return false;}
+      if(!a){
+        if(!capable||!u.airborne||t<u.next||t<(u.grabNext||0)||(u.grabAttempts||0)>=grabRules.maxAttempts||
+          u.castUntil>0||u.volley||u.breathCast||u.chainCast||u.captive||u.gazeCast||u.screechCast||u.raidBrace||u.charge)return false;
+        const spare=grabSpare(u),rotor=!hasBuiltInWings(m.bodyId)&&m.wingId==="rotor_wings";
+        // Keep most teammates fighting while one or two expose themselves
+        // carrying a captive. No blanket grab priority over useful weapons.
+        const combatants=units.filter(active);
+        if(combatants.filter(v=>v.raidGrab).length>=Math.max(1,Math.floor(combatants.length/3)))return false;
+        const riskBudget=Math.min(fort?13:24,(m.bodyHp+m.headHp+m.legHp+(m.wingHp||0))*(fort?.10:.16));
+        const airGrabRisk=g=>{
+          const ratio=guardMass(g)/Math.max(guardMass(g),spare),speed=rotor?0:78*(1-.22*ratio);
+          const seconds=(grabRules.height-guardPlatform(g)-20)/((rotor?94:76)*(1-.23*ratio))+
+            Math.abs(g.x-u.x)/Math.max(25,p.spd)*.65+.5;
+          const incoming=guards.reduce((sum,h)=>{
+            if(h===g||h.hp<=0||h.altar||h.raidCage||guardSuspended(h)||h.control>t+1||!guardRanged(h)||
+              !guardCanReach(h,g.x,true,false,Math.min(150,guardPlatform(g)+65)))return sum;
+            if(h.ballista)return sum+batteryDamage/h.cd*.65;
+            const spell=h.cls!=="ranger",acc=treasuryAirGuard(h)||h.special==="hunter"?raidAirAim(h,speed,spell):airAim(speed,spell);
+            return sum+raidGuardDamage(h,true)*acc/Math.max(.5,h.cd+(spell?.35:0));
+          },0);
+          return seconds*incoming;
+        };
+        const canThreatenCarry=(h,g)=>h.hp>0&&h!==g&&!guardSuspended(h)&&!h.raidCage&&!(h.control>t+1)&&
+          (h.ballista||h.special==="hunter")&&[u.x,g.x,clampGrabX(g.x-100,grabLane(g.x)),clampGrabX(g.x+100,grabLane(g.x))]
+            .some(x=>guardCanReach(h,x,true,false,140));
+        const profitableGrab=g=>{
+          // A rotor directly over a parapet cannot produce a full ground fall.
+          // Reserve long carry animations for useful disables or likely kills.
+          const height=grabRules.height-38-(rotor?guardPlatform(g):0);
+          const damage=Math.max(0,Math.min(40,Math.round((height-24)*.26)))*(1-getHeroResistance(g,"blunt")/100)*(hasAltarBuff(g,"defense")?.85:1);
+          const risk=airGrabRisk(g);
+          if(risk>riskBudget||fort&&guards.some(h=>canThreatenCarry(h,g)))return false;
+          const priority=focusGuardId===g.id||g.royalSkill==="fireball"&&g.royalCharges>0||
+            activeTactic==="focus_fire"&&["mage","ranger","cleric"].includes(g.cls);
+          return g.hp<=damage*1.12||priority&&risk<=riskBudget*.5;
+        };
+        const candidates=guards.filter(g=>g.hp>Math.max(6,p.meta.atk*.55)&&!g.altar&&!g.ballista&&!g.raidCage&&!g.raidGrabClaim&&!guardSuspended(g)&&
+          !(g.petrifiedUntil>t)&&!(g.janusDreadUntil>t)&&!(g.grabImmuneUntil>t)&&guardMass(g)<=spare+1e-7&&
+          visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&!(fort&&gate>0&&(g.x<wall)!==(u.x<wall))&&
+          Math.abs(g.x-u.x)<=(focusGuardId===g.id?grabRules.focusedReach:grabRules.reach)&&profitableGrab(g));
+        const value=g=>g.atk/Math.max(.5,g.cd)+(g.royalSkill&&g.royalCharges>0?8:0)+(g.cls==="cleric"?4:g.cls==="mage"?3:0)-Math.abs(g.x-u.x)*.032-guardMass(g)*2-airGrabRisk(g)*.18;
+        const g=candidates.sort((a,b)=>Number(b.id===focusGuardId)-Number(a.id===focusGuardId)||value(b)-value(a)||a.hp-b.hp)[0];
+        if(!g)return false;
+        const lane=grabLane(g.x);
+        const platform=guardPlatform(g);
+        a=u.raidGrab={guard:g.id,phase:"approach",rotor,mass:guardMass(g),originX:g.x,platform,lane,
+          until:t+4.0,dir:lane[1]-g.x>=175||lane[1]-g.x>g.x-lane[0]?1:-1,grip:1};
+        g.raidGrabClaim=m.id;u.grabAttempts=(u.grabAttempts||0)+1;
+        log("airGrabStart",{actor:m.id,guard:g.id,x:u.x,to:g.x,lift:u.flightAltitude||0,mass:a.mass,spare,rotor});
+      }
+      const g=guards.find(h=>h.id===a.guard);
+      if(!g||g.hp<=0||g.raidGrabClaim!==m.id||g.raidCage||g.petrifiedUntil>t||grabSpare(u)+1e-7<a.mass||
+        t>a.until){releaseAirGrab(u,"invalid");return false;}
+      u.airborne=true;
+      if(a.phase==="approach"){
+        u.action="grabDive";u.diving=true;
+        const priorX=u.x,gap=g.x-u.x,contactLift=a.platform+20;
+        if(Math.abs(gap)>12)move(u,g.x,p,true);
+        u.airborne=true;u.dir=gap<0?-1:1;
+        setGrabAltitude(u,contactLift,a.rotor?145:108);
+        if(Math.abs(g.x-u.x)>22||Math.abs((u.flightAltitude||0)-contactLift)>12)return true;
+        if(shieldFaces(g,priorX)){shieldBlock(g,u,"air_grab",4,priorX);releaseAirGrab(u,"shield");return true;}
+        a.phase="climb";a.until=t+5;a.nextStruggle=t+.5;
+        g.raidGrab={owner:m.id,height:a.platform,grip:1};
+        if(g.pendingAction?.royal)log("royalSkillCancel",{guard:g.id,skill:g.royalSkill});
+        g.pendingAction=null;g.raidRescue=null;g.iceSlide=0;lowerRaidShield(g);
+        u.action="grabClimb";u.diving=false;
+        log("airGrabCatch",{actor:m.id,guard:g.id,x:u.x,to:g.x,lift:u.flightAltitude,mass:a.mass,spare:grabSpare(u),rotor:a.rotor});
+        return true;
+      }
+      u.action="grabClimb";u.diving=false;
+      const ratio=a.mass/Math.max(a.mass,grabSpare(u));
+      // The target struggles against the claws; a marginal lift has less grip
+      // reserve and a slower climb. No free weapon or spell attacks while busy.
+      if(t+1e-7>=a.nextStruggle){
+        a.nextStruggle+=.5;
+        a.grip-=(.065+.125*ratio+({iron:0,bronze:.006,silver:.012,platinum:.024}[g.tier]||0)+(["knight","breaker"].includes(g.cls)?.025:0));
+        log("airGrabStruggle",{actor:m.id,guard:g.id,x:u.x,lift:u.flightAltitude,grip:Math.max(0,a.grip)});
+        if(a.grip<=0){releaseAirGrab(u,"struggle");return true;}
+      }
+      if(!a.rotor){
+        const hSpeed=78*(1-.22*ratio),step=hSpeed*dt;
+        if(u.x+a.dir*step>a.lane[1]||u.x+a.dir*step<a.lane[0])a.dir=-a.dir;
+        const old=u.x;u.x=clampGrabX(u.x+a.dir*step,a.lane);
+        u.dir=a.dir;u.flightDir=a.dir;u.moveSpeed=Math.abs(u.x-old)/dt;u.moving=u.moveSpeed>.01;
+      }
+      setGrabAltitude(u,grabRules.height,(a.rotor?94:76)*(1-.23*ratio));
+      setGuardX(g,u.x);g.raidGrab.height=grabHeight(u,a);g.raidGrab.grip=Math.max(0,a.grip);
+      if((u.flightAltitude||0)>=grabRules.height-.001)releaseAirGrab(u,"drop");
+      return true;
     }
     function endRaidBreath(u){
       if(!u.breathCast)return;
@@ -18536,6 +18794,31 @@
     function stepRaidPartSkills(u,p){
       const m=u.m;
       if(u.bombAt){u.action="fight";if(t>=u.bombAt)raidBombBlast(u);return true;}
+      if(u.stunUntil>t&&u.fallUntil<=t){u.action="stunned";u.moving=false;return true;}
+      if(u.chainCast){
+        const c=u.chainCast,g=guards.find(g=>g.id===c.guard);
+        if(!g||!bodyAccessible(u,g,p)||m.bodyId!=="maiden"||withdraw||u.retreat||u.carriedBy||u.fallUntil>t||rescues.has(u)||recoveries.has(u)){
+          u.chainCast=null;return false;
+        }
+        u.action="fight";u.dir=c.dir;
+        if(t<c.impact)return true;
+        u.chainCast=null;
+        const distance=rangeDistance(g,u.x,u.airborne,u.flightAltitude);
+        if((g.x-u.x)*c.dir<0||!c.chain&&distance>68)return true;
+         if(c.chain&&shieldFaces(g,u.x)){shieldBlock(g,u,"chain",4);return true;}
+        const before=g.hp;
+        raidHit(u,g,c.damage,"blunt",c.chain?"chain":"maiden_melee");
+        if(c.overloaded&&m.legHp>0){raidOverloadStun(u);if(m.headId==="bomb"&&m.headHp>0)raidHit(u,g,5,"fire","bomb_overload",190);}
+        if(!c.chain&&!m.nativeKind&&m.headId==="bat"&&m.headHp>0){
+          const hp=m.bodyHp;m.bodyHp=Math.min(m.maxBodyHp,hp+Math.min(2,Math.max(0,before-g.hp)));
+          if(m.bodyHp>hp)log("heal",{actor:m.id,x:u.x,amount:m.bodyHp-hp});
+        }
+        if(c.chain&&g.hp>0&&m.headHp>0&&m.legHp>0&&!g.altar&&!g.ballista&&!g.elevated&&!(g.petrifiedUntil>t)&&!g.raidCage&&!guardSuspended(g)){
+          u.captive=g.id;g.raidCage={owner:m.id,entered:null,next:0,strikes:0};
+          g.pendingAction=null;log("capture",{actor:m.id,guard:g.id,x:u.x,to:g.x});
+        }
+        return true;
+      }
       if(u.captive){
         const g=guards.find(g=>g.id===u.captive);
         if(!g||!g.hp||m.bodyId!=="maiden"||withdraw||u.retreat||u.carriedBy||u.fallUntil>t||!visibleAt(g,u.x)||innerCross(u.x,g.x)){releaseRaidCage(u,g,"interrupted");}
@@ -18570,21 +18853,24 @@
         u.x=Math.max(0,Math.min(end+150,nx));u.moving=Math.abs(u.x-ox)>.01;u.moveSpeed=Math.abs(u.x-ox)/dt;u.airborne=false;
         c.remaining-=dist;
         for(const g of guards){
-          if(g.hp<=0||g.elevated||g.ballista||g.altar||c.hits.has(g.id)||g.x<Math.min(ox,u.x)-25||g.x>Math.max(ox,u.x)+25)continue;
+          if(g.hp<=0||g.elevated||g.ballista||g.altar||guardSuspended(g)||c.hits.has(g.id)||g.x<Math.min(ox,u.x)-25||g.x>Math.max(ox,u.x)+25)continue;
           c.hits.add(g.id);
-          if(g.guardReady&&g.cls==="knight"){u.charge=null;u.chargeNext=t+.8;break;}
+           if(c.kind==="wheel"&&shieldFaces(g,ox)){
+             shieldBlock(g,u,"wheel",5,ox);u.charge=null;u.chargeNext=t+.8;u.stunUntil=Math.max(u.stunUntil||0,t+.8);
+             u.x=Math.max(Math.min(ox,nx),Math.min(Math.max(ox,nx),g.x-c.dir*25));u.moving=false;break;
+           }
           raidHit(u,g,c.damage,"blunt",c.kind,360);g.control=Math.max(g.control||0,t+.3);
         }
         if(c.remaining<=.01||!u.moving){u.charge=null;u.chargeNext=Math.max(u.chargeNext||0,t+.65);}
         return true;
       }
-      if(!u.airborne&&!u.volley&&!u.breathCast&&!u.gazeCast&&!u.screechCast&&m.headHp>0&&m.legHp>0&&t>=(u.chargeNext||0)&&!p.ranged){
+      if(!u.airborne&&!u.volley&&!u.breathCast&&!u.gazeCast&&!u.screechCast&&m.headHp>0&&m.legHp>0&&t>=(u.chargeNext||0)&&!p.bodyRanged&&!(p.breath&&t>=(u.breathNext||0)&&guards.some(g=>breathAccessible(u,g,p)))){
         const leg=m.legId,weight=p.meta.b.weight;
         const kind=leg==="wheel"&&weight<=2?"wheel":leg==="brute_leg"?"trample":leg==="spring"&&m.bodyId==="slime"?"pounce":null;
         if(kind){
           const max=kind==="trample"?4.5*DMap.TILE:kind==="wheel"?194:108;
           const min=kind==="trample"?2*DMap.TILE:kind==="wheel"?2*DMap.TILE:48;
-          const g=guards.filter(g=>g.hp>0&&!g.elevated&&!g.ballista&&!g.altar&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&Math.abs(g.x-u.x)>=min&&Math.abs(g.x-u.x)<=max).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];
+          const g=guards.filter(g=>g.hp>0&&!g.elevated&&!g.ballista&&!g.altar&&!guardSuspended(g)&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&Math.abs(g.x-u.x)>=min&&Math.abs(g.x-u.x)<=max).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];
           if(g){
             const dir=Math.sign(g.x-u.x),d=Math.abs(g.x-u.x);
             u.charge={leg,kind,dir,release:t+.35,remaining:kind==="trample"?Math.min(3.2*DMap.TILE,Math.max(d,2.2*DMap.TILE)):kind==="wheel"?Math.min(194,d+22):108,speed:kind==="trample"?310:kind==="wheel"?445:325,damage:kind==="trample"?Math.max(5,Math.round(p.meta.atk*1.1)):golemScaledHit(p.meta.atk,kind,orcMeleeMultiplier(m),2),hits:new Set()};
@@ -18614,7 +18900,7 @@
         if(m.bodyId!=="crossbow"||m.legHp<=0){u.volley=null;return false;}
         const v=u.volley;u.action="fight";u.dir=v.dir;
         if(t>=v.next){
-          const g=guards.find(g=>g.id===v.guard&&accessible(u,g,p))||guards.filter(g=>accessible(u,g,p)&&(g.x-u.x)*v.dir>=0).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];
+          const g=guards.find(g=>g.id===v.guard&&bodyAccessible(u,g,p)&&(g.x-u.x)*v.dir>=0)||guards.filter(g=>bodyAccessible(u,g,p)&&(g.x-u.x)*v.dir>=0).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];
           if(g)raidHit(u,g,v.damage,"pierce","volley");
           v.shots--;v.next+=.16;
           if(v.shots<=0)u.volley=null;
@@ -18622,9 +18908,10 @@
         return true;
       }
       if(m.headHp>0&&m.headId==="janus"&&t>=(u.janusNext||0)){
-        const group=guards.filter(g=>g.hp>0&&!g.ballista&&!g.altar&&!(g.petrifiedUntil>t)&&!(g.janusImmuneUntil>t)&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&rangeDistance(g,u.x,u.airborne,u.flightAltitude)<=JANUS_GAZE_RANGE&&Math.abs(g.x-u.x)>=20&&eyeConeContains(g.x-u.x,Math.hypot(g.fy||0,guardPlatform(g)-(u.flightAltitude||0)),Math.sign(g.x-u.x)));
+        const group=guards.filter(g=>g.hp>0&&!g.ballista&&!g.altar&&!guardSuspended(g)&&!(g.petrifiedUntil>t)&&!(g.janusImmuneUntil>t)&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&rangeDistance(g,u.x,u.airborne,u.flightAltitude)<=JANUS_GAZE_RANGE&&Math.abs(g.x-u.x)>=20&&eyeConeContains(g.x-u.x,Math.hypot(g.fy||0,guardPlatform(g)-(u.flightAltitude||0)),Math.sign(g.x-u.x)));
         if(group.length){
           u.janusNext=t+JANUS_CAST_COOLDOWN*skillCooldownFactor(m);
+          u.controlThreatUntil=Math.max(u.controlThreatUntil||0,t+JANUS_FLOAT_DURATION);
           for(const g of group){
             g.janusDreadUntil=t+JANUS_FLOAT_DURATION;g.janusImmuneUntil=g.janusDreadUntil+JANUS_IMMUNE_DURATION;
             log("janus",{actor:m.id,x:u.x,to:g.x,guard:g.id,until:g.janusDreadUntil});
@@ -18632,32 +18919,37 @@
         }
       }
       if(m.legHp>0&&m.legId==="brute_leg"&&!u.airborne&&t>=(u.kickNext||0)){
-        const g=guards.filter(g=>g.hp>0&&!g.altar&&!g.ballista&&!g.elevated&&(g.x-u.x)*u.dir<0&&Math.abs(g.x-u.x)<=1.35*DMap.TILE+17&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];
+        const g=guards.filter(g=>g.hp>0&&!g.altar&&!g.ballista&&!g.elevated&&!guardSuspended(g)&&(g.x-u.x)*u.dir<0&&Math.abs(g.x-u.x)<=1.35*DMap.TILE+17&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)).sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];
         if(g){u.kickNext=t+3.5*skillCooldownFactor(m);raidHit(u,g,Math.max(4,Math.round(p.meta.atk*.75)),"blunt","backkick",360);g.control=Math.max(g.control||0,t+.35);}
       }
       if(m.legHp>0&&m.legId==="gold_leg"&&t>=(u.goldShockNext||0)){
         u.shockUntil=Math.max(u.shockUntil||0,t+3);u.goldShockNext=t+6/(goldPartAttackRate(m)*goldLegPowerScale(m));
       }
       if(m.headHp>0&&m.headId==="medusa_head"){
-        const targets=guards.filter(g=>g.hp>0&&!g.altar&&!g.ballista&&t>=(g.petrifyImmuneUntil||0)&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&rangeDistance(g,u.x,u.airborne,u.flightAltitude)<=MEDUSA_RANGE&&Math.abs(g.x-u.x)>=20);
+        const targets=guards.filter(g=>g.hp>0&&!g.altar&&!g.ballista&&!g.raidCage&&!guardSuspended(g)&&t>=(g.petrifyImmuneUntil||0)&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&rangeDistance(g,u.x,u.airborne,u.flightAltitude)<=MEDUSA_RANGE&&Math.abs(g.x-u.x)>=20);
         // Guards face their current opponent; before first engagement they
         // face the nearest live attacker on the same visible side.
         const facingSource=g=>{
           const opponent=units.find(v=>alive(v)&&v.m.id===g.pendingAction?.targetId)||units.filter(v=>alive(v)&&visibleAt(g,v.x)&&!innerCross(v.x,g.x)).sort((a,b)=>Math.abs(a.x-g.x)-Math.abs(b.x-g.x))[0];
-          return opponent&&Math.sign(opponent.x-g.x)===Math.sign(u.x-g.x);
+          return (g.facing||Math.sign((opponent?.x??g.x)-g.x))===Math.sign(u.x-g.x);
         };
         const eligible=targets.filter(facingSource).sort((a,b)=>Number(b.id===focusGuardId)-Number(a.id===focusGuardId)||Math.abs(a.x-u.x)-Math.abs(b.x-u.x));
+        const inCone=(g,dir)=>Math.sign(g.x-u.x)===dir&&eyeConeContains(g.x-u.x,Math.hypot(g.fy||0,guardPlatform(g)-(u.flightAltitude||0)),dir);
         if(!u.gazeCast&&eligible.length&&t>=(u.gazeNext||0)){
-          const g=eligible[0];u.gazeCast={release:t+.6,dir:Math.sign(g.x-u.x)};
-          log("aim",{actor:m.id,x:u.x,to:g.x,guard:g.id,skill:"medusa",release:u.gazeCast.release});
+          const g=eligible.find(g=>inCone(g,Math.sign(g.x-u.x)));
+          if(g){const dir=Math.sign(g.x-u.x);u.gazeCast={release:t+.6,dir,ids:eligible.filter(h=>inCone(h,dir)).map(h=>h.id)};
+            log("aim",{actor:m.id,x:u.x,to:g.x,guard:g.id,skill:"medusa",release:u.gazeCast.release});}
         }
         if(u.gazeCast){
           u.action="fight";u.dir=u.gazeCast.dir;
+          const group=eligible.filter(g=>u.gazeCast.ids.includes(g.id)&&inCone(g,u.dir));
+          u.gazeCast.ids=group.map(g=>g.id);
+          if(!group.length){u.gazeCast=null;return true;}
           if(t<u.gazeCast.release)return true;
-          const group=eligible.filter(g=>Math.sign(g.x-u.x)===u.dir&&eyeConeContains(g.x-u.x,Math.hypot(g.fy||0,guardPlatform(g)-(u.flightAltitude||0)),u.dir));
           for(const g of group){
-            g.pendingAction=null;g.guardReady=false;g.petrifiedUntil=t+medusaControlDuration(g);
+             g.pendingAction=null;lowerRaidShield(g);g.petrifiedUntil=t+medusaControlDuration(g);
             g.control=Math.max(g.control||0,g.petrifiedUntil);g.petrifyImmuneUntil=g.petrifiedUntil+5;
+            u.controlThreatUntil=Math.max(u.controlThreatUntil||0,g.petrifiedUntil);
             log("petrify",{actor:m.id,x:u.x,to:g.x,guard:g.id,until:g.petrifiedUntil});
           }
           u.gazeCast=null;u.gazeNext=t+1.5;
@@ -18665,7 +18957,7 @@
         }
       }else u.gazeCast=null;
       if(m.headHp<=0||m.headId!=="dragon_head"){u.screechCast=null;return false;}
-      const targets=guards.filter(g=>g.hp>0&&!g.altar&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&
+      const targets=guards.filter(g=>g.hp>0&&!g.altar&&!guardSuspended(g)&&visibleAt(g,u.x)&&!innerCross(u.x,g.x)&&
         rangeDistance(g,u.x,u.airborne,u.flightAltitude)<=GRIFFIN_SCREECH.range);
       if(!u.screechCast&&t>=(u.screechNext||0)&&targets.length){
         const g=targets.slice().sort((a,b)=>Math.abs(a.x-u.x)-Math.abs(b.x-u.x))[0];
@@ -18680,7 +18972,7 @@
       log("attack",{actor:m.id,x:u.x,to:group[0]?.x??u.x+u.dir*GRIFFIN_SCREECH.range,air:u.airborne,lift:u.flightAltitude,
         channel:"blunt",skill:"screech",targets:group.map(g=>g.id)});
       for(const g of group){
-        g.pendingAction=null;g.guardReady=false;g.guardUntil=0;g.guardCd=Math.max(g.guardCd||0,2.5);
+         g.pendingAction=null;lowerRaidShield(g);g.guardBlockedUntil=t+2.5;
         g.stunned=Math.max(g.stunned||0,.45);
         hitGuard(g,Math.max(4,Math.round(p.meta.atk*.55)),"blunt",u,{knock:GRIFFIN_SCREECH.knock});
         if(g.hp<=0)log("guardDown",{guard:g.id,x:g.x,elevated:g.elevated,dir:u.dir});
@@ -18717,7 +19009,7 @@
       }
       while(b.index<b.pulses&&t+1e-7>=b.next){
         const damage=breathPulseDamage(b.total,b.index++,b.pulses);b.next=b.start+(b.index+1)*interval;
-        const group=guards.filter(h=>accessible(u,h,p)&&h.zone===g.zone&&Math.hypot(h.x-b.center,h.fy-g.fy,(h.ballista||g.ballista)?guardPlatform(h)-guardPlatform(g):0)<=b.radius);
+        const group=guards.filter(h=>breathAccessible(u,h,p)&&h.zone===g.zone&&Math.hypot(h.x-b.center,h.fy-g.fy,(h.ballista||g.ballista)?guardPlatform(h)-guardPlatform(g):0)<=b.radius);
         log("attack",{actor:u.m.id,x:u.x,air:b.air,lift:u.flightAltitude??u.breathLift,guard:g.id,to:b.center,channel:"fire",breath:true,radius:b.radius,targets:group.map(h=>h.id),pulse:b.index,damage});
         for(const h of group){hitGuard(h,h.id===g.id||p.breath.splashScale==null?damage:Math.round(damage*p.breath.splashScale),"fire",u);if(!h.elevated&&!h.ballista)addRaidFire(h.x,DMap.TILE,3,u.m.id,"breath");if(h.hp<=0)log("guardDown",{guard:h.id,x:h.x,elevated:h.elevated,dir:u.x>=h.x?1:-1});}
       }
@@ -18746,7 +19038,7 @@
       const loaded=u.loot/RAID_GOLD_PER_CARGO+salvageWeight(u)+(u.passenger?rescueWeight(u.passenger):0),cargoFactor=Math.max(.08,1-Math.pow(Math.min(1,(cargoLoad(u.m)+loaded)/Math.max(1,cargoCapacity(u.m))),1.6));
       const flightFactor=air?Math.max(.84,Math.min(1.26,1.39-(loadedFlightMass(u.m)+loaded*.5)*.12))*1.35:1;
       const rawSpeed=Math.max(8,p.meta.spd||8)*flightFactor;
-      const speed=Math.max(8,(air?Math.min(RAID_AIR_MAX_SPEED,rawSpeed):rawSpeed)*cargoFactor);
+      const speed=Math.max(8,(air?Math.min(RAID_AIR_MAX_SPEED,rawSpeed):rawSpeed)*cargoFactor*(!air&&u.royalSlowUntil>t?.75:1));
       const step=Math.min(Math.abs(delta),speed*dt),oldX=u.x;u.x+=u.dir*step;u.moving=step>.01;u.moveSpeed=step/dt;u.flightDir=u.moving?u.dir:0;u.airborne=air&&u.moving;
       if(!air&&(u.flightAltitude||0)<.15&&u.m.legId==="dragon_leg"&&u.m.legHp>0&&u.moving){
         if(u.iceLastX==null)u.iceLastX=oldX;
@@ -18766,7 +19058,9 @@
     const dt=.25,maxT=150;
     for(t=0;t<=maxT;t+=dt){
       for(const g of guards){
+        stepFallingGuard(g);
         g.stunned=Math.max(0,(g.stunned||0)-dt);g.slowTimer=Math.max(0,(g.slowTimer||0)-dt);
+        if(guardSuspended(g)){lowerRaidShield(g);continue;}
         if(g.janusDreadUntil>t&&!(g.petrifiedUntil>t))g.next+=dt*(1-janusControlRate(g));
         if(g.hp>0&&Math.abs(g.iceSlide||0)>.2&&!(g.petrifiedUntil>t)){
           // A guard's formation zone can differ from its physical side of a wall.
@@ -18778,6 +19072,7 @@
           const dest=step>0?Math.min(g.x+step,Math.max(g.x,hi)):Math.max(g.x+step,Math.min(g.x,lo));
           g.fx+=dest-g.x;g.x=dest;g.iceSlide*=.45;
         }
+         updateRaidShield(g);
       }
       while(cmdIdx<commands.length&&commands[cmdIdx].simT<=t+1e-6){
         const nextCmd=commands[cmdIdx++];
@@ -18837,11 +19132,13 @@
         }
       }
       for(const u of units){
-        if(!alive(u)){endRaidBreath(u);if(u.captive)releaseRaidCage(u,guards.find(g=>g.id===u.captive),"owner_lost");continue;}
+        if(!alive(u)){if(u.raidGrab)releaseAirGrab(u,"owner_lost");endRaidBreath(u);if(u.captive)releaseRaidCage(u,guards.find(g=>g.id===u.captive),"owner_lost");continue;}
         if(u.carriedBy){u.x=u.carriedBy.x;u.airborne=false;u.moving=false;u.action="carried";continue;}
+        if(t>0&&u.m.frenzyTimer>0)u.m.frenzyTimer=Math.max(0,u.m.frenzyTimer-dt);
         if(t>0)stepSlimeRegeneration(u.m,dt);
         const p=raidProfile(u.m),airLoaded=loadedAir(u,p);
         u.moving=false;u.diving=false;u.moveSpeed=0;u.flightDir=0;u.towerApproach=false;
+        if(stepRaidAirGrab(u,p))continue;
         if(stepRaidPartSkills(u,p))continue;
         if(stepRaidBreath(u,p))continue;
         if(u.fallUntil>t){u.action="fall";continue;}
@@ -18908,14 +19205,16 @@
             if(!target){u.castUntil=0;u.aimTarget=null;}
             else{
               u.action="fight";u.dir=target.x<u.x?-1:1;
-              if(t>=u.castUntil){attack(u,p);u.castUntil=0;u.aimTarget=null;}
+              if(t>=u.castUntil){attack(u,p,u.castMode);u.castUntil=0;u.aimTarget=null;u.castMode=null;}
               continue;
             }
           }
           if(!inRange.length){
             u.action="fly";move(u,end,p,true);continue;
           }
-          const target=inRange[0],reach=fireRange(p);
+          const target=inRange.find(g=>readyMode(u,g,p))||inRange[0],reach=fireRange(p);
+          let mode=readyMode(u,target,p);
+          if(mode==="breath"&&p.bodyRanged&&Math.abs(target.x-u.x)>265&&bodyReady(u,p)&&bodyAccessible(u,target,p))mode="body";
           // Evaluate candidate positions in the current visible sector, not
           // beyond the map or through a closed gate. Keep the target in range.
           const lo=fort&&gate>0&&u.x>=wall?wall+1:0;
@@ -18925,20 +19224,20 @@
           const risk=x=>guards.reduce((sum,g)=>sum+(g.hp>0&&guardRanged(g)&&guardCanReach(g,x,true)?(g.ballista?100/g.cd:g.atk/g.cd):0),0);
           const options=positions.filter(x=>(target.ballista||visibleAt(target,x))&&rangeDistance(target,x,true)<=reach*.98);
           const safe=options.filter(x=>risk(x)===0);
-          if(t>=u.next){
+          if(mode){
             // Move first if there is a completely safe firing position close
             // enough; otherwise fire instead of endlessly running away.
             const nearbySafe=safe.sort((a,b)=>Math.abs(a-u.x)-Math.abs(b-u.x))[0];
             const safeDistLimit=activeTactic==="harass"?p.spd*1.65:p.spd*.85;
-            if(risk(u.x)>0&&nearbySafe!=null&&Math.abs(nearbySafe-u.x)>5&&Math.abs(nearbySafe-u.x)<=safeDistLimit&&(!p.breath||Math.abs(target.x-nearbySafe)<=265)){
+            if(risk(u.x)>0&&nearbySafe!=null&&Math.abs(nearbySafe-u.x)>5&&Math.abs(nearbySafe-u.x)<=safeDistLimit&&(mode!=="breath"||Math.abs(target.x-nearbySafe)<=265)){
               u.action="fly";move(u,nearbySafe,p,true);continue;
             }
-            if(p.breath&&Math.abs(target.x-u.x)>265){
+            if(mode==="breath"&&Math.abs(target.x-u.x)>265){
               u.action="fly";move(u,target.x-(target.x<u.x?-1:1)*230,p,true);continue;
             }
-            u.action="fight";u.dir=target.x<u.x?-1:1;u.aimTarget=target.id;
-            u.castUntil=t+(p.breath?.windup||.25);
-            log("aim",{actor:u.m.id,x:u.x,guard:target.id,to:target.x,air:true,breath:!!p.breath,release:u.castUntil});
+            u.action="fight";u.dir=target.x<u.x?-1:1;u.aimTarget=target.id;u.castMode=mode;
+            u.castUntil=t+(mode==="breath"?p.breath.windup:.25);
+            log("aim",{actor:u.m.id,x:u.x,guard:target.id,to:target.x,air:true,breath:mode==="breath",release:u.castUntil});
             continue;
           }
           // Reposition only for a genuinely safer firing location. Repeatedly
@@ -18973,7 +19272,7 @@
             continue;
           }
           if(!p.ranged){
-            const wallTargets=guards.filter(g=>g.hp>0&&g.zone===0&&g.elevated&&!g.ballista&&!g.altar);
+            const wallTargets=guards.filter(g=>g.hp>0&&g.zone===0&&g.elevated&&!g.ballista&&!g.altar&&!guardSuspended(g));
             if(wallTargets.length){
               const target=wallTargets.sort((a,b)=>
                 (focusGuardId?Number(b.id===focusGuardId)-Number(a.id===focusGuardId):0)||
@@ -19005,8 +19304,9 @@
           // A flying melee unit dives briefly to strike, then climbs and
           // circles until the next strike is ready. Actual displacement
           // drives dodge; melee defenders can retaliate during a dive.
-          const target=guards.filter(g=>g.hp>0&&!g.ballista&&!g.altar&&g.zone===(fort?2:0))
+          const target=guards.filter(g=>g.hp>0&&!g.ballista&&!g.altar&&!guardSuspended(g)&&g.zone===(fort?2:0))
             .sort((a,b)=>(focusGuardId?(Number(b.id===focusGuardId)-Number(a.id===focusGuardId)):0)||(["ranger","mage"].includes(b.cls)?1:0)-(["ranger","mage"].includes(a.cls)?1:0)||(!fort?Math.abs(a.x-u.x)-Math.abs(b.x-u.x):0)||a.hp-b.hp)[0];
+          if(!target){u.action="fly";u.airborne=true;continue;}
           if(t>=u.next){
             const gap=Math.abs(target.x-u.x),reach=Math.max(45,p.meta.effectiveRange-8);
             // Begin descending before the strike, and wait for actual low
@@ -19044,7 +19344,7 @@
             if(visibleGuards.length){
               const nearestThreat=Math.min(...visibleGuards.map(g=>g.x));
               const desiredX=Math.max(0,Math.min(u.x,nearestThreat-Math.max(80,fireRange(p)*0.86)));
-              if(u.x>desiredX+6){u.action="march";move(u,desiredX,p,false);if(t>=u.next)attack(u,p);fillLoot(u,p);continue;}
+              if(u.x>desiredX+6){u.action="march";move(u,desiredX,p,false);attack(u,p);fillLoot(u,p);continue;}
             }
           }else if(!p.ranged&&!p.air&&units.some(ally=>alive(ally)&&ally!==u&&raidProfile(ally.m).ranged)){
             stop=Math.max(0,stop-16);
@@ -19054,12 +19354,13 @@
         if(u.x<stop-1){u.action="march";move(u,stop,p,false);}
         else u.action="fight";
         if(u.x>=end-25)u.entered=true;
-        if(t>=u.next&&!attack(u,p)&&fort&&gate>0&&!p.air&&u.x>=wall-75)breakGate(u,p);
+        if(!attack(u,p)&&t>=u.next&&fort&&gate>0&&!p.air&&u.x>=wall-75)breakGate(u,p);
         fillLoot(u,p);
       }
       // Continuous altitude for every wing type; keep hovering flyers
       // stable rather than imposing dragon-style bobbing on them.
       for(const u of units){
+        if(u.grabAltitudeStep){u.grabAltitudeStep=false;continue;}
         const dragon=["dragon_body","gold_dragon_body"].includes(u.m.bodyId);
         const bat=u.m.wingId==="bat_wings",rotor=u.m.wingId==="rotor_wings";
         if(!dragon&&!bat&&!rotor&&u.flightAltitude==null)continue;
@@ -19082,7 +19383,7 @@
       }
       if(t%1===0){
         for(const g of guards){
-          if(g.hp<=0||g.ballista||g.elevated||g.janusDreadUntil>t)continue;
+          if(g.hp<=0||g.ballista||g.elevated||guardSuspended(g)||g.janusDreadUntil>t)continue;
           const fire=raidFires.filter(z=>z.until>t&&Math.abs(g.x-z.x)<=z.radius).sort((a,b)=>b.dps-a.dps)[0];
           if(fire&&g.glueUntil>t){g.glueUntil=0;g.glueBurnUntil=t+3;}
           const d=Math.max(fire?.dps||0,g.glueBurnUntil>t?4:0);
@@ -19097,21 +19398,26 @@
       }
       for(const a of altars){
         if(a.altarKind!=="heal"||a.hp<=0||t<a.next)continue;
-        const targets=guards.filter(g=>g.hp>0&&!g.ballista&&g.hp<g.maxHp&&Math.abs(g.x-a.x)<=a.auraRadius);
+        const targets=guards.filter(g=>altarCovers(a,g,"heal")&&g.hp<g.maxHp);
         if(targets.length){
-          for(const h of targets)h.hp=Math.min(h.maxHp,h.hp+(a.healAmount||3));
-          log("altarPulse",{altar:a.id,kind:"heal",x:a.x,targets:targets.map(h=>h.id)});
+          const healed=targets.map(h=>{const before=h.hp;h.hp=Math.min(h.maxHp,h.hp+(a.healAmount||3));return {id:h.id,x:h.x,before,after:h.hp,amount:h.hp-before};});
+          log("altarPulse",{altar:a.id,kind:"heal",x:a.x,targets:targets.map(h=>h.id),healed});
           a.next=t+a.cd;
         }
       }
       // Ground units may only assault a guard they can reach; missiles from
       // walls can target air units, melee cannot hit a passing flyer.
       for(const g of guards){
-        if(g.ballista||g.altar||g.hp<=0||t<g.next||t<g.control||g.stunned>0||g.raidCage)continue;
+        if(g.pendingAction?.royal&&(g.hp<=0||t<g.control||g.stunned>0||g.raidCage||g.petrifiedUntil>t)){
+          g.pendingAction=null;g.next=Math.max(g.next,t+g.cd);
+          log("royalSkillCancel",{guard:g.id,skill:g.royalSkill});
+        }
+        if(g.ballista||g.altar||g.hp<=0||t<g.next||t<g.control||g.stunned>0||g.raidCage||guardSuspended(g))continue;
         // Same rescue windows as the dungeon, in the fixed side-view lane.
-        const stone=guards.find(h=>h!==g&&h.hp>0&&h.petrifiedUntil>t&&Math.abs(h.x-g.x)<=48&&!innerCross(h.x,g.x));
+        const stone=guards.find(h=>h!==g&&h.hp>0&&!guardSuspended(h)&&h.petrifiedUntil>t&&Math.abs(h.x-g.x)<=48&&!innerCross(h.x,g.x));
         const cage=guards.find(h=>h!==g&&h.hp>0&&h.raidCage&&["knight","breaker","cleric"].includes(g.cls)&&Math.abs(h.x-g.x)<=95&&!innerCross(h.x,g.x));
         if(!g.pendingAction&&(cage||stone)){
+           lowerRaidShield(g);
           const target=cage||stone,kind=cage?"cage":"stone";
           if(g.raidRescue?.id!==target.id)g.raidRescue={id:target.id,kind,remaining:cage?(g.cls==="breaker"?.7:g.cls==="knight"?.85:1.15):3};
           g.raidRescue.remaining-=dt*(g.janusDreadUntil>t?janusControlRate(g):1);
@@ -19122,33 +19428,87 @@
           }
           continue;
         }else g.raidRescue=null;
+         if(g.guardIncoming&&shieldUsable(g)&&g.guardRaiseAt!=null)continue;
         const ranged=["ranger","mage","cleric"].includes(g.cls);
-        if(g.cls==="cleric"){
-          const ally=guards.filter(h=>h.hp>0&&!h.ballista&&h.zone===g.zone&&h.hp<h.maxHp).sort((a,b)=>a.hp-b.hp)[0];
-          if(ally){
-            g.pendingAction=g.pendingAction||{id:"first_aid",remaining:HERO_SKILLS.first_aid.cast,targetId:ally.id};
-          }
-        }
+         const groupHealTargets=()=>guards.filter(h=>h.hp>0&&!h.ballista&&!h.altar&&!h.raidCage&&!guardSuspended(h)&&!(h.petrifiedUntil>t)&&h.maxHp-h.hp>=2&&Math.abs(h.x-g.x)<=HERO_SKILLS.group_heal.radius&&!innerCross(h.x,g.x)&&!(fort&&gate>0&&(h.zone===0)!==(g.zone===0))).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp).slice(0,3);
+         if(g.cls==="cleric"){
+           // A small battlefield prayer, not the adventurer's healing/shield spell.
+           if(g.royalSkill==="group_heal"&&g.royalCharges>0&&!g.pendingAction&&groupHealTargets().length>=2){
+             g.royalCharges--;g.pendingAction={id:"group_heal",royal:true,remaining:HERO_SKILLS.group_heal.cast};
+             log("royalSkillStart",{guard:g.id,skill:"group_heal",x:g.x,cast:HERO_SKILLS.group_heal.cast});continue;
+           }
+           const ally=guards.filter(h=>h.hp>0&&!h.ballista&&!h.altar&&!h.raidCage&&!guardSuspended(h)&&!(h.petrifiedUntil>t)&&h.hp<h.maxHp&&Math.abs(h.x-g.x)<=HERO_SKILLS.first_aid.radius&&!innerCross(h.x,g.x)&&!(fort&&gate>0&&(h.zone===0)!==(g.zone===0))).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];
+           if(ally){
+             g.pendingAction=g.pendingAction||{id:"first_aid",remaining:HERO_SKILLS.first_aid.cast,targetId:ally.id};
+           }
+         }
         if(g.pendingAction){
           g.pendingAction.remaining-=dt*(g.janusDreadUntil>t?janusControlRate(g):1);
           if(g.pendingAction.remaining>0)continue;
           const action=g.pendingAction;g.pendingAction=null;
           if(action.id==="first_aid"){
-            const ally=guards.find(h=>h.id===action.targetId&&h.hp>0&&h.zone===g.zone);
-            if(ally)ally.hp=Math.min(ally.maxHp,ally.hp+3);
-          }else{
-            const victim=units.find(u=>u.m.id===action.targetId&&alive(u)&&!u.carriedBy&&guardCanReach(g,u.x,u.airborne,u.diving,u.flightAltitude));
-            if(victim)harm(victim,g,raidProfile(victim.m));
-          }
+            const ally=guards.find(h=>h.id===action.targetId&&h.hp>0&&!h.raidCage&&!guardSuspended(h)&&!(h.petrifiedUntil>t)&&Math.abs(h.x-g.x)<=HERO_SKILLS.first_aid.radius&&!innerCross(h.x,g.x)&&!(fort&&gate>0&&(h.zone===0)!==(g.zone===0)));
+            if(ally){const before=ally.hp;ally.hp=Math.min(ally.maxHp,ally.hp+3);log("guardHeal",{guard:g.id,target:ally.id,from:g.x,to:ally.x,amount:ally.hp-before});}
+           }else if(action.id==="group_heal"){
+             const targets=groupHealTargets();
+             if(targets.length>=2){
+               const healed=targets.map(h=>{const before=h.hp;h.hp=Math.min(h.maxHp,h.hp+3);return {id:h.id,x:h.x,before,after:h.hp,amount:h.hp-before};});
+               log("guardGroupHeal",{guard:g.id,skill:action.id,x:g.x,healed});
+             }
+            }else if(action.id==="fireball"&&action.royal){
+              if(!withdraw){
+                const targets=fireballTargets(g,action.center);
+                // A single attack journal entry; each caught golem still uses its own
+                // fire resistance, shield and component damage in the common harm path.
+                log("guardFireball",{guard:g.id,actor:targets[0]?.m.id,skill:"fireball",from:g.x,to:action.center,radius:royalFireball.radius,targets:targets.map(u=>({id:u.m.id,x:u.x,lift:u.flightAltitude??u.breathLift??0})),gate,innerGate});
+                for(const u of targets)if(alive(u))harm(u,g,raidProfile(u.m),null,"fireball");
+              }
+            }else{
+             const victim=units.find(u=>u.m.id===action.targetId&&alive(u)&&!u.carriedBy&&guardCanReach(g,u.x,u.airborne,u.diving,action.royal?(u.flightAltitude??u.breathLift):u.flightAltitude));
+             if(victim&&(!action.royal||!victim.airborne&&(victim.flightAltitude??victim.breathLift??0)<=30&&victim.m.legHp>0&&!victim.retreat&&!withdraw&&(action.id!=="shield_bash"||g.shieldDurability>0&&(victim.x-g.x)*g.facing>=0)))
+               harm(victim,g,raidProfile(victim.m),null,action.royal?action.id:null);
+           }
           g.next=t+g.cd;continue;
         }
         const pool=units.filter(u=>alive(u)&&!u.carriedBy&&guardCanReach(g,u.x,u.airborne,u.diving,u.flightAltitude??u.breathLift)).map(u=>({u,p:raidProfile(u.m)}));
-        if(!pool.length)continue;
-        let weights=pool.map(({u,p})=>(g.special==="hunter"?(1+Math.min(5,batteryTargetValue(u)/650)):g.special==="sapper"&&u.m.legHp>0?2:1)*(p.air?(treasuryAirGuard(g)?5:.5):p.ranged?.65:1.5)*(p.meta.stability==="overload"?1.45:1)*(p.spd<55?1.4:1)*(u.retreat||withdraw?1.3:1));
+        if(!pool.length){
+          // Infantry without a reachable opponent can pressure a visible unit
+          // that has just disabled their allies, without abandoning its post.
+          if(!ranged&&!g.elevated&&!withdraw){
+            const target=units.filter(u=>active(u)&&(u.controlThreatUntil>t||g.lastAttacker===u.m.id&&g.lastAttackedUntil>t&&Math.abs(u.x-g.postX)<=240+g.range)&&!u.carriedBy&&!u.airborne&&(u.flightAltitude||0)<=30&&visibleAt(g,u.x)&&!innerCross(g.x,u.x)&&!(fort&&gate>0&&(g.x<wall)!==(u.x<wall)))
+              .sort((a,b)=>Math.abs(a.x-g.x)-Math.abs(b.x-g.x))[0];
+            if(target){
+              const lo=Math.max(0,g.postX-240,fort&&gate>0&&g.zone>0?wall+6:0,innerGate>0&&g.x>=innerWall?innerWall+6:0);
+              const hi=Math.min(end+150,g.postX+240,fort&&gate>0&&g.zone===0?wall-6:end+150,innerGate>0&&g.x<innerWall?innerWall-6:end+150);
+              const dir=Math.sign(target.x-g.x),dest=Math.min(hi,Math.max(lo,target.x-dir*g.range*.8));
+              const step=Math.sign(dest-g.x)*Math.min(Math.abs(dest-g.x),g.spd*dt*(g.glueUntil>t?.55:1)*(g.janusDreadUntil>t?janusControlRate(g):1));
+              if(step*dir>0){
+                if(g.pursuing!==target.m.id)log("guardAdvance",{guard:g.id,actor:target.m.id,x:g.x,to:target.x,reason:target.controlThreatUntil>t?"control":"retaliate"});
+                lowerRaidShield(g);g.pursuing=target.m.id;g.x+=step;g.fx+=step;g.facing=dir;
+              }
+            }
+          }
+          continue;
+        }
+        g.pursuing=null;
+        // A controller is a credible threat only after actually disabling
+        // defenders. Preserve the original frontline and anti-air roles.
+        let weights=pool.map(({u,p})=>(g.special==="hunter"?(1+Math.min(5,batteryTargetValue(u)/650)):g.special==="sapper"&&u.m.legHp>0?2:1)*((u.airborne||(u.flightAltitude||0)>30)?(treasuryAirGuard(g)?5:.5):p.ranged?.65:1.5)*(p.meta.stability==="overload"?1.45:1)*(p.spd<55?1.4:1)*(u.retreat||withdraw?1.3:1)*(u.controlThreatUntil>t?2.4:1));
         let draw=random()*weights.reduce((a,b)=>a+b,0),idx=0;
         while(idx<weights.length-1&&(draw-=weights[idx])>0)idx++;
-        if(g.cls==="mage"||g.cls==="cleric")g.pendingAction={id:"ember",remaining:HERO_SKILLS.ember.cast,targetId:pool[idx].u.m.id};
-        else{harm(pool[idx].u,g,pool[idx].p);g.next=t+g.cd;}
+         g.facing=Math.sign(pool[idx].u.x-g.x)||g.facing||-1;
+         if(g.cls==="knight")lowerRaidShield(g);
+         const victim=pool[idx].u,skill=g.royalSkill;
+         if(g.royalCharges>0&&skill==="fireball"&&!withdraw&&active(victim)&&fireballGround(victim)&&fireballTargets(g,victim.x,true).length>=2){
+           g.royalCharges--;g.pendingAction={id:skill,royal:true,remaining:royalFireball.cast,center:victim.x};
+           log("royalSkillStart",{guard:g.id,actor:victim.m.id,skill,x:g.x,to:victim.x,radius:royalFireball.radius,cast:royalFireball.cast});continue;
+         }
+         if(g.royalCharges>0&&(skill==="shield_bash"&&g.shieldDurability>0||skill==="tether_arrow")&&active(victim)&&!withdraw&&!victim.airborne&&(victim.flightAltitude??victim.breathLift??0)<=30&&victim.m.legHp>0){
+           g.royalCharges--;g.pendingAction={id:skill,royal:true,remaining:HERO_SKILLS[skill].cast,targetId:victim.m.id};
+           log("royalSkillStart",{guard:g.id,actor:victim.m.id,skill,x:g.x,to:victim.x,cast:HERO_SKILLS[skill].cast});continue;
+         }
+         if(g.cls==="mage"||g.cls==="cleric")g.pendingAction={id:g.cls==="mage"?"ember":"holy_bolt",remaining:g.cls==="mage"?HERO_SKILLS.ember.cast:.55,targetId:victim.m.id};
+         else{harm(victim,g,pool[idx].p);g.next=t+g.cd;}
       }
       // Aim, release and collision are separate. The bolt never homes after release.
       for(const ballista of batteries){
@@ -19179,7 +19539,7 @@
       }
       if(vaultGold<d.baseGold||!units.some(active)||t>=(d.id==="treasury"?86:d.id==="outpost"?58:46))withdraw=true;
       if(frames.length===0||t%0.5===0||events.at(-1)?.t===t)snapshot();
-      if(units.every(u=>!alive(u))&&!units.some(u=>u.fallUntil>t)){snapshot();break;}
+      if(units.every(u=>!alive(u))&&!units.some(u=>u.fallUntil>t)&&!guards.some(guardSuspended)){snapshot();break;}
     }
     // Only a physical escape (including rescueEscape) counts. Never teleport
     // an immobile or still distant unit home at the simulation time limit.
@@ -19201,7 +19561,7 @@
         damaged:["head","body","leg","wing"].some(k=>hpPart(u.m,k)<hpPart(u.start,k))};
     });
     const losses=results.reduce((n,r)=>n+(r.dead||r.stranded?raidUnitValue(r.initial):Math.max(0,raidUnitValue(r.initial)-raidUnitValue(r.final))+(r.damaged?6:0)),0);
-    return {frames,events,guards,results,recoveredParts,gold,gate,innerGate,lootX:end,tactic:activeTactic,focusGuardId,orderedRetreat,facilities:d.innerGateHp?[{id:"outer",x:wall,maxHp:d.gateHp},{id:"inner",x:innerWall,maxHp:d.innerGateHp}]:undefined,vaultGold,droppedGold:drops.reduce((n,p)=>n+p.gold,0),guardCount:count,guardDead:guards.filter(g=>!g.altar&&g.hp<=0).length,losses,teamValue:original.reduce((n,m)=>n+raidUnitValue(m),0),duration:Math.min(events.some(e=>e.type==="breathStart")?45:25,Math.max(10,(frames.at(-1)?.t||0)*(events.some(e=>e.type==="breathStart")?.85:.65)))};
+    return {frames,events,...(audit?{combatAudit:audit}:{}),guards,results,recoveredParts,gold,gate,innerGate,lootX:end,tactic:activeTactic,focusGuardId,orderedRetreat,facilities:d.innerGateHp?[{id:"outer",x:wall,maxHp:d.gateHp},{id:"inner",x:innerWall,maxHp:d.innerGateHp}]:undefined,vaultGold,droppedGold:drops.reduce((n,p)=>n+p.gold,0),guardCount:count,guardDead:guards.filter(g=>!g.altar&&g.hp<=0).length,losses,teamValue:original.reduce((n,m)=>n+raidUnitValue(m),0),duration:Math.min(events.some(e=>e.type==="breathStart")?45:25,Math.max(10,(frames.at(-1)?.t||0)*(events.some(e=>e.type==="breathStart")?.85:.65)))};
   }
   // The forecast runs independent seeded trials of the same combat rules.
   // It never consumes the actual sortie RNG or mutates campaign state.
